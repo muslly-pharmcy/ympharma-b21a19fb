@@ -16,22 +16,22 @@ export const Route = createFileRoute('/_authenticated/insurance/coverage')({
 function CoveragePage() {
   const { user } = useAuth()
   const [patientId, setPatientId] = useState('')
-  const [result, setResult] = useState<{ eligible: boolean; onDate: string } | null>(null)
+  const orgId = user?.user_metadata?.organization_id as string | undefined
 
-  const patientsQ = useQuery({ queryKey: ['patients-slim'], queryFn: () => listPatients() })
+  const patientsQ = useQuery({ queryKey: ['patients-slim', orgId], queryFn: () => listPatients(), enabled: Boolean(orgId) })
   const coverageQ = useQuery({
-    queryKey: ['patient-coverage', patientId],
+    queryKey: ['patient-coverage', orgId, patientId],
     queryFn: () => getPatientCoverage({ data: { patientId } }),
-    enabled: Boolean(patientId),
+    enabled: Boolean(orgId && patientId),
   })
 
   const verifyM = useMutation({
-    mutationFn: (organizationId: string) =>
-      verifyCoverage({ data: { organizationId, patientId } }),
-    onSuccess: (r) => setResult({ eligible: r.eligible, onDate: r.onDate }),
+    mutationFn: (request: { organizationId: string; patientId: string }) =>
+      verifyCoverage({ data: request }),
   })
 
-  const orgId = user?.user_metadata?.organization_id as string | undefined
+  const currentRequest = verifyM.variables?.organizationId === orgId && verifyM.variables?.patientId === patientId
+  const result = currentRequest && verifyM.isSuccess ? verifyM.data : null
 
   return (
     <div dir="rtl" className="p-6 max-w-4xl mx-auto space-y-6">
@@ -48,7 +48,7 @@ function CoveragePage() {
       <div className="bg-white/70 backdrop-blur rounded-2xl shadow p-4 space-y-3">
         <label className="block text-sm font-medium">اختر مريضاً</label>
         <select
-          value={patientId} onChange={(e) => { setPatientId(e.target.value); setResult(null) }}
+          value={patientId} onChange={(e) => { setPatientId(e.target.value); verifyM.reset() }}
           className="w-full px-4 py-2 border rounded-lg"
         >
           <option value="">— اختر —</option>
@@ -58,19 +58,25 @@ function CoveragePage() {
         </select>
         <button
           disabled={!patientId || !orgId || verifyM.isPending}
-          onClick={() => orgId && verifyM.mutate(orgId)}
+          onClick={() => orgId && verifyM.mutate({ organizationId: orgId, patientId })}
           className="w-full py-2 bg-indigo-600 text-white rounded-lg disabled:opacity-50 hover:bg-indigo-700"
         >
           {verifyM.isPending ? 'جارٍ التحقق...' : 'تحقق من التغطية اليوم'}
         </button>
       </div>
 
+      {currentRequest && verifyM.isError && (
+        <div role="alert" className="p-4 rounded-2xl bg-red-50 text-red-700">
+          تعذّر التحقق من التغطية. لا تعتمد نتيجة سابقة.
+        </div>
+      )}
+
       {result && (
         <div className={`p-4 rounded-2xl flex items-center gap-2 ${result.eligible ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-700'}`}>
           {result.eligible ? <CheckCircle2 className="w-5 h-5" /> : <XCircle className="w-5 h-5" />}
           <span>
             {result.eligible
-              ? `المريض مؤمَّن كما في ${result.onDate}`
+              ? `توجد تغطية مسجّلة فعّالة كما في ${result.onDate} — ليست موافقة نهائية من شركة التأمين`
               : `لا توجد تغطية فعّالة كما في ${result.onDate}`}
           </span>
         </div>
