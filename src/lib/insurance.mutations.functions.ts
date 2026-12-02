@@ -12,6 +12,7 @@ import {
 } from '@/domain/insurance/commands'
 import { canTransitionClaim, type ClaimStatus } from '@/domain/insurance/schemas'
 import { requireOrganizationRecord } from './organization-record.server'
+import { evaluateCoverage, isDateOnly, type CoverageRow } from '@/domain/insurance/coverage-eligibility'
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type AnyDB = { from: (t: string) => any; rpc: (n: string, a?: unknown) => any }
@@ -164,9 +165,12 @@ export const verifyCoverage = createServerFn({ method: 'POST' })
     requirePermission(actor, 'insurance.read')
     const correlation = data.correlationId ?? newCorrelationId('ins')
     const onDate = data.onDate ?? new Date().toISOString().slice(0, 10)
+    if (!isDateOnly(onDate)) throw new Error('Invalid coverage date')
+    await requireOrganizationRecord(db, 'hc_patients', data.patientId, data.organizationId)
+    if (data.planId) await requireOrganizationRecord(db, 'insv2_plans', data.planId, data.organizationId)
 
     let q = db.from('insv2_patient_insurance')
-      .select('*, plan:insv2_plans(*)')
+      .select('id, organization_id, priority, policy_number, status, valid_from, valid_to, plan:insv2_plans(id, organization_id, provider_id, code, name, tier, copay_percent, coverage_percent, deductible, effective_from, effective_to, is_active, provider:insv2_providers(organization_id, is_active))')
       .eq('organization_id', data.organizationId)
       .eq('patient_id', data.patientId)
       .eq('status', 'active')
@@ -174,17 +178,7 @@ export const verifyCoverage = createServerFn({ method: 'POST' })
     const { data: rows, error } = await q
     if (error) throw new Error(error.message)
 
-    const eligible = ((rows ?? []) as Array<{
-      valid_from: string | null; valid_to: string | null; plan: { copay_percent: number; coverage_percent: number; deductible: number } | null;
-      id: string; priority: string; policy_number: string;
-    }>).map((r) => ({
-      id: r.id,
-      priority: r.priority,
-      policy_number: r.policy_number,
-      inDateRange: (!r.valid_from || r.valid_from <= onDate) && (!r.valid_to || r.valid_to >= onDate),
-      plan: r.plan,
-    }))
-    const anyActive = eligible.some((e) => e.inDateRange)
+    const { eligible: anyActive, matches: eligible } = evaluateCoverage((rows ?? []) as CoverageRow[], data.organizationId, onDate)
 
     await emit('InsuranceVerified', {
       patient_id: data.patientId, plan_id: data.planId ?? null, on_date: onDate,
