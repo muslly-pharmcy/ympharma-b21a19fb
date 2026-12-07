@@ -1,0 +1,58 @@
+name: OCR tenant transaction candidate PostgreSQL 17
+on:
+  pull_request:
+    paths:
+      - 'scripts/sql/ocr-tenant-*'
+      - '.github/workflows/ocr-tenant-candidate-db.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  isolated-ocr:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: ympharma_ocr_candidate_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: synthetic-ci-only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U postgres -d ympharma_ocr_candidate_test"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=15
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: '5432'
+      PGUSER: postgres
+      PGPASSWORD: synthetic-ci-only
+      PGDATABASE: ympharma_ocr_candidate_test
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Bootstrap synthetic schema
+        run: psql -X -v ON_ERROR_STOP=1 -f scripts/sql/ocr-tenant-fixture.sql
+      - name: Apply historical staging schema verbatim
+        run: psql -X -v ON_ERROR_STOP=1 -f supabase/migrations/20260721003151_b50633b4-1bfa-4bf6-b2a6-0e0796f85bcd.sql
+      - name: Seed existing job before candidate
+        run: psql -X -v ON_ERROR_STOP=1 -c "INSERT INTO public.catalog_import_jobs(id,source_name,uploaded_by,status,total_rows) VALUES ('10000000-0000-4000-8000-000000000006','legacy','11111111-1111-4111-8111-111111111111','analyzed',1)"
+      - name: Apply candidate only in isolated CI
+        run: psql -X -v ON_ERROR_STOP=1 -f scripts/sql/ocr-tenant-transaction-candidate.sql
+      - name: Verify tenant ACL, arithmetic, retries and rollback
+        run: psql -X -v ON_ERROR_STOP=1 -f scripts/sql/ocr-tenant-acceptance.sql
+      - name: Concurrent retry of the same OCR job
+        shell: bash
+        run: |
+          set -euo pipefail
+          sql="SET ROLE service_role; SELECT public.synthetic_ocr_call('10000000-0000-4000-8000-000000000007')->>'poId';"
+          psql -X -qAt -v ON_ERROR_STOP=1 -c "$sql" > /tmp/ocr-a & a=$!
+          psql -X -qAt -v ON_ERROR_STOP=1 -c "$sql" > /tmp/ocr-b & b=$!
+          wait "$a"; wait "$b"
+          test -s /tmp/ocr-a
+          cmp /tmp/ocr-a /tmp/ocr-b
+          test "$(psql -X -qAt -c "SELECT count(*) FROM public.purchase_orders WHERE source_ocr_job_id='10000000-0000-4000-8000-000000000007'")" = 1
+          test "$(psql -X -qAt -c "SELECT count(*) FROM public.purchase_order_lines l JOIN public.purchase_orders p ON p.id=l.po_id WHERE p.source_ocr_job_id='10000000-0000-4000-8000-000000000007'")" = 1
+          echo 'PASS concurrent retries produce one header and one line'
