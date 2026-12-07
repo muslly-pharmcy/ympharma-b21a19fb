@@ -71,3 +71,7 @@ jobs:
         run: psql -X -v ON_ERROR_STOP=1 -f scripts/sql/sbdma-price-review-candidate.sql
       - name: Verify independent price approval, precision, audit and rollback
         run: psql -X -v ON_ERROR_STOP=1 -f scripts/sql/sbdma-price-acceptance.sql
+      - name: Apply read-only price review preview in disposable CI
+        run: psql -X -v ON_ERROR_STOP=1 -f scripts/sql/sbdma-price-preview-candidate.sql
+      - name: Verify reviewer preview and clinical approval boundary
+        run: psql -X -v ON_ERROR_STOP=1 -f scripts/sql/sbdma-price-preview-acceptance.sql

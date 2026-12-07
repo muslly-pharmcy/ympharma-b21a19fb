@@ -1,6 +1,6 @@
 \set ON_ERROR_STOP on
 -- Extensions of the existing disposable OCR fixture, not a copy of production.
-ALTER TABLE public.catalog_products ADD COLUMN sbdma_official_price numeric(10,2);
+ALTER TABLE public.catalog_products ADD COLUMN sbdma_official_price numeric(10,2), ADD COLUMN status text NOT NULL DEFAULT 'approved';
 GRANT SELECT,INSERT,UPDATE ON public.catalog_products TO authenticated;
 INSERT INTO public.permissions(key,resource,action) VALUES ('catalog.write','catalog','write'),('catalog.verify','catalog','verify');
 INSERT INTO public.role_permissions(role,permission_key) VALUES ('owner','catalog.write'),('owner','catalog.verify'),('admin','catalog.write'),('admin','catalog.verify'),('manager','catalog.write');

@@ -4,7 +4,7 @@ import { assertSingleOcrOrganization } from './ocr-tenant-matching'
 import { getActorFromSupabase } from './session.server'
 
 type Caller = { supabase: SupabaseClient<Database>; userId: string }
-export async function resolveImportScope(context: Caller, permission: 'ocr.purchase.draft' | 'catalog.write') {
+export async function resolveImportScope(context: Caller, permission: 'ocr.purchase.draft' | 'catalog.write' | 'catalog.verify') {
   const actor = await getActorFromSupabase(context.supabase, context.userId)
   const { data: memberships, error } = await context.supabase.from('organization_members')
     .select('organization_id, role').eq('user_id', context.userId).eq('status', 'active').limit(2)
