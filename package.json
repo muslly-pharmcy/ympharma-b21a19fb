@@ -171,7 +171,11 @@
     "hono": "4.13.16",
     "qs": "6.16.1",
     "seroval": "1.6.11",
-    "rimraf": "6.1.4"
+    "rimraf": "6.1.4",
+    "cross-spawn": "7.1.1",
+    "engine.io": "6.6.13",
+    "tar": "8.0.2",
+    "ws": "8.23.0"
   },
   "resolutions": {
     "htmlparser2": "^10.1.0"
