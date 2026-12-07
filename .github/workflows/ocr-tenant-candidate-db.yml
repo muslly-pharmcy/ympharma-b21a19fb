@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - 'scripts/sql/ocr-tenant-*'
+      - 'scripts/sql/sbdma-price-*'
       - '.github/workflows/ocr-tenant-candidate-db.yml'
   workflow_dispatch:
 permissions:
@@ -64,3 +65,9 @@ jobs:
         run: python3 scripts/sql/ocr-tenant-500-retries.py
       - name: Verify narrow permission and branch scope
         run: psql -X -v ON_ERROR_STOP=1 -f scripts/sql/ocr-tenant-permissions-acceptance.sql
+      - name: Prepare isolated official price fixture
+        run: psql -X -v ON_ERROR_STOP=1 -f scripts/sql/sbdma-price-fixture.sql
+      - name: Apply price review candidate only in disposable CI
+        run: psql -X -v ON_ERROR_STOP=1 -f scripts/sql/sbdma-price-review-candidate.sql
+      - name: Verify independent price approval, precision, audit and rollback
+        run: psql -X -v ON_ERROR_STOP=1 -f scripts/sql/sbdma-price-acceptance.sql
