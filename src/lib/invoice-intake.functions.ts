@@ -1,7 +1,6 @@
 import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware'
-import { parseAtomicOcrDraftResponse } from './ocr-draft-rpc-response'
 import { readCompleteImportRows } from './import-row-pagination'
 
 export interface InvoiceJobRow {
@@ -93,21 +92,14 @@ export const createDraftPoFromInvoice = createServerFn({ method: 'POST' })
   .middleware([requireSupabaseAuth])
   .validator((raw: unknown) => draftInput.parse(raw))
   .handler(async ({ data, context }): Promise<DraftPoResult> => {
-    try {
-      const { resolveImportScope } = await import('./import-scope.server')
-      const scope = await resolveImportScope(context, 'ocr.purchase.draft')
-      const { supabaseAdmin } = await import('@/integrations/supabase/client.server')
-      // No fallback to the old non-atomic inserts.
-      const { data: result, error } = await supabaseAdmin.rpc('create_ocr_purchase_draft_candidate', {
-        p_user: scope.userId, p_org: scope.organizationId, p_job: data.jobId,
-        p_supplier: data.supplierId, p_warehouse: data.warehouseId,
-        p_currency: data.currency, p_notes: data.notes ?? null,
-      })
-      if (error) return { ok: false, error: 'تعذر إنشاء المسودة الآمنة؛ تحقق من اكتمال الأصناف والصلاحيات والترحيل' }
-      const verified = parseAtomicOcrDraftResponse(result, data.jobId)
-      return { ok: true, ...verified, skipped: 0 }
-    } catch (err) {
-      console.error('[createDraftPoFromInvoice]', err)
-      return { ok: false, error: err instanceof Error ? err.message : 'خطأ غير متوقع' }
-    }
+    const { executeAtomicOcrDraft } = await import('./ocr-draft-execution.server')
+    const { resolveImportScope } = await import('./import-scope.server')
+    return executeAtomicOcrDraft(
+      data,
+      () => resolveImportScope(context, 'ocr.purchase.draft'),
+      async (args) => {
+        const { supabaseAdmin } = await import('@/integrations/supabase/client.server')
+        return supabaseAdmin.rpc('create_ocr_purchase_draft_candidate', args)
+      },
+    )
   })

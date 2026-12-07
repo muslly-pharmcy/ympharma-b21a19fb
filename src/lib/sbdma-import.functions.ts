@@ -294,8 +294,8 @@ export const commitSbdmaImport = createServerFn({ method: 'POST' })
   })
   .handler(async ({ context }): Promise<{ summary: ImportJobSummary }> => {
     const { resolveImportScope } = await import('./import-scope.server')
-    await resolveImportScope(context, 'catalog.write')
-    throw new Error('اعتماد الأسعار الرسمية موقوف حتى اكتمال الترحيل الذري والمراجعة المستقلة؛ الاستيراد للمراجعة فقط')
+    const { rejectUnapprovedPriceCommit } = await import('./ocr-draft-execution.server')
+    return rejectUnapprovedPriceCommit(() => resolveImportScope(context, 'catalog.write'))
   })
 
 // ─── QUERIES ────────────────────────────────────────────────────────────────
