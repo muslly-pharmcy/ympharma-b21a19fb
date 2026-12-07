@@ -18,11 +18,11 @@ CREATE TABLE public.permissions(key text PRIMARY KEY,resource text NOT NULL,acti
 CREATE TABLE public.role_permissions(role public.org_role NOT NULL,permission_key text NOT NULL REFERENCES public.permissions(key),PRIMARY KEY(role,permission_key));
 GRANT ALL ON public.permissions,public.role_permissions TO service_role;
 CREATE FUNCTION public.is_org_member(uuid,uuid) RETURNS boolean LANGUAGE sql STABLE AS $$ SELECT EXISTS(SELECT 1 FROM public.organization_members WHERE organization_id=$1 AND user_id=$2 AND status='active') $$;
-CREATE FUNCTION public.has_org_permission(uuid,uuid,text,uuid DEFAULT NULL) RETURNS boolean LANGUAGE sql STABLE AS $
+CREATE FUNCTION public.has_org_permission(uuid,uuid,text,uuid DEFAULT NULL) RETURNS boolean LANGUAGE sql STABLE AS $$
  SELECT EXISTS(SELECT 1 FROM public.organization_members m JOIN public.role_permissions rp ON rp.role=m.role
  WHERE m.user_id=$1 AND m.organization_id=$2 AND m.status='active' AND rp.permission_key=$3
  AND ($4 IS NULL OR cardinality(m.branch_scope)=0 OR $4=ANY(m.branch_scope)))
-$;
+$$;
 CREATE TABLE public.catalog_products(id uuid PRIMARY KEY,organization_id uuid NOT NULL REFERENCES public.organizations);
 CREATE TYPE public.sup_status AS ENUM ('active','inactive','suspended');
 CREATE TABLE public.sup_suppliers(id uuid PRIMARY KEY,organization_id uuid NOT NULL REFERENCES public.organizations,status public.sup_status NOT NULL DEFAULT 'active');
