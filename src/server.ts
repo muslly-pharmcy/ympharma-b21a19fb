@@ -3,6 +3,8 @@ import {
   defaultStreamHandler,
 } from '@tanstack/react-start/server'
 
+import { validateCloudEnv } from '@/lib/env-check.server'
+
 const handler = createStartHandler(defaultStreamHandler)
 
 export default {
@@ -14,6 +16,8 @@ export default {
       url.port = ''
       return Response.redirect(url, 308)
     }
+    // The server entry, unlike start.ts, is never a browser entry.
+    validateCloudEnv()
     return handler(request)
   },
 }

@@ -15,12 +15,6 @@ const csrfMiddleware = createCsrfMiddleware({
 })
 
 export const startInstance = createStart(() => {
-  // Fail fast with a clear message if Lovable Cloud env vars are missing.
-  // Guarded to server-only: the browser bundle has no process.env.
-  if (typeof window === 'undefined') {
-    import('@/lib/env-check.server').then((m) => m.validateCloudEnv())
-  }
-
   return {
     requestMiddleware: [nativeCorsMiddleware, csrfMiddleware, securityHeadersMiddleware],
     functionMiddleware: [attachSupabaseAuth],

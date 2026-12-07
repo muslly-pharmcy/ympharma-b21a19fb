@@ -107,7 +107,7 @@ function PhoenixReport() {
     setPhases(INITIAL.map((p) => ({ ...p, status: 'running' })))
 
     await run('kernel', fns.kernel, (r) => ({
-      status: r.env.SUPABASE_URL && r.env.SUPABASE_SERVICE_ROLE_KEY ? 'pass' : 'fail',
+      status: r.env.SUPABASE_URL && r.env.privilegedBackendConfigured ? 'pass' : 'fail',
     }))
     await run('conn', fns.conn, (r) => ({
       status: r.admin.ok ? (r.admin.latencyMs < 1500 ? 'pass' : 'warn') : 'fail',
