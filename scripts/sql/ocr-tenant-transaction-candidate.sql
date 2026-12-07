@@ -1,5 +1,12 @@
 -- Isolated candidate only, NOT a migration. See docs/engineering/OCR_TENANT_TRANSACTION_CANDIDATE.md.
 BEGIN;
+-- Deliberately do not create the missing general purchasing.write key:
+-- doing so would activate broad pre-existing PO table write policies.
+-- Proposed narrow draft-only permission: owner/admin, no direct PO rights.
+INSERT INTO public.permissions(key,resource,action,description)
+ VALUES ('ocr.purchase.draft','ocr.purchase','draft','Create tenant-bound OCR purchase draft only');
+INSERT INTO public.role_permissions(role,permission_key)
+ VALUES ('owner','ocr.purchase.draft'),('admin','ocr.purchase.draft');
 ALTER TABLE public.catalog_import_jobs
  ADD COLUMN organization_id uuid REFERENCES public.organizations(id) ON DELETE RESTRICT,
  ADD COLUMN import_kind text NOT NULL DEFAULT 'legacy_unbound',
@@ -34,25 +41,32 @@ DECLARE
  existing public.purchase_orders%ROWTYPE;
  r public.catalog_import_rows%ROWTYPE;
  q numeric; c numeric; amount numeric:=0; n integer:=0; po uuid; expiry text; batch text; qty text; cost text;
+ member_role public.org_role; allowed_branches uuid[]; selected_branch uuid;
 BEGIN
  IF p_user IS NULL OR p_org IS NULL OR p_job IS NULL OR p_supplier IS NULL OR p_warehouse IS NULL
  OR p_currency IS NULL OR p_currency NOT IN ('YER','SAR','USD') OR length(coalesce(p_notes,''))>2000 THEN
    RAISE EXCEPTION 'Invalid OCR draft request' USING ERRCODE='22023';
  END IF;
  -- Trusted service must derive p_user from verified Auth, never browser input.
- PERFORM 1 FROM public.organization_members WHERE user_id=p_user AND organization_id=p_org AND status='active' FOR SHARE;
- IF NOT FOUND OR public.has_org_permission(p_user,p_org,'purchasing.write') IS NOT TRUE THEN
-   RAISE EXCEPTION 'Permission denied' USING ERRCODE='42501';
- END IF;
+ SELECT role,branch_scope INTO member_role,allowed_branches
+ FROM public.organization_members WHERE user_id=p_user AND organization_id=p_org AND status='active' FOR SHARE;
+ IF NOT FOUND THEN RAISE EXCEPTION 'Membership denied' USING ERRCODE='42501'; END IF;
+ PERFORM 1 FROM public.role_permissions WHERE role=member_role AND permission_key='ocr.purchase.draft' FOR SHARE;
+ IF NOT FOUND THEN RAISE EXCEPTION 'Narrow OCR permission denied' USING ERRCODE='42501'; END IF;
  SELECT * INTO j FROM public.catalog_import_jobs WHERE id=p_job FOR UPDATE;
  IF NOT FOUND OR j.organization_id IS DISTINCT FROM p_org OR j.uploaded_by IS DISTINCT FROM p_user
  OR j.import_kind<>'invoice_ocr' OR j.status<>'analyzed' OR j.dry_run IS NOT TRUE THEN
    RAISE EXCEPTION 'OCR job unavailable' USING ERRCODE='42501';
  END IF;
- PERFORM 1 FROM public.sup_suppliers WHERE id=p_supplier AND organization_id=p_org FOR SHARE;
- IF NOT FOUND THEN RAISE EXCEPTION 'Foreign supplier' USING ERRCODE='42501'; END IF;
- PERFORM 1 FROM public.wh_warehouses WHERE id=p_warehouse AND organization_id=p_org FOR SHARE;
- IF NOT FOUND THEN RAISE EXCEPTION 'Foreign warehouse' USING ERRCODE='42501'; END IF;
+ PERFORM 1 FROM public.sup_suppliers WHERE id=p_supplier AND organization_id=p_org AND status='active' FOR SHARE;
+ IF NOT FOUND THEN RAISE EXCEPTION 'Foreign or inactive supplier' USING ERRCODE='42501'; END IF;
+ SELECT branch_id INTO selected_branch FROM public.wh_warehouses
+ WHERE id=p_warehouse AND organization_id=p_org AND is_active FOR SHARE;
+ IF NOT FOUND THEN RAISE EXCEPTION 'Foreign or inactive warehouse' USING ERRCODE='42501'; END IF;
+ IF (cardinality(allowed_branches)>0 AND (selected_branch IS NULL OR (selected_branch=ANY(allowed_branches)) IS NOT TRUE))
+ OR public.has_org_permission(p_user,p_org,'ocr.purchase.draft',selected_branch) IS NOT TRUE THEN
+   RAISE EXCEPTION 'Warehouse branch permission denied' USING ERRCODE='42501';
+ END IF;
  SELECT * INTO existing FROM public.purchase_orders WHERE source_ocr_job_id=p_job FOR SHARE;
  IF FOUND THEN
    IF existing.organization_id IS DISTINCT FROM p_org OR existing.created_by IS DISTINCT FROM p_user

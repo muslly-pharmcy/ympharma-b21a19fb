@@ -62,3 +62,5 @@ jobs:
         run: psql -X -v ON_ERROR_STOP=1 -f scripts/sql/ocr-tenant-lifecycle-acceptance.sql
       - name: Verify 500 competing retries (32 parallel sessions)
         run: python3 scripts/sql/ocr-tenant-500-retries.py
+      - name: Verify narrow permission and branch scope
+        run: psql -X -v ON_ERROR_STOP=1 -f scripts/sql/ocr-tenant-permissions-acceptance.sql

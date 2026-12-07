@@ -10,12 +10,23 @@ CREATE TYPE public.app_role AS ENUM ('admin','owner');
 CREATE FUNCTION public.has_role(uuid,public.app_role) RETURNS boolean LANGUAGE sql STABLE AS $$ SELECT true $$;
 CREATE FUNCTION public.update_updated_at_column() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN NEW.updated_at=now(); RETURN NEW; END $$;
 CREATE TABLE public.organizations(id uuid PRIMARY KEY);
-CREATE TABLE public.organization_members(user_id uuid,organization_id uuid,status text,permission text,PRIMARY KEY(user_id,organization_id));
+CREATE TYPE public.org_role AS ENUM ('owner','admin','manager','employee','pharmacist','doctor','supplier_user','insurance_user','customer');
+CREATE TABLE public.organization_members(user_id uuid,organization_id uuid,status text,permission text,
+ role public.org_role NOT NULL DEFAULT 'admin',branch_scope uuid[] NOT NULL DEFAULT '{}',PRIMARY KEY(user_id,organization_id));
+-- Model the observed permission catalog; intentionally no purchasing.write key.
+CREATE TABLE public.permissions(key text PRIMARY KEY,resource text NOT NULL,action text NOT NULL,description text);
+CREATE TABLE public.role_permissions(role public.org_role NOT NULL,permission_key text NOT NULL REFERENCES public.permissions(key),PRIMARY KEY(role,permission_key));
+GRANT ALL ON public.permissions,public.role_permissions TO service_role;
 CREATE FUNCTION public.is_org_member(uuid,uuid) RETURNS boolean LANGUAGE sql STABLE AS $$ SELECT EXISTS(SELECT 1 FROM public.organization_members WHERE organization_id=$1 AND user_id=$2 AND status='active') $$;
-CREATE FUNCTION public.has_org_permission(uuid,uuid,text) RETURNS boolean LANGUAGE sql STABLE AS $$ SELECT EXISTS(SELECT 1 FROM public.organization_members WHERE user_id=$1 AND organization_id=$2 AND status='active' AND permission=$3) $$;
+CREATE FUNCTION public.has_org_permission(uuid,uuid,text,uuid DEFAULT NULL) RETURNS boolean LANGUAGE sql STABLE AS $
+ SELECT EXISTS(SELECT 1 FROM public.organization_members m JOIN public.role_permissions rp ON rp.role=m.role
+ WHERE m.user_id=$1 AND m.organization_id=$2 AND m.status='active' AND rp.permission_key=$3
+ AND ($4 IS NULL OR cardinality(m.branch_scope)=0 OR $4=ANY(m.branch_scope)))
+$;
 CREATE TABLE public.catalog_products(id uuid PRIMARY KEY,organization_id uuid NOT NULL REFERENCES public.organizations);
-CREATE TABLE public.sup_suppliers(id uuid PRIMARY KEY,organization_id uuid NOT NULL REFERENCES public.organizations);
-CREATE TABLE public.wh_warehouses(id uuid PRIMARY KEY,organization_id uuid NOT NULL REFERENCES public.organizations);
+CREATE TYPE public.sup_status AS ENUM ('active','inactive','suspended');
+CREATE TABLE public.sup_suppliers(id uuid PRIMARY KEY,organization_id uuid NOT NULL REFERENCES public.organizations,status public.sup_status NOT NULL DEFAULT 'active');
+CREATE TABLE public.wh_warehouses(id uuid PRIMARY KEY,organization_id uuid NOT NULL REFERENCES public.organizations,branch_id uuid,is_active boolean NOT NULL DEFAULT true);
 CREATE TYPE public.po_status AS ENUM ('draft','submitted','approved','received','cancelled');
 CREATE TABLE public.purchase_orders(
  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),organization_id uuid NOT NULL REFERENCES public.organizations,
