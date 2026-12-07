@@ -6,14 +6,17 @@ describe('OCR tenant and price guard', () => {
   it('accepts exactly one matching active membership', () => {
     expect(assertSingleOcrOrganization([{ organization_id: organization }], organization)).toBe(organization)
   })
-  it.each([
-    null,
-    [],
-    [{ organization_id: 'org-b' }],
-    [{ organization_id: organization }, { organization_id: 'org-b' }],
-  ])('rejects an absent, foreign, or ambiguous membership', (memberships) => {
-    expect(() => assertSingleOcrOrganization(memberships, organization)).toThrow()
-  })
+  const rejected: Array<{ label: string; memberships: Array<{ organization_id: string }> | null }> = [
+    { label: 'missing', memberships: null },
+    { label: 'empty', memberships: [] },
+    { label: 'foreign', memberships: [{ organization_id: 'org-b' }] },
+    { label: 'ambiguous', memberships: [{ organization_id: organization }, { organization_id: 'org-b' }] },
+  ]
+  for (const { label, memberships } of rejected) {
+    it('rejects ' + label + ' membership', () => {
+      expect(() => assertSingleOcrOrganization(memberships, organization)).toThrow()
+    })
+  }
   it('rejects a missing expected organization', () => {
     expect(() => assertSingleOcrOrganization([{ organization_id: '' }], '')).toThrow()
   })
