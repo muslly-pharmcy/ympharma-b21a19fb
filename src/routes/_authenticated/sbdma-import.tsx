@@ -4,7 +4,6 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   FileUp,
   Play,
-  CheckCircle2,
   AlertTriangle,
   XCircle,
   Sparkles,
@@ -13,7 +12,6 @@ import {
 } from 'lucide-react'
 import {
   analyzeSbdmaImport,
-  commitSbdmaImport,
   listSbdmaImportJobs,
   getSbdmaImportJob,
   type SbdmaInputRow,
@@ -92,13 +90,6 @@ function SbdmaImportPage() {
     onError: (e) => setParseError(e instanceof Error ? e.message : String(e)),
   })
 
-  const commit = useMutation({
-    mutationFn: async (job_id: string) => commitSbdmaImport({ data: { job_id } }),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['sbdma-jobs'] })
-      qc.invalidateQueries({ queryKey: ['sbdma-job', activeJobId] })
-    },
-  })
 
   return (
     <div className="mx-auto max-w-6xl space-y-6 p-6" dir="rtl">
@@ -108,9 +99,7 @@ function SbdmaImportPage() {
           استيراد أسعار الهيئة (SBDMA)
         </h1>
         <p className="text-sm text-muted-foreground">
-          محرك قرار بمرحلتين: <span className="font-semibold">تحليل (Dry Run)</span> ثم{' '}
-          <span className="font-semibold">تطبيق</span>. المطابقة بالباركود أولاً، ثم بالاسم +
-          الشركة. الغامض والمرفوض يحتاج مراجعة يدوية.
+          التحليل للمراجعة فقط. لا تُطبّق الأسعار الرسمية أو تُنشر الأصناف قبل اكتمال مسار الاعتماد الذري المستقل.
         </p>
       </header>
 
@@ -179,18 +168,7 @@ function SbdmaImportPage() {
               </p>
             </div>
             {jobDetail.data.summary.status === 'analyzed' && (
-              <button
-                onClick={() => commit.mutate(jobDetail.data!.summary.id)}
-                disabled={commit.isPending}
-                className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-5 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
-              >
-                {commit.isPending ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <CheckCircle2 className="h-4 w-4" />
-                )}
-                تطبيق (Commit)
-              </button>
+              <p role="status" className="rounded-lg bg-amber-50 p-2 text-sm text-amber-900">التطبيق موقوف لحين اعتماد مسار الأسعار الآمن.</p>
             )}
           </div>
 
@@ -214,11 +192,6 @@ function SbdmaImportPage() {
             />
           </div>
 
-          {commit.isError && (
-            <p className="mb-3 rounded-lg bg-red-50 p-2 text-sm text-red-700">
-              فشل التطبيق: {(commit.error as Error).message}
-            </p>
-          )}
           {jobDetail.data.summary.error && (
             <details className="mb-3 rounded-lg bg-amber-50 p-2 text-xs text-amber-900">
               <summary className="cursor-pointer font-semibold">أخطاء التطبيق</summary>

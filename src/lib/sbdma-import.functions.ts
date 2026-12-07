@@ -1,5 +1,6 @@
 import { createServerFn } from '@tanstack/react-start'
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware'
+import { readCompleteImportRows } from './import-row-pagination'
 
 /**
  * SBDMA Import Decision Engine
@@ -92,7 +93,8 @@ export const analyzeSbdmaImport = createServerFn({ method: 'POST' })
   .validator((raw: unknown): { source_name: string; rows: SbdmaInputRow[] } => {
     const v = (raw ?? {}) as { source_name?: string; rows?: SbdmaInputRow[] }
     const source_name = (v.source_name ?? '').toString().trim().slice(0, 200) || 'sbdma-upload'
-    const rows = Array.isArray(v.rows) ? v.rows.slice(0, 5000) : []
+    const rows = Array.isArray(v.rows) ? v.rows : []
+    if (rows.length > 5000) throw new Error('الحد الأقصى 5000 صف؛ قسّم الملف دون حذف صفوف')
     if (rows.length === 0) throw new Error('rows required')
     return { source_name, rows }
   })
@@ -330,9 +332,8 @@ export const getSbdmaImportJob = createServerFn({ method: 'GET' })
         .eq('organization_id', scope.organizationId).eq('uploaded_by', scope.userId)
         .eq('import_kind', 'sbdma').single()
       if (sErr || !summary) throw new Error('job not found')
-      const { data: rows, error: rErr } = await context.supabase
-        .from('catalog_import_rows').select('*').eq('job_id', summary.id).order('row_index')
-      if (rErr) throw new Error(rErr.message)
+      const rows = await readCompleteImportRows(summary.total_rows, (from, to) => context.supabase
+        .from('catalog_import_rows').select('*').eq('job_id', summary.id).order('row_index').range(from, to))
       return {
         summary: summary as ImportJobSummary,
         rows: (rows ?? []) as unknown as ImportRowDetail[],

@@ -2,6 +2,7 @@ import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware'
 import { parseAtomicOcrDraftResponse } from './ocr-draft-rpc-response'
+import { readCompleteImportRows } from './import-row-pagination'
 
 export interface InvoiceJobRow {
   id: string
@@ -25,7 +26,7 @@ export const listInvoiceJobRows = createServerFn({ method: 'GET' })
     const scope = await resolveImportScope(context, 'ocr.purchase.draft')
     const { data: job, error: jobError } = await context.supabase
       .from('catalog_import_jobs')
-      .select('id')
+      .select('id, total_rows')
       .eq('id', data.jobId)
       .eq('uploaded_by', scope.userId)
       .eq('organization_id', scope.organizationId)
@@ -33,14 +34,12 @@ export const listInvoiceJobRows = createServerFn({ method: 'GET' })
       .eq('status', 'analyzed')
       .maybeSingle()
     if (jobError || !job) throw new Error('الفاتورة غير موجودة أو ليست ضمن حسابك')
-    const { data: rows, error } = await context.supabase
+    const rows = await readCompleteImportRows(job.total_rows, (from, to) => context.supabase
       .from('catalog_import_rows')
       .select('id, row_index, decision, reason, matched_product_id, payload')
-      .eq('job_id', data.jobId)
-      .order('row_index')
-    if (error) throw new Error(error.message)
+      .eq('job_id', job.id).order('row_index').range(from, to))
 
-    return (rows ?? []).map((r) => {
+    return rows.map((r) => {
       const row = r as {
         id: string
         row_index: number

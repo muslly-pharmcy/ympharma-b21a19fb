@@ -147,24 +147,12 @@ const invoiceSchema = z.object({
   confidence: z.number().min(0).max(1),
 })
 
-async function assertAdmin(supabase: unknown, userId: string): Promise<void> {
-  const client = supabase as {
-    rpc: (fn: 'has_role', args: { _user_id: string; _role: 'admin' }) => Promise<{
-      data: boolean | null
-      error: { message: string } | null
-    }>
-  }
-  const { data } = await client.rpc('has_role', { _user_id: userId, _role: 'admin' })
-  if (!data) throw new Error('صلاحيات الأدمن مطلوبة')
-}
-
 export const analyzeInvoiceImage = createServerFn({ method: 'POST' })
   .middleware([requireSupabaseAuth])
   .validator((raw: unknown) =>
     z.object({ storagePath: z.string().min(4), sourceName: z.string().max(200).optional() }).parse(raw),
   )
   .handler(async ({ data, context }) => {
-    await assertAdmin(context.supabase, context.userId)
     const { resolveImportScope } = await import('./import-scope.server')
     const scope = await resolveImportScope(context, 'ocr.purchase.draft')
     const organizationId = scope.organizationId
