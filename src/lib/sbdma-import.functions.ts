@@ -1,5 +1,6 @@
 import { createServerFn } from '@tanstack/react-start'
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware'
+import { readCompleteImportRows } from './import-row-pagination'
 
 /**
  * SBDMA Import Decision Engine
@@ -7,8 +8,7 @@ import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware'
  * Two-phase, auditable price import:
  *   1) analyzeSbdmaImport → dry run, classifies each row into
  *      matched / new / ambiguous / invalid and stores a job + rows.
- *   2) commitSbdmaImport → applies only MATCHED (update) and NEW (insert)
- *      rows. AMBIGUOUS/INVALID stay flagged for manual review.
+ *   2) commitSbdmaImport is blocked pending an independently approved atomic price workflow.
  *
  * Primary key strategy: barcode. Fallback: normalized name + manufacturer
  * (+ optional strength). Anything with multiple candidates is AMBIGUOUS,
@@ -86,20 +86,6 @@ function normalizeRow(r: SbdmaInputRow): SbdmaInputRow {
   }
 }
 
-async function assertAdmin(supabase: unknown, userId: string): Promise<void> {
-  const client = supabase as {
-    rpc: (fn: 'has_role', args: { _user_id: string; _role: 'admin' }) => Promise<{
-      data: boolean | null
-      error: { message: string } | null
-    }>
-  }
-  const { data, error } = await client.rpc('has_role', {
-    _user_id: userId,
-    _role: 'admin',
-  })
-  if (error || !data) throw new Error('Forbidden: admin role required')
-}
-
 // ─── ANALYZE (Dry Run) ─────────────────────────────────────────────────────
 
 export const analyzeSbdmaImport = createServerFn({ method: 'POST' })
@@ -107,13 +93,14 @@ export const analyzeSbdmaImport = createServerFn({ method: 'POST' })
   .validator((raw: unknown): { source_name: string; rows: SbdmaInputRow[] } => {
     const v = (raw ?? {}) as { source_name?: string; rows?: SbdmaInputRow[] }
     const source_name = (v.source_name ?? '').toString().trim().slice(0, 200) || 'sbdma-upload'
-    const rows = Array.isArray(v.rows) ? v.rows.slice(0, 5000) : []
+    const rows = Array.isArray(v.rows) ? v.rows : []
+    if (rows.length > 5000) throw new Error('الحد الأقصى 5000 صف؛ قسّم الملف دون حذف صفوف')
     if (rows.length === 0) throw new Error('rows required')
     return { source_name, rows }
   })
   .handler(async ({ data, context }): Promise<{ job_id: string; summary: ImportJobSummary }> => {
-    await assertAdmin(context.supabase, context.userId)
-
+    const { resolveImportScope } = await import('./import-scope.server')
+    const scope = await resolveImportScope(context, 'catalog.write')
     const { supabaseAdmin } = await import('@/integrations/supabase/client.server')
 
     // Create job
@@ -121,7 +108,9 @@ export const analyzeSbdmaImport = createServerFn({ method: 'POST' })
       .from('catalog_import_jobs')
       .insert({
         source_name: data.source_name,
-        uploaded_by: context.userId,
+        uploaded_by: scope.userId,
+        organization_id: scope.organizationId,
+        import_kind: 'sbdma',
         dry_run: true,
         status: 'analyzing',
         total_rows: data.rows.length,
@@ -140,7 +129,7 @@ export const analyzeSbdmaImport = createServerFn({ method: 'POST' })
       const raw = normalizeRow(data.rows[i]!)
 
       // 1) Validity gate
-      if (!raw.name_ar || raw.sbdma_official_price == null) {
+      if (!raw.name_ar || raw.sbdma_official_price == null || raw.sbdma_official_price <= 0) {
         invalid++
         rowInserts.push({
           job_id: job.id,
@@ -154,11 +143,10 @@ export const analyzeSbdmaImport = createServerFn({ method: 'POST' })
 
       // 2) Barcode-first lookup
       if (raw.barcode) {
-        const { data: byBarcode } = await supabaseAdmin
-          .from('catalog_products')
-          .select('id')
-          .eq('barcode', raw.barcode)
-          .limit(2)
+        const { data: byBarcode, error: barcodeError } = await context.supabase
+          .from('catalog_products').select('id').eq('organization_id', scope.organizationId)
+          .eq('barcode', raw.barcode).limit(2)
+        if (barcodeError) throw new Error('تعذر مطابقة الباركود')
         const hits = byBarcode ?? []
         if (hits.length === 1) {
           matched++
@@ -214,13 +202,15 @@ export const analyzeSbdmaImport = createServerFn({ method: 'POST' })
         continue
       }
 
-      let q = supabaseAdmin
+      let q = context.supabase
         .from('catalog_products')
         .select('id, name_ar, manufacturer, strength')
+        .eq('organization_id', scope.organizationId)
         .ilike('name_ar', `%${raw.name_ar}%`)
         .limit(10)
       if (raw.manufacturer) q = q.ilike('manufacturer', `%${raw.manufacturer}%`)
-      const { data: candidates } = await q
+      const { data: candidates, error: matchError } = await q
+      if (matchError) throw new Error('تعذر مطابقة اسم الصنف')
       const filtered = (candidates ?? []).filter((c) => {
         const cn = normalize(c.name_ar)
         const cm = normalize(c.manufacturer)
@@ -273,6 +263,8 @@ export const analyzeSbdmaImport = createServerFn({ method: 'POST' })
       if (error) throw new Error(`row insert failed: ${error.message}`)
     }
 
+    const current = await resolveImportScope(context, 'catalog.write')
+    if (current.organizationId !== scope.organizationId) throw new Error('تغيرت مؤسسة الاستيراد')
     const { data: updated, error: updErr } = await supabaseAdmin
       .from('catalog_import_jobs')
       .update({
@@ -282,7 +274,8 @@ export const analyzeSbdmaImport = createServerFn({ method: 'POST' })
         ambiguous_count: ambiguous,
         invalid_count: invalid,
       })
-      .eq('id', job.id)
+      .eq('id', job.id).eq('organization_id', scope.organizationId)
+      .eq('uploaded_by', scope.userId).eq('import_kind', 'sbdma').eq('status', 'analyzing')
       .select('*')
       .single()
     if (updErr || !updated) throw new Error(updErr?.message ?? 'failed to finalize job')
@@ -299,107 +292,10 @@ export const commitSbdmaImport = createServerFn({ method: 'POST' })
     if (!v.job_id) throw new Error('job_id required')
     return { job_id: v.job_id }
   })
-  .handler(async ({ data, context }): Promise<{ summary: ImportJobSummary }> => {
-    await assertAdmin(context.supabase, context.userId)
-    const { supabaseAdmin } = await import('@/integrations/supabase/client.server')
-
-    const { data: job, error: jobErr } = await supabaseAdmin
-      .from('catalog_import_jobs')
-      .select('*')
-      .eq('id', data.job_id)
-      .single()
-    if (jobErr || !job) throw new Error('job not found')
-    if (job.status === 'committed') throw new Error('job already committed')
-
-    await supabaseAdmin
-      .from('catalog_import_jobs')
-      .update({ status: 'committing' })
-      .eq('id', data.job_id)
-
-    // Fetch actionable rows
-    const { data: rows, error: rowsErr } = await supabaseAdmin
-      .from('catalog_import_rows')
-      .select('*')
-      .eq('job_id', data.job_id)
-      .in('decision', ['matched', 'new'])
-      .eq('applied', false)
-    if (rowsErr) throw new Error(rowsErr.message)
-
-    let appliedUpdates = 0
-    let appliedInserts = 0
-    let failures = 0
-    const failureMsgs: string[] = []
-
-    for (const row of rows ?? []) {
-      const payload = row.payload as SbdmaInputRow
-      try {
-        if (row.decision === 'matched' && row.matched_product_id) {
-          const update: Record<string, unknown> = {
-            sbdma_official_price: payload.sbdma_official_price,
-          }
-          if (payload.agent_name) update.agent_name = payload.agent_name
-          if (payload.manufacturer_country)
-            update.manufacturer_country = payload.manufacturer_country
-          if (payload.requires_prescription != null)
-            update.requires_prescription = payload.requires_prescription
-          const { error } = await supabaseAdmin
-            .from('catalog_products')
-            .update(update as never)
-            .eq('id', row.matched_product_id)
-          if (error) throw new Error(error.message)
-          appliedUpdates++
-        } else if (row.decision === 'new') {
-          const insert: Record<string, unknown> = {
-            name_ar: payload.name_ar,
-            name_en: payload.name_en,
-            manufacturer: payload.manufacturer,
-            manufacturer_country: payload.manufacturer_country,
-            strength: payload.strength,
-            dosage_form: payload.dosage_form,
-            barcode: payload.barcode,
-            agent_name: payload.agent_name,
-            sbdma_official_price: payload.sbdma_official_price,
-            requires_prescription: payload.requires_prescription ?? false,
-            status: 'approved',
-            is_public: true,
-            created_by: context.userId,
-          }
-          const { error } = await supabaseAdmin.from('catalog_products').insert(insert as never)
-          if (error) throw new Error(error.message)
-          appliedInserts++
-        }
-        await supabaseAdmin
-          .from('catalog_import_rows')
-          .update({ applied: true })
-          .eq('id', row.id)
-      } catch (e) {
-        failures++
-        const msg = e instanceof Error ? e.message : String(e)
-        failureMsgs.push(`row #${row.row_index}: ${msg}`)
-        await supabaseAdmin
-          .from('catalog_import_rows')
-          .update({ reason: `فشل التطبيق: ${msg}` })
-          .eq('id', row.id)
-      }
-    }
-
-    const finalStatus = failures > 0 && appliedUpdates + appliedInserts === 0 ? 'failed' : 'committed'
-    const errorText = failures > 0 ? failureMsgs.slice(0, 20).join('\n') : null
-
-    const { data: finalJob, error: finalErr } = await supabaseAdmin
-      .from('catalog_import_jobs')
-      .update({
-        status: finalStatus,
-        dry_run: false,
-        committed_at: new Date().toISOString(),
-        error: errorText,
-      })
-      .eq('id', data.job_id)
-      .select('*')
-      .single()
-    if (finalErr || !finalJob) throw new Error(finalErr?.message ?? 'failed to close job')
-
-    return { summary: finalJob as ImportJobSummary }
+  .handler(async ({ context }): Promise<{ summary: ImportJobSummary }> => {
+    const { resolveImportScope } = await import('./import-scope.server')
+    const { rejectUnapprovedPriceCommit } = await import('./ocr-draft-execution.server')
+    return rejectUnapprovedPriceCommit(() => resolveImportScope(context, 'catalog.write'))
   })
 
 // ─── QUERIES ────────────────────────────────────────────────────────────────
@@ -407,11 +303,10 @@ export const commitSbdmaImport = createServerFn({ method: 'POST' })
 export const listSbdmaImportJobs = createServerFn({ method: 'GET' })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }): Promise<ImportJobSummary[]> => {
-    await assertAdmin(context.supabase, context.userId)
-    const { supabaseAdmin } = await import('@/integrations/supabase/client.server')
-    const { data, error } = await supabaseAdmin
-      .from('catalog_import_jobs')
-      .select('*')
+    const { resolveImportScope } = await import('./import-scope.server')
+    const scope = await resolveImportScope(context, 'catalog.write')
+    const { data, error } = await context.supabase.from('catalog_import_jobs').select('*')
+      .eq('organization_id', scope.organizationId).eq('uploaded_by', scope.userId).eq('import_kind', 'sbdma')
       .order('created_at', { ascending: false })
       .limit(50)
     if (error) throw new Error(error.message)
@@ -430,18 +325,15 @@ export const getSbdmaImportJob = createServerFn({ method: 'GET' })
       data,
       context,
     }): Promise<{ summary: ImportJobSummary; rows: ImportRowDetail[] }> => {
-      await assertAdmin(context.supabase, context.userId)
-      const { supabaseAdmin } = await import('@/integrations/supabase/client.server')
-      const [{ data: summary, error: sErr }, { data: rows, error: rErr }] = await Promise.all([
-        supabaseAdmin.from('catalog_import_jobs').select('*').eq('id', data.job_id).single(),
-        supabaseAdmin
-          .from('catalog_import_rows')
-          .select('*')
-          .eq('job_id', data.job_id)
-          .order('row_index'),
-      ])
+      const { resolveImportScope } = await import('./import-scope.server')
+      const scope = await resolveImportScope(context, 'catalog.write')
+      const { data: summary, error: sErr } = await context.supabase
+        .from('catalog_import_jobs').select('*').eq('id', data.job_id)
+        .eq('organization_id', scope.organizationId).eq('uploaded_by', scope.userId)
+        .eq('import_kind', 'sbdma').single()
       if (sErr || !summary) throw new Error('job not found')
-      if (rErr) throw new Error(rErr.message)
+      const rows = await readCompleteImportRows(summary.total_rows, (from, to) => context.supabase
+        .from('catalog_import_rows').select('*').eq('job_id', summary.id).order('row_index').range(from, to))
       return {
         summary: summary as ImportJobSummary,
         rows: (rows ?? []) as unknown as ImportRowDetail[],
