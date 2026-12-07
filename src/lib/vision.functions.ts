@@ -5,7 +5,7 @@ import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware'
 import { assertOwnVisionObject } from './vision-storage-policy'
-import { assertSingleOcrOrganization, invoiceObservedPrice } from './ocr-tenant-matching'
+import { invoiceObservedPrice } from './ocr-tenant-matching'
 
 // ─── SIGNED UPLOAD URL ─────────────────────────────────────────────────────
 
@@ -165,20 +165,13 @@ export const analyzeInvoiceImage = createServerFn({ method: 'POST' })
   )
   .handler(async ({ data, context }) => {
     await assertAdmin(context.supabase, context.userId)
-    const { getActorFromSupabase, requirePermission } = await import('./session.server')
-    const actor = await getActorFromSupabase(context.supabase, context.userId)
-    requirePermission(actor, 'purchase.write')
+    const { resolveImportScope } = await import('./import-scope.server')
+    const scope = await resolveImportScope(context, 'ocr.purchase.draft')
+    const organizationId = scope.organizationId
     const checkOrganization = async () => {
-      const { data: memberships, error } = await context.supabase
-        .from('organization_members')
-        .select('organization_id')
-        .eq('user_id', context.userId)
-        .eq('status', 'active')
-        .limit(2)
-      if (error) throw new Error('Cannot verify OCR membership')
-      return assertSingleOcrOrganization(memberships, actor.organizationId)
+      const current = await resolveImportScope(context, 'ocr.purchase.draft')
+      if (current.organizationId !== organizationId) throw new Error('تغيرت مؤسسة الاستيراد')
     }
-    const organizationId = await checkOrganization()
 
     const { callVision } = await import('./ai/vision.server')
     const imageUrl = await signedReadUrl('invoice-uploads', data.storagePath, context.userId)
@@ -200,7 +193,7 @@ export const analyzeInvoiceImage = createServerFn({ method: 'POST' })
       maxOutputTokens: 3000,
     })
 
-    if (!vision.data || vision.data.items.length === 0) {
+    if (!vision.data || vision.data.items.length === 0 || vision.data.items.length > 5000) {
       return { ok: false as const, error: 'تعذّر استخراج أصناف من الصورة', rawText: vision.rawText.slice(0, 500) }
     }
 
@@ -212,7 +205,9 @@ export const analyzeInvoiceImage = createServerFn({ method: 'POST' })
       .from('catalog_import_jobs')
       .insert({
         source_name: data.sourceName ?? `invoice-ocr:${vision.data.supplier_name ?? 'unknown'}`,
-        uploaded_by: context.userId,
+        uploaded_by: scope.userId,
+        organization_id: organizationId,
+        import_kind: 'invoice_ocr',
         dry_run: true,
         status: 'analyzing',
         total_rows: vision.data.items.length,
@@ -306,7 +301,7 @@ export const analyzeInvoiceImage = createServerFn({ method: 'POST' })
           payload,
           decision: 'new',
           confidence: 0.7,
-          reason: 'صنف جديد — سيُنشأ عند التنفيذ',
+          reason: 'صنف جديد — يحتاج مطابقة قبل إنشاء المسودة',
         })
       } else if (candidates.length === 1) {
         matched++
@@ -341,7 +336,7 @@ export const analyzeInvoiceImage = createServerFn({ method: 'POST' })
     }
 
     await checkOrganization()
-    const { error: finalizeError } = await supabaseAdmin
+    const { data: finalized, error: finalizeError } = await supabaseAdmin
       .from('catalog_import_jobs')
       .update({
         status: 'analyzed',
@@ -351,8 +346,12 @@ export const analyzeInvoiceImage = createServerFn({ method: 'POST' })
         invalid_count: invalid,
       } as never)
       .eq('id', (job as { id: string }).id)
-      .eq('uploaded_by', context.userId)
-    if (finalizeError) throw new Error('OCR job finalization failed')
+      .eq('uploaded_by', scope.userId)
+      .eq('organization_id', organizationId)
+      .eq('import_kind', 'invoice_ocr')
+      .eq('status', 'analyzing')
+      .select('id').single()
+    if (finalizeError || !finalized) throw new Error('OCR job finalization failed')
 
     return {
       ok: true as const,

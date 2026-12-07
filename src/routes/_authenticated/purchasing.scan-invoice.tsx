@@ -103,7 +103,7 @@ function ScanInvoicePage() {
         toast.error(res.error ?? 'تعذّر إنشاء أمر الشراء')
         return
       }
-      toast.success(`تم إنشاء أمر شراء ${res.code} بعدد ${res.linesCreated} صنف`)
+      toast.success(`${res.reused ? 'تم استرجاع' : 'تم إنشاء'} أمر شراء ${res.code} بعدد ${res.linesCreated} صنف`)
     },
     onError: (e: Error) => toast.error(e.message),
   })
@@ -119,6 +119,7 @@ function ScanInvoicePage() {
   }
 
   const matchedCount = rows.filter((r) => r.decision === 'matched').length
+  const unmatchedCount = rows.length - matchedCount
   const incompleteMatchedCount = rows.filter((r) => r.decision === 'matched' &&
     (r.quantity == null || !Number.isFinite(r.quantity) || r.quantity <= 0 ||
      r.unit_cost == null || !Number.isFinite(r.unit_cost) || r.unit_cost <= 0)).length
@@ -242,6 +243,9 @@ function ScanInvoicePage() {
             </table>
           </div>
 
+          {unmatchedCount > 0 && (
+            <p role="alert" className="mt-3 text-sm text-amber-900">توجد {unmatchedCount} أصناف غير مطابقة. راجعها ثم أعد التحليل؛ لا تُنشأ مسودة جزئية.</p>
+          )}
           {incompleteMatchedCount > 0 && (
             <p className="mt-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900" role="alert">
               توجد {incompleteMatchedCount} أصناف مطابقة بدون كمية أو تكلفة موثوقة.
@@ -290,7 +294,7 @@ function ScanInvoicePage() {
             <button
               type="button"
               onClick={() => draft.mutate()}
-              disabled={!supplierId || !warehouseId || !currency || matchedCount === 0 || incompleteMatchedCount > 0 || draft.isPending}
+              disabled={!supplierId || !warehouseId || !currency || matchedCount === 0 || unmatchedCount > 0 || rowsLoading || incompleteMatchedCount > 0 || draft.isPending}
               className="flex items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
             >
               {draft.isPending ? (

@@ -2925,6 +2925,8 @@ export type Database = {
           error: string | null
           id: string
           invalid_count: number
+          import_kind: string
+          organization_id: string | null
           matched_count: number
           new_count: number
           source_name: string
@@ -2941,6 +2943,8 @@ export type Database = {
           error?: string | null
           id?: string
           invalid_count?: number
+          import_kind?: string
+          organization_id?: string | null
           matched_count?: number
           new_count?: number
           source_name: string
@@ -2957,6 +2961,8 @@ export type Database = {
           error?: string | null
           id?: string
           invalid_count?: number
+          import_kind?: string
+          organization_id?: string | null
           matched_count?: number
           new_count?: number
           source_name?: string
@@ -15452,6 +15458,10 @@ export type Database = {
           _scope: string
         }
         Returns: boolean
+      }
+      create_ocr_purchase_draft_candidate: {
+        Args: { p_user: string; p_org: string; p_job: string; p_supplier: string; p_warehouse: string; p_currency: string; p_notes: string | null }
+        Returns: Json
       }
       has_org_permission: {
         Args: {
