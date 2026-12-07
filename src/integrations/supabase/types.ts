@@ -15459,6 +15459,10 @@ export type Database = {
         }
         Returns: boolean
       }
+      preview_sbdma_price_review_candidate: {
+        Args: { p_reviewer: string; p_org: string; p_job: string }
+        Returns: Json
+      }
       create_ocr_purchase_draft_candidate: {
         Args: { p_user: string; p_org: string; p_job: string; p_supplier: string; p_warehouse: string; p_currency: string; p_notes: string | null }
         Returns: Json

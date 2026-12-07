@@ -1,4 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router'
+import { previewSbdmaPriceReview } from '@/lib/sbdma-price-preview.functions'
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
@@ -55,6 +56,8 @@ function SbdmaImportPage() {
   const [parseError, setParseError] = useState<string | null>(null)
   const [activeJobId, setActiveJobId] = useState<string | null>(null)
   const qc = useQueryClient()
+  const [reviewJobId, setReviewJobId] = useState('')
+  const preview = useMutation({ mutationFn: (jobId: string) => previewSbdmaPriceReview({ data: { jobId } }) })
 
   const jobs = useQuery({
     queryKey: ['sbdma-jobs'],
@@ -152,6 +155,23 @@ function SbdmaImportPage() {
         </div>
       </section>
 
+      <section className="rounded-2xl border border-border bg-card p-5 space-y-3">
+        <h2 className="font-semibold">معاينة مستقلة للأسعار</h2>
+        <p className="text-sm text-muted-foreground">أدخل معرّف الدفعة الكامل من المستورد. المعاينة للقراءة فقط؛ لا تُعد اعتمادًا ولا تُغيّر الأسعار.</p>
+        <form className="flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); preview.mutate(reviewJobId.trim()) }}>
+          <input aria-label="معرّف دفعة المراجعة" value={reviewJobId} onChange={(e) => { setReviewJobId(e.target.value); preview.reset() }} dir="ltr" className="flex-1 rounded-lg border p-2 bg-background" required />
+          <button type="submit" disabled={preview.isPending || !reviewJobId.trim()} className="rounded-lg border px-3 py-2">عرض للمراجعة</button>
+        </form>
+        {preview.isError && <p role="alert" className="text-sm text-destructive">تعذرت المعاينة. تحقق من الصلاحية ومعرّف الدفعة وجاهزية قاعدة البيانات.</p>}
+        {preview.data && preview.data.jobId === reviewJobId.trim().toLowerCase() && (
+          <div className="overflow-x-auto">
+            <p className="text-sm">المصدر: {preview.data.sourceName} — {preview.data.rows.length} بند</p>
+            <table className="w-full text-sm"><thead><tr><th>#</th><th>معرّف الصنف</th><th>السعر الحالي</th><th>المقترح</th></tr></thead>
+            <tbody>{preview.data.rows.map((r) => <tr key={r.rowId} className="border-t"><td>{r.rowIndex+1}</td><td dir="ltr">{r.productId}</td><td>{r.beforePrice?.toFixed(2) ?? '—'}</td><td>{r.proposedPrice.toFixed(2)}</td></tr>)}</tbody></table>
+          </div>
+        )}
+      </section>
+
       {/* Job detail */}
       {jobDetail.data && (
         <section className="rounded-2xl border border-border bg-card p-5 shadow-sm">
@@ -160,7 +180,7 @@ function SbdmaImportPage() {
               <h2 className="font-semibold">
                 نتائج الدفعة:{' '}
                 <span className="font-mono text-xs text-muted-foreground">
-                  {jobDetail.data.summary.id.slice(0, 8)}
+                  {jobDetail.data.summary.id}
                 </span>
               </h2>
               <p className="text-xs text-muted-foreground">

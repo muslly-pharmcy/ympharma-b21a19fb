@@ -6,7 +6,6 @@ import { toast } from 'sonner'
 import { uploadProductImage } from '@/lib/catalog-media.functions'
 import {
   listStoreProductsAdmin,
-  updateProductPrice,
   createStoreProduct,
   deleteStoreProduct,
 } from '@/lib/store-admin.functions'
@@ -47,10 +46,6 @@ function AdminInventoryPage() {
     refetchInterval: 10 * 60 * 1000,
   })
 
-  const priceMut = useMutation({
-    mutationFn: useServerFn(updateProductPrice),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['admin-inventory'] }),
-  })
   const uploadImage = useServerFn(uploadProductImage)
   const imageMut = useMutation({
     mutationFn: (form: FormData) => uploadImage({ data: form }),
@@ -130,7 +125,6 @@ function AdminInventoryPage() {
                 <ProductRow
                   key={id}
                   row={row}
-                  onSavePrice={(price) => priceMut.mutateAsync({ data: { productId: id, price } })}
                   onDelete={async () => {
                     if (!confirm(`حذف «${row.name ?? ''}» من المتجر؟`)) return
                     await deleteMut.mutateAsync({ data: { productId: id } })
@@ -160,21 +154,17 @@ function AdminInventoryPage() {
 
 function ProductRow({
   row,
-  onSavePrice,
   onUploadImage,
   onDelete,
 }: {
   row: Row
   onDelete: () => Promise<void>
-  onSavePrice: (price: number) => Promise<unknown>
   onUploadImage: (file: File) => Promise<void>
 }) {
-  const [price, setPrice] = useState(String(row.price ?? ''))
   const [busy, setBusy] = useState<null | string>(null)
   const [imageUploaded, setImageUploaded] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
 
-  const priceDirty = String(row.price ?? '') !== price
 
   return (
     <tr className="border-t hover:bg-muted/30">
@@ -197,20 +187,8 @@ function ProductRow({
       <td className="p-2 text-xs">{row.supplier_name_text ?? '—'}</td>
       <td className="p-2 text-xs">{row.pack_unit ?? '—'}</td>
       <td className="p-2">
-        <input
-          className="border rounded px-2 py-1 w-24 bg-background text-sm disabled:opacity-60"
-          disabled={row.status !== 'approved'}
-          title={row.status === 'approved' ? 'السعر الرسمي' : 'اعتماد السعر بعد مراجعة الصنف فقط'}
-          value={price}
-          onChange={(e) => setPrice(e.target.value)}
-          onBlur={async () => {
-            const n = Number(price)
-            if (!priceDirty || !Number.isFinite(n) || n < 0) return
-            setBusy('price')
-            try { await onSavePrice(n) } finally { setBusy(null) }
-          }}
-        />
-        {busy === 'price' && <span className="text-xs mr-1">…</span>}
+        <span className="tabular-nums">{row.price ?? '—'}</span>
+        <span className="block text-xs text-muted-foreground">للعرض فقط</span>
       </td>
       <td className="p-2" title="الرصيد للعرض؛ تعديل الكميات يتم عبر تسوية دفعة موثقة">
         <span className="font-medium tabular-nums">{row.stock_balance ?? '—'}</span>

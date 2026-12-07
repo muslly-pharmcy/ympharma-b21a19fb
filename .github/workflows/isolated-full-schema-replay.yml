@@ -1,0 +1,46 @@
+name: Isolated full schema replay (no hosted connection)
+on:
+  pull_request:
+    paths:
+      - 'supabase/migrations/**'
+      - 'scripts/sql/ocr-tenant-*'
+      - 'scripts/sql/sbdma-price-*'
+      - 'scripts/isolated-full-schema-replay.py'
+      - '.github/workflows/isolated-full-schema-replay.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  full-schema:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: supabase/setup-cli@1dedf2c611547ede7232d26866dd3c56ab903bbb
+        with:
+          version: 2.79.0
+      - name: Bootstrap empty local PostgreSQL 17 stack, no repository migrations yet
+        shell: bash
+        run: |
+          set -euo pipefail
+          unset SUPABASE_ACCESS_TOKEN SUPABASE_DB_PASSWORD DATABASE_URL PGHOST PGUSER PGPASSWORD PGDATABASE
+          test "$(supabase --version | head -n 1)" = "2.79.0"
+          scratch="$RUNNER_TEMP/omega-full-schema-qa"
+          mkdir "$scratch"
+          cd "$scratch"
+          supabase init
+          python3 -c 'from pathlib import Path; import re; p=Path("supabase/config.toml"); s=p.read_text(); s,n=re.subn(r"(?m)^project_id = .*", "project_id = \"omega_full_schema_qa\"",s); assert n==1; s,n=re.subn(r"(?m)^major_version = \d+", "major_version = 17",s); assert n==1; p.write_text(s)'
+          test ! -d supabase/migrations || test -z "$(find supabase/migrations -type f -print -quit)"
+          supabase start -x realtime,imgproxy,studio,edge-runtime,logflare,vector,supavisor,mailpit,postgres-meta
+      - name: Disconnect database network and replay SQL
+        run: python3 scripts/isolated-full-schema-replay.py
+      - name: Tear down disposable stack
+        if: always()
+        shell: bash
+        run: |
+          if [ -d "$RUNNER_TEMP/omega-full-schema-qa/supabase" ]; then
+            cd "$RUNNER_TEMP/omega-full-schema-qa"
+            supabase stop --no-backup
+          fi

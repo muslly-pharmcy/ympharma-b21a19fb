@@ -69,7 +69,7 @@ BEGIN
   proposed:=(r.payload->>'sbdma_official_price')::numeric;
   IF proposed<=0 THEN RAISE EXCEPTION 'Nonpositive official price' USING ERRCODE='22023'; END IF;
   SELECT sbdma_official_price INTO prev FROM public.catalog_products WHERE id=r.matched_product_id
-  AND organization_id=p_org FOR SHARE;
+  AND organization_id=p_org AND status='approved' FOR SHARE;
   IF NOT FOUND THEN RAISE EXCEPTION 'Foreign product' USING ERRCODE='42501'; END IF;
   INSERT INTO public.sbdma_price_review_lines_candidate(job_id,row_id,product_id,before_price,approved_price)
   VALUES(p_job,r.id,r.matched_product_id,prev,proposed);
@@ -107,7 +107,7 @@ BEGIN
   OR (r.payload->>'sbdma_official_price')::numeric IS DISTINCT FROM r.approved_price THEN
    RAISE EXCEPTION 'Reviewed row changed' USING ERRCODE='22023';
   END IF;
-  SELECT sbdma_official_price INTO prev FROM public.catalog_products WHERE id=r.product_id AND organization_id=p_org FOR UPDATE;
+  SELECT sbdma_official_price INTO prev FROM public.catalog_products WHERE id=r.product_id AND organization_id=p_org AND status='approved' FOR UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'Foreign or deleted product' USING ERRCODE='42501'; END IF;
   IF prev IS DISTINCT FROM r.before_price THEN RAISE EXCEPTION 'Price changed since approval' USING ERRCODE='40001'; END IF;
   n:=n+1;

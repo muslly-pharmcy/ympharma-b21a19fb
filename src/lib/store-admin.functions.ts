@@ -7,42 +7,12 @@ const uuid = z.string().uuid()
 
 // ---------- Update product price (SBDMA official price) ----------
 export const updateProductPrice = createServerFn({ method: 'POST' })
-  .validator((raw: unknown) =>
-    z.object({ productId: uuid, price: z.number().nonnegative() }).parse(raw),
-  )
-  .handler(async ({ data }) => {
-    const { getActor, requirePermission } = await import('./session.server')
-    const { supabaseAdmin } = await import('@/integrations/supabase/client.server')
-    const { audit } = await import('./audit.server')
-    const actor = await getActor()
-    requirePermission(actor, 'catalog.write')
-
-    const { data: existing, error: fetchErr } = await supabaseAdmin
-      .from('catalog_products')
-      .select('organization_id, sbdma_official_price, status')
-      .eq('id', data.productId)
-      .single()
-    if (fetchErr) throw new Error(fetchErr.message)
-    if (existing.organization_id !== actor.organizationId) {
-      throw new Error('Forbidden: cross-org update')
-    }
-    if (existing.status !== 'approved') {
-      throw new Error('لا يجوز اعتماد السعر الرسمي قبل اعتماد الصنف ومراجعته.')
-    }
-
-    const { error } = await supabaseAdmin
-      .from('catalog_products')
-      .update({ sbdma_official_price: data.price })
-      .eq('id', data.productId)
-    if (error) throw new Error(error.message)
-
-    await audit(actor, {
-      action: 'catalog.product.price',
-      resourceType: 'catalog_product',
-      resourceId: data.productId,
-      payload: { before: existing.sbdma_official_price, after: data.price },
-    })
-    return { ok: true }
+  .middleware([requireSupabaseAuth])
+  .validator((raw: unknown) => z.object({ productId: uuid, price: z.number().nonnegative() }).parse(raw))
+  .handler(async ({ context }) => {
+    const { resolveImportScope } = await import('./import-scope.server')
+    await resolveImportScope(context, 'catalog.write')
+    throw new Error('تعديل السعر الرسمي المباشر موقوف؛ استخدم مسار المراجعة المستقلة المعتمد')
   })
 
 // Compatibility for existing image-registration callers. Store the canonical

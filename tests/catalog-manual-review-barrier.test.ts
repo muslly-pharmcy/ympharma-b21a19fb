@@ -19,13 +19,17 @@ describe('manual pharmacy catalog review guard', () => {
     expect(create).not.toContain("status: 'approved'")
   })
 
-  it('disallows official-price writes before clinical catalog approval', () => {
-    expect(price).toContain("select('organization_id, sbdma_official_price, status')")
-    expect(price).toContain("if (existing.status !== 'approved')")
+  it('blocks direct official-price writes pending independently reviewed atomic release', () => {
+    expect(price).toContain('requireSupabaseAuth')
+    expect(price).toContain("resolveImportScope(context, 'catalog.write')")
+    expect(price).toContain('throw new Error')
+    expect(price).not.toContain('supabaseAdmin')
+    expect(price).not.toContain('.update(')
   })
 
   it('makes the pending-review status visible and disables the official price editor', () => {
-    expect(ui).toContain("disabled={row.status !== 'approved'}")
+    expect(ui).not.toContain('onSavePrice')
+    expect(ui).toContain('للعرض فقط')
     expect(ui).toContain('بانتظار الاعتماد')
     expect(ui).toContain('إرسال للمراجعة')
   })
