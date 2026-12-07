@@ -5,6 +5,7 @@ import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware'
 import { assertOwnVisionObject } from './vision-storage-policy'
+import { assertSingleOcrOrganization, invoiceObservedPrice } from './ocr-tenant-matching'
 
 // ─── SIGNED UPLOAD URL ─────────────────────────────────────────────────────
 
@@ -164,6 +165,20 @@ export const analyzeInvoiceImage = createServerFn({ method: 'POST' })
   )
   .handler(async ({ data, context }) => {
     await assertAdmin(context.supabase, context.userId)
+    const { getActorFromSupabase, requirePermission } = await import('./session.server')
+    const actor = await getActorFromSupabase(context.supabase, context.userId)
+    requirePermission(actor, 'purchase.write')
+    const checkOrganization = async () => {
+      const { data: memberships, error } = await context.supabase
+        .from('organization_members')
+        .select('organization_id')
+        .eq('user_id', context.userId)
+        .eq('status', 'active')
+        .limit(2)
+      if (error) throw new Error('Cannot verify OCR membership')
+      return assertSingleOcrOrganization(memberships, actor.organizationId)
+    }
+    const organizationId = await checkOrganization()
 
     const { callVision } = await import('./ai/vision.server')
     const imageUrl = await signedReadUrl('invoice-uploads', data.storagePath, context.userId)
@@ -189,6 +204,8 @@ export const analyzeInvoiceImage = createServerFn({ method: 'POST' })
       return { ok: false as const, error: 'تعذّر استخراج أصناف من الصورة', rawText: vision.rawText.slice(0, 500) }
     }
 
+    // Recheck membership after the asynchronous vision provider call.
+    await checkOrganization()
     // Create a catalog_import_job in dry_run mode and populate rows with
     // decision-engine style classification (matched / new / ambiguous / invalid).
     const { data: job, error: jobErr } = await supabaseAdmin
@@ -215,7 +232,7 @@ export const analyzeInvoiceImage = createServerFn({ method: 'POST' })
       const payload = {
         name_ar: item.name,
         barcode: item.barcode,
-        sbdma_official_price: item.selling_price,
+        ...invoiceObservedPrice(item.selling_price),
         _quantity: item.quantity,
         _unit_cost: item.unit_cost,
         _batch_no: item.batch_no,
@@ -236,11 +253,13 @@ export const analyzeInvoiceImage = createServerFn({ method: 'POST' })
 
       // Barcode-first match, then name.
       if (item.barcode) {
-        const { data: hits } = await supabaseAdmin
+        const { data: hits, error: barcodeError } = await context.supabase
           .from('catalog_products')
           .select('id')
+          .eq('organization_id', organizationId)
           .eq('barcode', item.barcode)
           .limit(2)
+        if (barcodeError) throw new Error('OCR barcode lookup failed')
         const list = (hits ?? []) as Array<{ id: string }>
         if (list.length === 1) {
           matched++
@@ -271,11 +290,13 @@ export const analyzeInvoiceImage = createServerFn({ method: 'POST' })
       }
 
       const like = `%${item.name.replace(/[%_]/g, '')}%`
-      const { data: byName } = await supabaseAdmin
+      const { data: byName, error: nameError } = await context.supabase
         .from('catalog_products')
         .select('id, name_ar')
+        .eq('organization_id', organizationId)
         .ilike('name_ar', like)
         .limit(5)
+      if (nameError) throw new Error('OCR name lookup failed')
       const candidates = (byName ?? []) as Array<{ id: string; name_ar: string }>
       if (candidates.length === 0) {
         created++
@@ -319,7 +340,8 @@ export const analyzeInvoiceImage = createServerFn({ method: 'POST' })
       if (error) throw new Error(`row insert failed: ${error.message}`)
     }
 
-    await supabaseAdmin
+    await checkOrganization()
+    const { error: finalizeError } = await supabaseAdmin
       .from('catalog_import_jobs')
       .update({
         status: 'analyzed',
@@ -329,6 +351,8 @@ export const analyzeInvoiceImage = createServerFn({ method: 'POST' })
         invalid_count: invalid,
       } as never)
       .eq('id', (job as { id: string }).id)
+      .eq('uploaded_by', context.userId)
+    if (finalizeError) throw new Error('OCR job finalization failed')
 
     return {
       ok: true as const,
