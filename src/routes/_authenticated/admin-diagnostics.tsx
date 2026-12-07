@@ -245,7 +245,7 @@ function DiagnosticsPage() {
             <p>أضف القيم في <a className="underline" href="https://lovable.dev/projects/4d4aad01-9bf4-4d8b-acab-e51a06a17c63" target="_blank" rel="noreferrer">Lovable</a> ← Cloud ← Secrets، ثم أعد النشر:</p>
             <ul className="list-disc pr-5 space-y-1">
               <li><code>MUSLLY_SUPABASE_PROJECT_ID</code>: <code>ybhrmcdlgyccywpmiucz</code></li>
-              <li><code>MUSLLY_SUPABASE_SERVICE_ROLE_KEY</code>: مفتاح <code>sb_secret_…</code> أو مفتاح <code>service_role</code> الخاص بالمشروع نفسه.</li>
+              <li>بيانات اعتماد الخادم الخاصة بالمشروع المحدد: تُضبط في إعدادات الخادم الآمنة فقط، ولا تُنسخ إلى المتصفح.</li>
             </ul>
             <p>ضع المفتاح في مخزن Secrets فقط. لا تضعه في المحادثة أو GitHub أو أي متغير يبدأ بـ <code>VITE_</code>.</p>
             <p>ينشئ أول رفع مصرح به حاوية صور المنتجات الخاصة عند غيابها. ظهور حاوية عامة يستدعي مراجعة إعدادها قبل استخدامها.</p>

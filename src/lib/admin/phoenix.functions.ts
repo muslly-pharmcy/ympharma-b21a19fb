@@ -21,11 +21,12 @@ export const phoenixProbeKernel = createServerFn({ method: 'GET' })
   .handler(async ({ context }) => {
     await assertAdmin(context.userId)
     const publicConfig = getPublicSupabaseConfig()
+    const { isSupabaseAdminConfigured } = await import('@/lib/backend/admin.server')
     return {
       env: {
         SUPABASE_URL: !!publicConfig.url,
         SUPABASE_PUBLISHABLE_KEY: !!publicConfig.publishableKey,
-        SUPABASE_SERVICE_ROLE_KEY: !!process.env.SUPABASE_SERVICE_ROLE_KEY,
+        privilegedBackendConfigured: isSupabaseAdminConfigured(),
         LOVABLE_API_KEY: !!process.env.LOVABLE_API_KEY,
       },
       runtime: {

@@ -89,9 +89,10 @@ export default defineConfig({
       // Android 11 WebView and newer reliably support the ES2020 output used
       // by the Capacitor shell. Keep the web and native bundles identical.
       target: 'es2020',
-      // Hidden source maps: emitted to disk for Sentry/Lighthouse without
-      // referencing them from shipped JS (no `//# sourceMappingURL`).
-      sourcemap: isCapacitorBuild ? false : 'hidden',
+      // A hidden source map is still a publicly downloadable source file when
+      // copied to .output/public or dist/client. Do not ship original sources.
+      // Private debugging maps need a separate reviewed artifact pipeline.
+      sourcemap: false,
     },
     resolve: {
       // React Email imports the legacy `entities/lib/*.js` subpaths. The pinned
