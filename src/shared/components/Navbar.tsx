@@ -1,6 +1,7 @@
 import { Link, useNavigate } from '@tanstack/react-router'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useAuth } from '@/context/AuthContext'
+import { useGuestCart } from '@/lib/use-guest-cart'
 import { useTheme } from '@/context/ThemeContext'
 import { supabase } from '@/integrations/supabase/client'
 import { listCart } from '@/lib/cart.functions'
@@ -22,13 +23,15 @@ export default function Navbar() {
   const [showNotifications, setShowNotifications] = useState(false)
   const [showProfile, setShowProfile] = useState(false)
 
+  const guestItems = useGuestCart()
   const { data: cartItems } = useQuery({
-    queryKey: ['cart', 'items'],
+    queryKey: ['cart', 'items', user?.id],
     queryFn: () => listCart(),
-    enabled: isAuthenticated,
+    enabled: !!user && isAuthenticated,
     staleTime: 30_000,
   })
-  const cartCount = cartItems?.reduce((n, it) => n + (it.quantity ?? 0), 0) ?? 0
+  const cartCount = (isAuthenticated ? cartItems?.reduce((n, it) => n + (it.quantity ?? 0), 0) ?? 0 : 0)
+    + guestItems.reduce((n, it) => n + it.quantity, 0)
 
   const { data: isAdmin } = useQuery({
     queryKey: ['is-admin'],
@@ -107,14 +110,6 @@ export default function Navbar() {
               <Link to="/ai-chat" className="p-2.5 rounded-xl hover:bg-gray-100 transition-colors relative" title="المحادثة الذكية">
                 <MessageSquare className="w-5 h-5 text-primary" />
                 <span className="absolute -top-1 -right-1 w-4 h-4 bg-gold text-white text-[10px] rounded-full flex items-center justify-center font-bold">AI</span>
-              </Link>
-              <Link to="/cart" className="p-2.5 rounded-xl hover:bg-gray-100 transition-colors relative" title="سلة الأدوية">
-                <ShoppingCart className="w-5 h-5 text-gray-700" />
-                {cartCount > 0 && (
-                  <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 bg-primary text-white text-[10px] rounded-full flex items-center justify-center font-bold">
-                    {cartCount > 99 ? '99+' : cartCount}
-                  </span>
-                )}
               </Link>
               {isAdmin && (
                 <>

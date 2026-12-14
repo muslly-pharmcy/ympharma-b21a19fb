@@ -1,19 +1,27 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
-import { useMemo } from 'react'
+import { useAuth } from '@/context/AuthContext'
+import { GuestQuoteCart } from '@/components/store/GuestQuoteCart'
+import { useGuestCart } from '@/lib/use-guest-cart'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useServerFn } from '@tanstack/react-start'
-import { ShoppingCart, Trash2, Plus, Minus, Lock, MessageCircle } from 'lucide-react'
+import { ShoppingCart, Trash2, Plus, Minus, Lock } from 'lucide-react'
 import { listCart, removeFromCart, setCartQuantity } from '@/lib/cart.functions'
 import { CartSafetyPanel } from '@/components/store/CartSafetyPanel'
-import { openWhatsAppOrder } from '@/lib/whatsapp/order-message'
-import { EmptyState, ErrorState, ListSkeleton } from '@/shared/components/StateViews'
+import {
+  EmptyState,
+  ErrorState,
+  ListSkeleton,
+} from '@/shared/components/StateViews'
 
-
-export const Route = createFileRoute('/_authenticated/cart')({
+export const Route = createFileRoute('/cart')({
+  ssr: false,
   head: () => ({
     meta: [
       { title: 'السلة — صيدلية المصلي' },
-      { name: 'description', content: 'مراجعة الأصناف OTC في سلة التسوق قبل الطلب.' },
+      {
+        name: 'description',
+        content: 'مراجعة الأصناف OTC في سلة التسوق قبل الطلب.',
+      },
       { name: 'robots', content: 'noindex' },
     ],
   }),
@@ -21,6 +29,25 @@ export const Route = createFileRoute('/_authenticated/cart')({
 })
 
 function CartPage() {
+  const { user, isLoading } = useAuth()
+  const guest = useGuestCart()
+  if (isLoading)
+    return (
+      <div className="mx-auto max-w-4xl p-4 pt-24">
+        <ListSkeleton rows={2} />
+      </div>
+    )
+  if (!user) return <GuestQuoteCart />
+  return (
+    <>
+      {guest.length > 0 && <GuestQuoteCart signedIn />}
+      <AccountCart key={user.id} userId={user.id} />
+    </>
+  )
+}
+
+function AccountCart({ userId }: { userId: string }) {
+  const accountCartKey = ['cart', 'items', userId] as const
   const {
     data: items = [],
     isLoading,
@@ -28,7 +55,7 @@ function CartPage() {
     refetch,
     isRefetching,
   } = useQuery({
-    queryKey: ['cart', 'items'],
+    queryKey: accountCartKey,
     queryFn: () => listCart(),
     // Keep data in memory long enough to survive brief offline periods.
     gcTime: 30 * 60_000,
@@ -41,43 +68,45 @@ function CartPage() {
   const remove = useMutation({
     mutationFn: (itemId: string) => removeFn({ data: { itemId } }),
     onMutate: async (itemId: string) => {
-      await qc.cancelQueries({ queryKey: ['cart', 'items'] })
-      const prev = qc.getQueryData<typeof items>(['cart', 'items'])
-      qc.setQueryData<typeof items>(['cart', 'items'], (old) =>
+      await qc.cancelQueries({ queryKey: accountCartKey })
+      const prev = qc.getQueryData<typeof items>(accountCartKey)
+      qc.setQueryData<typeof items>(accountCartKey, (old) =>
         (old ?? []).filter((it) => it.id !== itemId),
       )
       return { prev }
     },
     onError: (_e, _v, ctx) => {
-      if (ctx?.prev) qc.setQueryData(['cart', 'items'], ctx.prev)
+      if (ctx?.prev) qc.setQueryData(accountCartKey, ctx.prev)
     },
     onSettled: () => qc.invalidateQueries({ queryKey: ['cart'] }),
   })
   const setQty = useMutation({
-    mutationFn: (v: { itemId: string; quantity: number }) => setQtyFn({ data: v }),
+    mutationFn: (v: { itemId: string; quantity: number }) =>
+      setQtyFn({ data: v }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['cart'] }),
   })
 
   const hasRestricted = items.some((it) => it.product?.requires_prescription)
-  const canCheckout = items.length > 0 && !hasRestricted
-  const subtotal = useMemo(
-    () =>
-      items.reduce(
-        (s, it) => s + Number(it.product?.sbdma_official_price ?? 0) * it.quantity,
-        0,
-      ),
-    [items],
-  )
+  const canCheckout =
+    items.length > 0 &&
+    !hasRestricted &&
+    items.every((it) => it.product != null)
 
   return (
-    <div className="mx-auto max-w-4xl p-3 pt-20 sm:p-6 sm:pt-24 md:p-8" dir="rtl">
+    <div
+      className="mx-auto max-w-4xl p-3 pt-20 sm:p-6 sm:pt-24 md:p-8"
+      dir="rtl"
+    >
       <header className="mb-5 flex flex-wrap items-center gap-3">
         <ShoppingCart className="h-6 w-6 shrink-0 text-primary" />
         <h1 className="min-w-0 truncate text-xl font-bold text-gray-900 sm:text-2xl">
           سلة التسوق
         </h1>
         <span className="text-sm text-gray-500">({items.length} صنف)</span>
-        <Link to="/orders" className="mr-auto text-sm text-primary hover:underline">
+        <Link
+          to="/orders"
+          className="mr-auto text-sm text-primary hover:underline"
+        >
           طلباتي ←
         </Link>
       </header>
@@ -92,7 +121,9 @@ function CartPage() {
         <ListSkeleton rows={3} />
       ) : items.length === 0 ? (
         <EmptyState
-          icon={<ShoppingCart className="h-8 w-8 text-gray-400 sm:h-10 sm:w-10" />}
+          icon={
+            <ShoppingCart className="h-8 w-8 text-gray-400 sm:h-10 sm:w-10" />
+          }
           title="السلة فارغة حالياً"
           description="ابدأ بتصفّح المتجر لإضافة منتجاتك المفضّلة."
           action={
@@ -113,8 +144,7 @@ function CartPage() {
           <ul className="space-y-3">
             {items.map((it) => {
               const restricted = it.product?.requires_prescription
-              const unit = Number(it.product?.sbdma_official_price ?? 0)
-              const line = unit * it.quantity
+              const reference = it.product?.sbdma_official_price
               return (
                 <li
                   key={it.id}
@@ -133,11 +163,16 @@ function CartPage() {
                       )}
                     </div>
                     <p className="mt-0.5 truncate text-xs text-gray-500">
-                      {[it.product?.brand, it.product?.strength].filter(Boolean).join(' · ') ||
-                        '—'}
+                      {[it.product?.brand, it.product?.strength]
+                        .filter(Boolean)
+                        .join(' · ') || '—'}
                     </p>
                     <p className="mt-1 text-xs text-gray-600">
-                      {unit.toLocaleString('ar-EG')} ر.ي / وحدة
+                      {typeof reference === 'number' && reference > 0
+                        ? 'مرجع رسمي: ' +
+                          reference.toLocaleString('ar-EG') +
+                          ' ر.ي للوحدة، ليس سعر البيع'
+                        : 'السعر يُؤكّد عند المراجعة'}
                     </p>
                   </div>
 
@@ -158,26 +193,31 @@ function CartPage() {
                         aria-label="تقليل"
                         disabled={setQty.isPending || it.quantity <= 1}
                         onClick={() =>
-                          setQty.mutate({ itemId: it.id, quantity: it.quantity - 1 })
+                          setQty.mutate({
+                            itemId: it.id,
+                            quantity: it.quantity - 1,
+                          })
                         }
                         className="rounded-lg p-2 hover:bg-gray-100 disabled:opacity-40"
                       >
                         <Minus className="h-4 w-4" />
                       </button>
-                      <span className="w-10 text-center text-sm font-medium">{it.quantity}</span>
+                      <span className="w-10 text-center text-sm font-medium">
+                        {it.quantity}
+                      </span>
                       <button
                         aria-label="زيادة"
                         disabled={setQty.isPending || it.quantity >= 99}
                         onClick={() =>
-                          setQty.mutate({ itemId: it.id, quantity: it.quantity + 1 })
+                          setQty.mutate({
+                            itemId: it.id,
+                            quantity: it.quantity + 1,
+                          })
                         }
                         className="rounded-lg p-2 hover:bg-gray-100 disabled:opacity-40"
                       >
                         <Plus className="h-4 w-4" />
                       </button>
-                    </div>
-                    <div className="text-sm font-bold text-primary">
-                      {line.toLocaleString('ar-EG')} ر.ي
                     </div>
                   </div>
                 </li>
@@ -193,12 +233,10 @@ function CartPage() {
 
           {/* Sticky mobile checkout bar */}
           <div className="sticky bottom-16 z-30 mt-6 rounded-2xl border border-gray-200 bg-white p-3 shadow-lg sm:static sm:mt-8 sm:flex sm:items-center sm:justify-between sm:gap-4 sm:bg-transparent sm:p-0 sm:shadow-none">
-            <div className="mb-3 flex items-center justify-between sm:mb-0">
-              <span className="text-sm text-gray-600">المجموع الجزئي</span>
-              <span className="text-lg font-bold text-primary sm:mr-3">
-                {subtotal.toLocaleString('ar-EG')} ر.ي
-              </span>
-            </div>
+            <p className="mb-3 text-sm text-gray-600">
+              لا يوجد إجمالي مؤكد هنا. راجع السعر والتوفر ورسوم التوصيل قبل
+              التأكيد.
+            </p>
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
               <Link
                 to="/checkout"
@@ -209,28 +247,10 @@ function CartPage() {
                     : 'pointer-events-none bg-gray-300'
                 }`}
               >
-                متابعة إلى الدفع
+                متابعة لمراجعة الطلب
               </Link>
-              <button
-                type="button"
-                disabled={!canCheckout}
-                onClick={() =>
-                  openWhatsAppOrder({
-                    lines: items.map((it) => ({
-                      name: it.product?.name_ar ?? 'صنف',
-                      quantity: it.quantity,
-                      unitPrice: Number(it.product?.sbdma_official_price ?? 0),
-                    })),
-                  })
-                }
-                className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-emerald-300 bg-emerald-50 px-6 py-3 text-sm font-semibold text-emerald-800 disabled:opacity-50 sm:w-auto"
-              >
-                <MessageCircle className="h-4 w-4" />
-                اطلب عبر واتساب
-              </button>
             </div>
           </div>
-
         </>
       )}
     </div>

@@ -14,6 +14,7 @@ import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/
 import { Route as AboutRouteImport } from './routes/about'
 import { Route as AiChatRouteImport } from './routes/ai-chat'
 import { Route as AuthRouteImport } from './routes/auth'
+import { Route as CartRouteImport } from './routes/cart'
 import { Route as ContactRouteImport } from './routes/contact'
 import { Route as McpRouteImport } from './routes/mcp'
 import { Route as MissionControlRouteImport } from './routes/mission-control'
@@ -37,7 +38,6 @@ import { Route as AuthenticatedAdminOrdersRouteImport } from './routes/_authenti
 import { Route as AuthenticatedAdminReorderRouteImport } from './routes/_authenticated/admin-reorder'
 import { Route as AuthenticatedAiRuntimeRouteImport } from './routes/_authenticated/ai-runtime'
 import { Route as AuthenticatedCampaignsRouteImport } from './routes/_authenticated/campaigns'
-import { Route as AuthenticatedCartRouteImport } from './routes/_authenticated/cart'
 import { Route as AuthenticatedCheckoutRouteImport } from './routes/_authenticated/checkout'
 import { Route as AuthenticatedControlTowerRouteImport } from './routes/_authenticated/control-tower'
 import { Route as AuthenticatedCouponsRouteImport } from './routes/_authenticated/coupons'
@@ -129,10 +129,10 @@ import { Route as LovableEmailTransactionalPreviewRouteImport } from './routes/l
 import { Route as LovableEmailTransactionalSendRouteImport } from './routes/lovable/email/transactional/send'
 import { Route as ApiPublicErpV1ReconcileRouteImport } from './routes/api/public/erp/v1/reconcile'
 import { Route as ApiPublicErpV1StockRouteImport } from './routes/api/public/erp/v1/stock'
-import { Route as ApiPublicErpV1OrdersAckRouteImport } from './routes/api/public/erp/v1/orders.ack'
-import { Route as ApiPublicErpV1OrdersPendingRouteImport } from './routes/api/public/erp/v1/orders.pending'
 import { Route as ApiPublicErpV2ReconcileRouteImport } from './routes/api/public/erp/v2/reconcile'
 import { Route as ApiPublicErpV2StockRouteImport } from './routes/api/public/erp/v2/stock'
+import { Route as ApiPublicErpV1OrdersAckRouteImport } from './routes/api/public/erp/v1/orders.ack'
+import { Route as ApiPublicErpV1OrdersPendingRouteImport } from './routes/api/public/erp/v1/orders.pending'
 import { Route as ApiPublicErpV2OrdersAckRouteImport } from './routes/api/public/erp/v2/orders.ack'
 import { Route as ApiPublicErpV2OrdersPendingRouteImport } from './routes/api/public/erp/v2/orders.pending'
 
@@ -158,6 +158,11 @@ const AiChatRoute = AiChatRouteImport.update({
 const AuthRoute = AuthRouteImport.update({
   id: '/auth',
   path: '/auth',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CartRoute = CartRouteImport.update({
+  id: '/cart',
+  path: '/cart',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ContactRoute = ContactRouteImport.update({
@@ -282,11 +287,6 @@ const AuthenticatedAiRuntimeRoute = AuthenticatedAiRuntimeRouteImport.update({
 const AuthenticatedCampaignsRoute = AuthenticatedCampaignsRouteImport.update({
   id: '/campaigns',
   path: '/campaigns',
-  getParentRoute: () => AuthenticatedRouteRoute,
-} as any)
-const AuthenticatedCartRoute = AuthenticatedCartRouteImport.update({
-  id: '/cart',
-  path: '/cart',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedCheckoutRoute = AuthenticatedCheckoutRouteImport.update({
@@ -789,14 +789,19 @@ const ApiPublicErpV1ReconcileRoute = ApiPublicErpV1ReconcileRouteImport.update({
   path: '/api/public/erp/v1/reconcile',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicErpV1StockRoute = ApiPublicErpV1StockRouteImport.update({
+  id: '/api/public/erp/v1/stock',
+  path: '/api/public/erp/v1/stock',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicErpV2ReconcileRoute = ApiPublicErpV2ReconcileRouteImport.update({
   id: '/api/public/erp/v2/reconcile',
   path: '/api/public/erp/v2/reconcile',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiPublicErpV1StockRoute = ApiPublicErpV1StockRouteImport.update({
-  id: '/api/public/erp/v1/stock',
-  path: '/api/public/erp/v1/stock',
+const ApiPublicErpV2StockRoute = ApiPublicErpV2StockRouteImport.update({
+  id: '/api/public/erp/v2/stock',
+  path: '/api/public/erp/v2/stock',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiPublicErpV1OrdersAckRoute = ApiPublicErpV1OrdersAckRouteImport.update({
@@ -810,11 +815,6 @@ const ApiPublicErpV1OrdersPendingRoute =
     path: '/api/public/erp/v1/orders/pending',
     getParentRoute: () => rootRouteImport,
   } as any)
-const ApiPublicErpV2StockRoute = ApiPublicErpV2StockRouteImport.update({
-  id: '/api/public/erp/v2/stock',
-  path: '/api/public/erp/v2/stock',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const ApiPublicErpV2OrdersAckRoute = ApiPublicErpV2OrdersAckRouteImport.update({
   id: '/api/public/erp/v2/orders/ack',
   path: '/api/public/erp/v2/orders/ack',
@@ -832,6 +832,7 @@ export interface FileRoutesByFullPath {
   '/about': typeof AboutRoute
   '/ai-chat': typeof AiChatRoute
   '/auth': typeof AuthRoute
+  '/cart': typeof CartRoute
   '/contact': typeof ContactRoute
   '/mcp': typeof McpRoute
   '/mission-control': typeof MissionControlRoute
@@ -855,7 +856,6 @@ export interface FileRoutesByFullPath {
   '/admin-reorder': typeof AuthenticatedAdminReorderRoute
   '/ai-runtime': typeof AuthenticatedAiRuntimeRoute
   '/campaigns': typeof AuthenticatedCampaignsRouteWithChildren
-  '/cart': typeof AuthenticatedCartRoute
   '/checkout': typeof AuthenticatedCheckoutRoute
   '/control-tower': typeof AuthenticatedControlTowerRouteWithChildren
   '/coupons': typeof AuthenticatedCouponsRoute
@@ -947,10 +947,10 @@ export interface FileRoutesByFullPath {
   '/lovable/email/transactional/send': typeof LovableEmailTransactionalSendRoute
   '/api/public/erp/v1/reconcile': typeof ApiPublicErpV1ReconcileRoute
   '/api/public/erp/v1/stock': typeof ApiPublicErpV1StockRoute
-  '/api/public/erp/v1/orders/ack': typeof ApiPublicErpV1OrdersAckRoute
-  '/api/public/erp/v1/orders/pending': typeof ApiPublicErpV1OrdersPendingRoute
   '/api/public/erp/v2/reconcile': typeof ApiPublicErpV2ReconcileRoute
   '/api/public/erp/v2/stock': typeof ApiPublicErpV2StockRoute
+  '/api/public/erp/v1/orders/ack': typeof ApiPublicErpV1OrdersAckRoute
+  '/api/public/erp/v1/orders/pending': typeof ApiPublicErpV1OrdersPendingRoute
   '/api/public/erp/v2/orders/ack': typeof ApiPublicErpV2OrdersAckRoute
   '/api/public/erp/v2/orders/pending': typeof ApiPublicErpV2OrdersPendingRoute
 }
@@ -959,6 +959,7 @@ export interface FileRoutesByTo {
   '/about': typeof AboutRoute
   '/ai-chat': typeof AiChatRoute
   '/auth': typeof AuthRoute
+  '/cart': typeof CartRoute
   '/contact': typeof ContactRoute
   '/mcp': typeof McpRoute
   '/mission-control': typeof MissionControlRoute
@@ -981,7 +982,6 @@ export interface FileRoutesByTo {
   '/admin-reorder': typeof AuthenticatedAdminReorderRoute
   '/ai-runtime': typeof AuthenticatedAiRuntimeRoute
   '/campaigns': typeof AuthenticatedCampaignsRouteWithChildren
-  '/cart': typeof AuthenticatedCartRoute
   '/checkout': typeof AuthenticatedCheckoutRoute
   '/coupons': typeof AuthenticatedCouponsRoute
   '/customers': typeof AuthenticatedCustomersRouteWithChildren
@@ -1072,10 +1072,10 @@ export interface FileRoutesByTo {
   '/lovable/email/transactional/send': typeof LovableEmailTransactionalSendRoute
   '/api/public/erp/v1/reconcile': typeof ApiPublicErpV1ReconcileRoute
   '/api/public/erp/v1/stock': typeof ApiPublicErpV1StockRoute
-  '/api/public/erp/v1/orders/ack': typeof ApiPublicErpV1OrdersAckRoute
-  '/api/public/erp/v1/orders/pending': typeof ApiPublicErpV1OrdersPendingRoute
   '/api/public/erp/v2/reconcile': typeof ApiPublicErpV2ReconcileRoute
   '/api/public/erp/v2/stock': typeof ApiPublicErpV2StockRoute
+  '/api/public/erp/v1/orders/ack': typeof ApiPublicErpV1OrdersAckRoute
+  '/api/public/erp/v1/orders/pending': typeof ApiPublicErpV1OrdersPendingRoute
   '/api/public/erp/v2/orders/ack': typeof ApiPublicErpV2OrdersAckRoute
   '/api/public/erp/v2/orders/pending': typeof ApiPublicErpV2OrdersPendingRoute
 }
@@ -1086,6 +1086,7 @@ export interface FileRoutesById {
   '/about': typeof AboutRoute
   '/ai-chat': typeof AiChatRoute
   '/auth': typeof AuthRoute
+  '/cart': typeof CartRoute
   '/contact': typeof ContactRoute
   '/mcp': typeof McpRoute
   '/mission-control': typeof MissionControlRoute
@@ -1109,7 +1110,6 @@ export interface FileRoutesById {
   '/_authenticated/admin-reorder': typeof AuthenticatedAdminReorderRoute
   '/_authenticated/ai-runtime': typeof AuthenticatedAiRuntimeRoute
   '/_authenticated/campaigns': typeof AuthenticatedCampaignsRouteWithChildren
-  '/_authenticated/cart': typeof AuthenticatedCartRoute
   '/_authenticated/checkout': typeof AuthenticatedCheckoutRoute
   '/_authenticated/control-tower': typeof AuthenticatedControlTowerRouteWithChildren
   '/_authenticated/coupons': typeof AuthenticatedCouponsRoute
@@ -1201,10 +1201,10 @@ export interface FileRoutesById {
   '/lovable/email/transactional/send': typeof LovableEmailTransactionalSendRoute
   '/api/public/erp/v1/reconcile': typeof ApiPublicErpV1ReconcileRoute
   '/api/public/erp/v1/stock': typeof ApiPublicErpV1StockRoute
-  '/api/public/erp/v1/orders/ack': typeof ApiPublicErpV1OrdersAckRoute
-  '/api/public/erp/v1/orders/pending': typeof ApiPublicErpV1OrdersPendingRoute
   '/api/public/erp/v2/reconcile': typeof ApiPublicErpV2ReconcileRoute
   '/api/public/erp/v2/stock': typeof ApiPublicErpV2StockRoute
+  '/api/public/erp/v1/orders/ack': typeof ApiPublicErpV1OrdersAckRoute
+  '/api/public/erp/v1/orders/pending': typeof ApiPublicErpV1OrdersPendingRoute
   '/api/public/erp/v2/orders/ack': typeof ApiPublicErpV2OrdersAckRoute
   '/api/public/erp/v2/orders/pending': typeof ApiPublicErpV2OrdersPendingRoute
 }
@@ -1215,6 +1215,7 @@ export interface FileRouteTypes {
     | '/about'
     | '/ai-chat'
     | '/auth'
+    | '/cart'
     | '/contact'
     | '/mcp'
     | '/mission-control'
@@ -1238,7 +1239,6 @@ export interface FileRouteTypes {
     | '/admin-reorder'
     | '/ai-runtime'
     | '/campaigns'
-    | '/cart'
     | '/checkout'
     | '/control-tower'
     | '/coupons'
@@ -1330,10 +1330,10 @@ export interface FileRouteTypes {
     | '/lovable/email/transactional/send'
     | '/api/public/erp/v1/reconcile'
     | '/api/public/erp/v1/stock'
-    | '/api/public/erp/v1/orders/ack'
-    | '/api/public/erp/v1/orders/pending'
     | '/api/public/erp/v2/reconcile'
     | '/api/public/erp/v2/stock'
+    | '/api/public/erp/v1/orders/ack'
+    | '/api/public/erp/v1/orders/pending'
     | '/api/public/erp/v2/orders/ack'
     | '/api/public/erp/v2/orders/pending'
   fileRoutesByTo: FileRoutesByTo
@@ -1342,6 +1342,7 @@ export interface FileRouteTypes {
     | '/about'
     | '/ai-chat'
     | '/auth'
+    | '/cart'
     | '/contact'
     | '/mcp'
     | '/mission-control'
@@ -1364,7 +1365,6 @@ export interface FileRouteTypes {
     | '/admin-reorder'
     | '/ai-runtime'
     | '/campaigns'
-    | '/cart'
     | '/checkout'
     | '/coupons'
     | '/customers'
@@ -1455,10 +1455,10 @@ export interface FileRouteTypes {
     | '/lovable/email/transactional/send'
     | '/api/public/erp/v1/reconcile'
     | '/api/public/erp/v1/stock'
-    | '/api/public/erp/v1/orders/ack'
-    | '/api/public/erp/v1/orders/pending'
     | '/api/public/erp/v2/reconcile'
     | '/api/public/erp/v2/stock'
+    | '/api/public/erp/v1/orders/ack'
+    | '/api/public/erp/v1/orders/pending'
     | '/api/public/erp/v2/orders/ack'
     | '/api/public/erp/v2/orders/pending'
   id:
@@ -1468,6 +1468,7 @@ export interface FileRouteTypes {
     | '/about'
     | '/ai-chat'
     | '/auth'
+    | '/cart'
     | '/contact'
     | '/mcp'
     | '/mission-control'
@@ -1491,7 +1492,6 @@ export interface FileRouteTypes {
     | '/_authenticated/admin-reorder'
     | '/_authenticated/ai-runtime'
     | '/_authenticated/campaigns'
-    | '/_authenticated/cart'
     | '/_authenticated/checkout'
     | '/_authenticated/control-tower'
     | '/_authenticated/coupons'
@@ -1583,10 +1583,10 @@ export interface FileRouteTypes {
     | '/lovable/email/transactional/send'
     | '/api/public/erp/v1/reconcile'
     | '/api/public/erp/v1/stock'
-    | '/api/public/erp/v1/orders/ack'
-    | '/api/public/erp/v1/orders/pending'
     | '/api/public/erp/v2/reconcile'
     | '/api/public/erp/v2/stock'
+    | '/api/public/erp/v1/orders/ack'
+    | '/api/public/erp/v1/orders/pending'
     | '/api/public/erp/v2/orders/ack'
     | '/api/public/erp/v2/orders/pending'
   fileRoutesById: FileRoutesById
@@ -1597,6 +1597,7 @@ export interface RootRouteChildren {
   AboutRoute: typeof AboutRoute
   AiChatRoute: typeof AiChatRoute
   AuthRoute: typeof AuthRoute
+  CartRoute: typeof CartRoute
   ContactRoute: typeof ContactRoute
   McpRoute: typeof McpRoute
   MissionControlRoute: typeof MissionControlRoute
@@ -1638,10 +1639,10 @@ export interface RootRouteChildren {
   LovableEmailTransactionalSendRoute: typeof LovableEmailTransactionalSendRoute
   ApiPublicErpV1ReconcileRoute: typeof ApiPublicErpV1ReconcileRoute
   ApiPublicErpV1StockRoute: typeof ApiPublicErpV1StockRoute
-  ApiPublicErpV1OrdersAckRoute: typeof ApiPublicErpV1OrdersAckRoute
-  ApiPublicErpV1OrdersPendingRoute: typeof ApiPublicErpV1OrdersPendingRoute
   ApiPublicErpV2ReconcileRoute: typeof ApiPublicErpV2ReconcileRoute
   ApiPublicErpV2StockRoute: typeof ApiPublicErpV2StockRoute
+  ApiPublicErpV1OrdersAckRoute: typeof ApiPublicErpV1OrdersAckRoute
+  ApiPublicErpV1OrdersPendingRoute: typeof ApiPublicErpV1OrdersPendingRoute
   ApiPublicErpV2OrdersAckRoute: typeof ApiPublicErpV2OrdersAckRoute
   ApiPublicErpV2OrdersPendingRoute: typeof ApiPublicErpV2OrdersPendingRoute
 }
@@ -1681,6 +1682,13 @@ declare module '@tanstack/react-router' {
       path: '/auth'
       fullPath: '/auth'
       preLoaderRoute: typeof AuthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/cart': {
+      id: '/cart'
+      path: '/cart'
+      fullPath: '/cart'
+      preLoaderRoute: typeof CartRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/contact': {
@@ -1842,13 +1850,6 @@ declare module '@tanstack/react-router' {
       path: '/campaigns'
       fullPath: '/campaigns'
       preLoaderRoute: typeof AuthenticatedCampaignsRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/cart': {
-      id: '/_authenticated/cart'
-      path: '/cart'
-      fullPath: '/cart'
-      preLoaderRoute: typeof AuthenticatedCartRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/checkout': {
@@ -2488,20 +2489,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicErpV1StockRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/public/erp/v1/orders/ack': {
-      id: '/api/public/erp/v1/orders/ack'
-      path: '/api/public/erp/v1/orders/ack'
-      fullPath: '/api/public/erp/v1/orders/ack'
-      preLoaderRoute: typeof ApiPublicErpV1OrdersAckRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/public/erp/v1/orders/pending': {
-      id: '/api/public/erp/v1/orders/pending'
-      path: '/api/public/erp/v1/orders/pending'
-      fullPath: '/api/public/erp/v1/orders/pending'
-      preLoaderRoute: typeof ApiPublicErpV1OrdersPendingRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/api/public/erp/v2/reconcile': {
       id: '/api/public/erp/v2/reconcile'
       path: '/api/public/erp/v2/reconcile'
@@ -2514,6 +2501,20 @@ declare module '@tanstack/react-router' {
       path: '/api/public/erp/v2/stock'
       fullPath: '/api/public/erp/v2/stock'
       preLoaderRoute: typeof ApiPublicErpV2StockRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/erp/v1/orders/ack': {
+      id: '/api/public/erp/v1/orders/ack'
+      path: '/api/public/erp/v1/orders/ack'
+      fullPath: '/api/public/erp/v1/orders/ack'
+      preLoaderRoute: typeof ApiPublicErpV1OrdersAckRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/erp/v1/orders/pending': {
+      id: '/api/public/erp/v1/orders/pending'
+      path: '/api/public/erp/v1/orders/pending'
+      fullPath: '/api/public/erp/v1/orders/pending'
+      preLoaderRoute: typeof ApiPublicErpV1OrdersPendingRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/erp/v2/orders/ack': {
@@ -2693,7 +2694,6 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedAdminReorderRoute: typeof AuthenticatedAdminReorderRoute
   AuthenticatedAiRuntimeRoute: typeof AuthenticatedAiRuntimeRoute
   AuthenticatedCampaignsRoute: typeof AuthenticatedCampaignsRouteWithChildren
-  AuthenticatedCartRoute: typeof AuthenticatedCartRoute
   AuthenticatedCheckoutRoute: typeof AuthenticatedCheckoutRoute
   AuthenticatedControlTowerRoute: typeof AuthenticatedControlTowerRouteWithChildren
   AuthenticatedCouponsRoute: typeof AuthenticatedCouponsRoute
@@ -2748,7 +2748,6 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAdminReorderRoute: AuthenticatedAdminReorderRoute,
   AuthenticatedAiRuntimeRoute: AuthenticatedAiRuntimeRoute,
   AuthenticatedCampaignsRoute: AuthenticatedCampaignsRouteWithChildren,
-  AuthenticatedCartRoute: AuthenticatedCartRoute,
   AuthenticatedCheckoutRoute: AuthenticatedCheckoutRoute,
   AuthenticatedControlTowerRoute: AuthenticatedControlTowerRouteWithChildren,
   AuthenticatedCouponsRoute: AuthenticatedCouponsRoute,
@@ -2828,6 +2827,7 @@ const rootRouteChildren: RootRouteChildren = {
   AboutRoute: AboutRoute,
   AiChatRoute: AiChatRoute,
   AuthRoute: AuthRoute,
+  CartRoute: CartRoute,
   ContactRoute: ContactRoute,
   McpRoute: McpRoute,
   MissionControlRoute: MissionControlRoute,
@@ -2871,10 +2871,10 @@ const rootRouteChildren: RootRouteChildren = {
   LovableEmailTransactionalSendRoute: LovableEmailTransactionalSendRoute,
   ApiPublicErpV1ReconcileRoute: ApiPublicErpV1ReconcileRoute,
   ApiPublicErpV1StockRoute: ApiPublicErpV1StockRoute,
-  ApiPublicErpV1OrdersAckRoute: ApiPublicErpV1OrdersAckRoute,
-  ApiPublicErpV1OrdersPendingRoute: ApiPublicErpV1OrdersPendingRoute,
   ApiPublicErpV2ReconcileRoute: ApiPublicErpV2ReconcileRoute,
   ApiPublicErpV2StockRoute: ApiPublicErpV2StockRoute,
+  ApiPublicErpV1OrdersAckRoute: ApiPublicErpV1OrdersAckRoute,
+  ApiPublicErpV1OrdersPendingRoute: ApiPublicErpV1OrdersPendingRoute,
   ApiPublicErpV2OrdersAckRoute: ApiPublicErpV2OrdersAckRoute,
   ApiPublicErpV2OrdersPendingRoute: ApiPublicErpV2OrdersPendingRoute,
 }
