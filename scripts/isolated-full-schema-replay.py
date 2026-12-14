@@ -40,9 +40,16 @@ def assert_sandbox(state, disconnected=False):
     if disconnected and state["NetworkSettings"]["Networks"]:
         raise RuntimeError("Container network still connected")
 
-def sql_query(sql):
-    return run(["docker", "exec", "-u", "postgres", DB_NAME,
-                "psql", "-X", "-qAt", "-v", "ON_ERROR_STOP=1", "-U", "postgres", "-d", "postgres", "-c", sql])
+def sql_query(sql, *, role="postgres", stage="sql_query"):
+    try:
+        return run(["docker", "exec", "-u", "postgres", DB_NAME,
+                    "psql", "-X", "-w", "-qAt", "-v", "ON_ERROR_STOP=1",
+                    "-v", "VERBOSITY=verbose", "-U", role, "-d", "postgres", "-c", sql])
+    except subprocess.CalledProcessError as exc:
+        codes = re.findall(r"(?:ERROR|FATAL):\s+([0-9A-Z]{5}):", exc.stderr or "")
+        print(json.dumps({"status": "BLOCKED", "stage": stage, "database_role": role,
+                          "sqlstate": codes[-1] if codes else "unknown"}), flush=True)
+        raise SystemExit(1) from None
 
 state = inspect()
 assert_sandbox(state)
@@ -59,10 +66,22 @@ if interfaces.split() != ["lo"]:
 version = sql_query("SELECT current_setting('server_version_num')")
 if not version.startswith("17"):
     raise SystemExit("PostgreSQL major version must match production 17")
-sql_query("ALTER SYSTEM SET cron.launch_active_jobs = off")
-sql_query("SELECT pg_reload_conf()")
+# A custom GUC placeholder created by SET is not proof that pg_cron loaded.
+cron_setting_sql = """SELECT setting FROM pg_settings
+    WHERE name = 'cron.launch_active_jobs' AND vartype = 'bool' AND context = 'sighup'"""
+cron_setting = sql_query(cron_setting_sql, stage="cron_precheck")
+if cron_setting not in {"on", "off"}:
+    raise SystemExit("pg_cron is not loaded with the expected setting; refusing migration replay")
+if cron_setting == "on":
+    # Supabase's migration role is not a superuser. Use the bootstrap role only
+    # for these fixed commands, inside the already disconnected scratch DB.
+    assert_sandbox(inspect(), disconnected=True)
+    sql_query("ALTER SYSTEM SET cron.launch_active_jobs = off",
+              role="supabase_admin", stage="cron_disable")
+    if sql_query("SELECT pg_reload_conf()", role="supabase_admin", stage="config_reload") != "t":
+        raise SystemExit("Configuration reload failed; refusing migration replay")
 for _ in range(15):
-    if sql_query("SHOW cron.launch_active_jobs") == "off":
+    if sql_query(cron_setting_sql, stage="cron_verify") == "off":
         break
     time.sleep(1)
 else:
