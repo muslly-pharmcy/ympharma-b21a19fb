@@ -2,6 +2,7 @@ import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware'
 import { readCompleteImportRows } from './import-row-pagination'
+import { asImportClient } from './import-client-types'
 
 export interface InvoiceJobRow {
   id: string
@@ -23,7 +24,7 @@ export const listInvoiceJobRows = createServerFn({ method: 'GET' })
   .handler(async ({ data, context }): Promise<InvoiceJobRow[]> => {
     const { resolveImportScope } = await import('./import-scope.server')
     const scope = await resolveImportScope(context, 'ocr.purchase.draft')
-    const { data: job, error: jobError } = await context.supabase
+    const { data: job, error: jobError } = await asImportClient(context.supabase)
       .from('catalog_import_jobs')
       .select('id, total_rows')
       .eq('id', data.jobId)
@@ -99,7 +100,7 @@ export const createDraftPoFromInvoice = createServerFn({ method: 'POST' })
       () => resolveImportScope(context, 'ocr.purchase.draft'),
       async (args) => {
         const { supabaseAdmin } = await import('@/integrations/supabase/client.server')
-        return supabaseAdmin.rpc('create_ocr_purchase_draft_candidate', args)
+        return asImportClient(supabaseAdmin).rpc('create_ocr_purchase_draft_candidate', args)
       },
     )
   })

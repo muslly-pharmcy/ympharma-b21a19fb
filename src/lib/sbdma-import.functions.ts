@@ -1,6 +1,7 @@
 import { createServerFn } from '@tanstack/react-start'
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware'
 import { readCompleteImportRows } from './import-row-pagination'
+import { asImportClient } from './import-client-types'
 
 /**
  * SBDMA Import Decision Engine
@@ -104,7 +105,7 @@ export const analyzeSbdmaImport = createServerFn({ method: 'POST' })
     const { supabaseAdmin } = await import('@/integrations/supabase/client.server')
 
     // Create job
-    const { data: job, error: jobErr } = await supabaseAdmin
+    const { data: job, error: jobErr } = await asImportClient(supabaseAdmin)
       .from('catalog_import_jobs')
       .insert({
         source_name: data.source_name,
@@ -265,7 +266,7 @@ export const analyzeSbdmaImport = createServerFn({ method: 'POST' })
 
     const current = await resolveImportScope(context, 'catalog.write')
     if (current.organizationId !== scope.organizationId) throw new Error('تغيرت مؤسسة الاستيراد')
-    const { data: updated, error: updErr } = await supabaseAdmin
+    const { data: updated, error: updErr } = await asImportClient(supabaseAdmin)
       .from('catalog_import_jobs')
       .update({
         status: 'analyzed',
@@ -305,7 +306,7 @@ export const listSbdmaImportJobs = createServerFn({ method: 'GET' })
   .handler(async ({ context }): Promise<ImportJobSummary[]> => {
     const { resolveImportScope } = await import('./import-scope.server')
     const scope = await resolveImportScope(context, 'catalog.write')
-    const { data, error } = await context.supabase.from('catalog_import_jobs').select('*')
+    const { data, error } = await asImportClient(context.supabase).from('catalog_import_jobs').select('*')
       .eq('organization_id', scope.organizationId).eq('uploaded_by', scope.userId).eq('import_kind', 'sbdma')
       .order('created_at', { ascending: false })
       .limit(50)
@@ -327,7 +328,7 @@ export const getSbdmaImportJob = createServerFn({ method: 'GET' })
     }): Promise<{ summary: ImportJobSummary; rows: ImportRowDetail[] }> => {
       const { resolveImportScope } = await import('./import-scope.server')
       const scope = await resolveImportScope(context, 'catalog.write')
-      const { data: summary, error: sErr } = await context.supabase
+      const { data: summary, error: sErr } = await asImportClient(context.supabase)
         .from('catalog_import_jobs').select('*').eq('id', data.job_id)
         .eq('organization_id', scope.organizationId).eq('uploaded_by', scope.userId)
         .eq('import_kind', 'sbdma').single()

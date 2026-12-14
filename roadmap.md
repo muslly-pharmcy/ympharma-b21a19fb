@@ -1,5 +1,9 @@
 # خارطة العمل — إكمال موقع صيدلية المصلي
 
+## مراجعة الأمان المحددة — ديسمبر 2026
+- [ ] إصلاح المشكلات الست المحددة: متوقف حتى يتاح اتصال تعديل بالقاعدة المعتمدة، فالأدوات متصلة بالقاعدة القديمة.
+- [x] تصحيح أخطاء تعريفات الاستيراد والإعدادات التي تمنع المعاينة والتحقق منها دون تغييرات بيانات.
+
 ## Connection/boot repair — owner review, no deployment
 - [ ] Pin the existing selected public connection for SSR, browser, CSP and MCP.
 - [ ] Validate hydration, catalog, product and auth connectivity without writes.

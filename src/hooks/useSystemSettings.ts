@@ -64,6 +64,7 @@ export function useSystemSettings() {
 
   const updateSetting = useMutation({
     mutationFn: async ({ key, value }: { key: string; value: SystemSettingValue }) => {
+      if (value === null) throw new Error('قيمة الإعداد مطلوبة.')
       const { data: userData } = await supabase.auth.getUser()
       const { data, error } = await supabase
         .from('app_settings')

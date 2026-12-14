@@ -6,6 +6,7 @@ import { z } from 'zod'
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware'
 import { assertOwnVisionObject } from './vision-storage-policy'
 import { invoiceObservedPrice } from './ocr-tenant-matching'
+import { asImportClient } from './import-client-types'
 
 // ─── SIGNED UPLOAD URL ─────────────────────────────────────────────────────
 
@@ -324,7 +325,7 @@ export const analyzeInvoiceImage = createServerFn({ method: 'POST' })
     }
 
     await checkOrganization()
-    const { data: finalized, error: finalizeError } = await supabaseAdmin
+    const { data: finalized, error: finalizeError } = await asImportClient(supabaseAdmin)
       .from('catalog_import_jobs')
       .update({
         status: 'analyzed',
