@@ -6,6 +6,13 @@ describe('CSV export formula protection', () => {
     expect(csvCell(value)).toBe(`"'${value}"`)
   })
 
+  it.each(['\u0000=1+1', '\u001f@formula', ' \t\u0000\u001f-2+3'])(
+    'neutralizes a formula behind leading ASCII control characters: %j',
+    (value) => {
+      expect(csvCell(value)).toBe(`"'${value}"`)
+    },
+  )
+
   it('keeps legitimate negative metrics numeric', () => {
     expect(csvCell(-12.5)).toBe('-12.5')
   })
