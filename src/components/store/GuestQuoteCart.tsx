@@ -4,19 +4,11 @@ import { ShoppingCart, Minus, Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { getProduct } from '@/lib/catalog.functions'
 import { changeGuestLine, clearGuestLines } from '@/lib/guest-cart-store'
+import { ADEN_DELIVERY_DISTRICTS } from '@/lib/aden-delivery'
 import { useGuestCart } from '@/lib/use-guest-cart'
 import { PHARMACY_WHATSAPP_NUMBER } from '@/lib/whatsapp/order-message'
 
-const AREAS = [
-  'كريتر',
-  'المعلا',
-  'خورمكسر',
-  'التواهي',
-  'الشيخ عثمان',
-  'المنصورة',
-  'دار سعد',
-  'البريقة',
-]
+const AREAS: readonly string[] = ADEN_DELIVERY_DISTRICTS.map(({ name }) => name)
 const counterClass = 'rounded-lg border px-3 py-2 disabled:opacity-40'
 
 export function GuestQuoteCart({ signedIn = false }: { signedIn?: boolean }) {

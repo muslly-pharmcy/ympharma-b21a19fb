@@ -94,7 +94,7 @@ function ShopPage() {
           <h1 className="text-3xl font-bold text-gray-900">متجر صيدلية المصلي</h1>
           <p className="text-sm text-gray-600">
             {total > 0
-              ? `${total.toLocaleString('ar-EG')} منتج متاح للطلب`
+              ? `${total.toLocaleString('ar-EG')} منتج في الكتالوج`
               : 'اكتشف منتجات موثوقة قابلة للتوصيل'}
           </p>
         </header>
@@ -135,7 +135,7 @@ function ShopPage() {
           </button>
         </form>
 
-        {isError ? (
+        {isError || data?.unavailable ? (
           <ErrorState
             onRetry={() => void refetch()}
             isRetrying={isRefetching}
@@ -187,10 +187,6 @@ function ShopPage() {
 }
 
 function ProductCard({ product }: { product: CatalogProduct }) {
-  const price =
-    typeof product.sbdma_official_price === 'number'
-      ? product.sbdma_official_price
-      : null
   return (
     <Link
       to="/product/$productId"
@@ -211,15 +207,15 @@ function ProductCard({ product }: { product: CatalogProduct }) {
       </p>
       <div className="mt-3 flex items-center justify-between">
         <span className="text-base font-bold text-primary">
-          {price !== null ? `${price.toLocaleString('ar-EG')} ر.ي` : 'اطلب سعرًا'}
+          اسأل عن السعر
         </span>
-        {product.requires_prescription ? (
+        {product.requires_prescription !== false ? (
           <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] text-amber-700">
             <Lock className="h-3 w-3" /> بوصفة
           </span>
         ) : (
           <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] text-emerald-700">
-            <ShoppingCart className="h-3 w-3" /> متاح
+            <ShoppingCart className="h-3 w-3" /> يُؤكّد التوفر
           </span>
         )}
       </div>

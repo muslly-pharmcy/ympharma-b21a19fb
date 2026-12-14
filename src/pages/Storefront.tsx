@@ -12,6 +12,7 @@ import { HeroBanner } from '@/components/store/HeroBanner'
 import { CategoryGrid } from '@/components/store/CategoryGrid'
 import { ProductCard, type StoreProduct } from '@/components/store/ProductCard'
 import { Skeleton } from '@/components/skeletons/Skeleton'
+import { PHARMACY } from '@/shared/branding'
 import { GlassHero } from '@/shared/components/home/GlassHero'
 import CategoriesGrid from '@/shared/components/home/CategoriesGrid'
 import { Route } from '@/routes/index'
@@ -48,7 +49,7 @@ export default function Storefront() {
     initialData: initial.categories,
   })
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ['storefront', 'home-products', search, categoryId],
     queryFn: () =>
       productsFn({
@@ -81,6 +82,20 @@ export default function Storefront() {
       <section className="px-4 pt-6 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-6xl">
           <GlassHero />
+        </div>
+      </section>
+
+      <section className="mx-auto mt-5 max-w-6xl px-4 sm:px-6">
+        <div className="flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-primary/15 bg-gradient-to-l from-rose-50 to-white p-5">
+          <div>
+            <p className="text-xs font-bold text-primary">عناية المصلي للنساء</p>
+            <h2 className="mt-1 text-xl font-black text-gray-900">العناية والجمال، على طريقتكِ</h2>
+            <p className="mt-1 text-sm text-gray-600">روتين للبشرة، نصائح لإدارة الوزن، وتواصل مباشر مع الصيدلية.</p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <a href={PHARMACY.whatsappUrl} target="_blank" rel="noopener noreferrer" className="rounded-xl bg-emerald-700 px-4 py-2 text-sm font-bold text-white">كلمينا على واتساب</a>
+            <Link to="/women-care" className="rounded-xl border border-primary/25 bg-white px-4 py-2 text-sm font-bold text-primary">اكتشفي قسم العناية</Link>
+          </div>
         </div>
       </section>
 
@@ -125,10 +140,15 @@ export default function Storefront() {
                 <Skeleton key={i} className="h-72 rounded-3xl" />
               ))}
             </div>
+          ) : isError || data?.unavailable ? (
+            <div role="status" className="rounded-2xl border bg-white p-5 text-center text-sm">
+              تعذّر تحميل المنتجات الآن. <button type="button" className="text-primary underline" onClick={() => void refetch()}>أعد المحاولة</button>
+            </div>
           ) : products.length === 0 ? (
             <div className="rounded-3xl border border-white/30 bg-white/70 py-16 text-center text-muted-foreground shadow-xl backdrop-blur-xl dark:bg-slate-900/70">
               <Package className="mx-auto mb-3 h-10 w-10 opacity-50" />
               لا توجد نتائج مطابقة.
+              {search && <a href={PHARMACY.whatsappUrl} target="_blank" rel="noopener noreferrer" className="ms-2 font-semibold text-primary underline">اسأل الصيدلية مباشرة</a>}
             </div>
           ) : (
             <motion.div

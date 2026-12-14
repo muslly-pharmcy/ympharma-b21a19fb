@@ -87,6 +87,7 @@ export const listProductsInputSchema = z.object({
 export type ListProductsInput = z.infer<typeof listProductsInputSchema>
 
 export interface ListProductsResult {
+  unavailable?: boolean
   items: CatalogProduct[]
   total: number
   page: number

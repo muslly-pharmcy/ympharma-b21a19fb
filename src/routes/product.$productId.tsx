@@ -146,10 +146,6 @@ function ProductDetailPage() {
   }
 
   const { product } = data
-  const price =
-    typeof product.sbdma_official_price === 'number'
-      ? product.sbdma_official_price
-      : null
   const hero = images[0]?.url
 
   return (
@@ -226,10 +222,7 @@ function ProductDetailPage() {
             </div>
 
             <div className="rounded-2xl bg-primary/5 p-4">
-              <p className="text-xs text-gray-600">السعر المرجعي الرسمي — ليس سعر البيع</p>
-              <p className="mt-1 text-3xl font-bold text-primary">
-                {price !== null ? `${price.toLocaleString('ar-EG')} ر.ي` : 'السعر المرجعي غير متاح'}
-              </p>
+              <p className="text-sm font-bold text-primary">اسأل عن السعر والتوفر</p>
               <p className="mt-2 text-xs leading-5 text-gray-600">يُؤكَّد سعر البيع الفعلي وتوفر الصنف مع الصيدلية عند مراجعة الطلب.</p>
             </div>
 
