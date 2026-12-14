@@ -18,18 +18,10 @@ export const Route = createFileRoute('/api/public/csp-report')({
         })
         if (guard instanceof Response) return guard
 
-        let parsed: unknown
-        try {
-          parsed = guard.body ? JSON.parse(guard.body) : null
-        } catch {
-          parsed = { raw: guard.body }
-        }
-
         console.warn('[csp-report]', {
           correlationId: guard.correlationId,
-          ua: request.headers.get('user-agent'),
-          ct: guard.contentType,
-          body: parsed,
+          contentType: guard.contentType,
+          bodyBytes: guard.body.length,
         })
         return new Response(null, {
           status: 204,

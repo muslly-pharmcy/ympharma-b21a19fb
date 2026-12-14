@@ -1,5 +1,6 @@
 import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
+import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware'
 
 // ---------------------------------------------------------------------------
 // Clinical & descriptive content engine for storefront products.
@@ -34,10 +35,25 @@ summary (سطران)، indications، dosage، ingredients، precautions، benefi
 اذكر دائماً ضرورة مراجعة الطبيب أو الصيدلي ضمن precautions.`
 
 export const getProductAiGuide = createServerFn({ method: 'POST' })
+  .validator((raw: unknown) => z.object({ productId: z.string().uuid() }).parse(raw))
+  .handler(async ({ data }): Promise<ProductAiGuide | null> => {
+    const { supabaseAdmin } = await import('@/integrations/supabase/client.server')
+    const { data: product, error } = await supabaseAdmin.from('catalog_products')
+      .select('metadata').eq('id', data.productId).eq('is_public', true).eq('status', 'approved').maybeSingle()
+    if (error || !product) return null
+    const cached = ((product.metadata ?? {}) as Record<string, unknown>).ai_guide as ProductAiGuide | undefined
+    return cached?.summary ? cached : null
+  })
+
+export const generateProductAiGuide = createServerFn({ method: 'POST' })
+  .middleware([requireSupabaseAuth])
   .validator((raw: unknown) =>
     z.object({ productId: z.string().uuid() }).parse(raw),
   )
-  .handler(async ({ data }): Promise<ProductAiGuide | null> => {
+  .handler(async ({ data, context }): Promise<ProductAiGuide | null> => {
+    const { getActorFromSupabase, requirePermission } = await import('../session.server')
+    const actor = await getActorFromSupabase(context.supabase, context.userId)
+    requirePermission(actor, 'catalog.write')
     const { supabaseAdmin } = await import('@/integrations/supabase/client.server')
 
     const { data: product } = await supabaseAdmin
@@ -46,6 +62,7 @@ export const getProductAiGuide = createServerFn({ method: 'POST' })
         'id, name_ar, name_en, generic_name, brand, dosage_form, strength, active_ingredients, description_ar, metadata, is_public, status',
       )
       .eq('id', data.productId)
+      .eq('organization_id', actor.organizationId)
       .eq('is_public', true)
       .eq('status', 'approved')
       .maybeSingle()

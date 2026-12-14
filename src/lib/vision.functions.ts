@@ -7,6 +7,7 @@ import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware'
 import { assertOwnVisionObject } from './vision-storage-policy'
 import { invoiceObservedPrice } from './ocr-tenant-matching'
 import { asImportClient } from './import-client-types'
+import { ilikeContains, sanitizeFilterTerm } from './security/postgrest-filter'
 
 // ─── SIGNED UPLOAD URL ─────────────────────────────────────────────────────
 
@@ -103,13 +104,12 @@ export const analyzePrescriptionImage = createServerFn({ method: 'POST' })
     }> = []
 
     for (const med of meds.slice(0, 12)) {
-      const term = med.name.trim()
+      const term = sanitizeFilterTerm(med.name)
       if (!term) continue
-      const like = `%${term.replace(/[%_]/g, '')}%`
       const { data: rows } = await context.supabase
         .from('catalog_products')
         .select('id, name_ar, brand, requires_prescription')
-        .or(`name_ar.ilike.${like},brand.ilike.${like},generic_name.ilike.${like}`)
+        .or(['name_ar', 'brand', 'generic_name'].map((column) => ilikeContains(column, term)).join(','))
         .eq('status', 'approved')
         .limit(3)
       matches.push({ query: term, products: (rows ?? []) as never })

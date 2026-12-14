@@ -201,6 +201,12 @@ export const createAuthorization = createServerFn({ method: 'POST' })
     requirePermission(actor, 'insurance.write')
     const correlation = data.correlationId ?? newCorrelationId('ins')
 
+    await requireOrganizationRecord(db, 'hc_patients', data.patientId, actor.organizationId)
+    await requireOrganizationRecord(db, 'insv2_plans', data.planId, actor.organizationId)
+    if (data.prescriptionId) {
+      await requireOrganizationRecord(db, 'hc_prescriptions', data.prescriptionId, actor.organizationId)
+    }
+
     const { data: row, error } = await db.from('insv2_authorizations').insert({
       organization_id: data.organizationId,
       patient_id: data.patientId,
@@ -281,6 +287,24 @@ export const createInsuranceClaim = createServerFn({ method: 'POST' })
     const correlation = data.correlationId ?? newCorrelationId('clm')
 
     return withIdempotency(data.idempotencyKey, actor.userId, 'createInsuranceClaim', async () => {
+      await requireOrganizationRecord(db, 'hc_patients', data.patientId, actor.organizationId)
+      await requireOrganizationRecord(db, 'insv2_providers', data.providerId, actor.organizationId)
+      await requireOrganizationRecord(db, 'insv2_plans', data.planId, actor.organizationId)
+      if (data.dispenseId) await requireOrganizationRecord(db, 'hc_dispenses', data.dispenseId, actor.organizationId)
+      if (data.prescriptionId) await requireOrganizationRecord(db, 'hc_prescriptions', data.prescriptionId, actor.organizationId)
+      if (data.authorizationId) await requireOrganizationRecord(db, 'insv2_authorizations', data.authorizationId, actor.organizationId)
+      for (const item of data.items) {
+        if (item.productId) await requireOrganizationRecord(db, 'catalog_products', item.productId, actor.organizationId)
+        if (item.dispenseItemId) {
+          const { data: dispenseItem, error: itemError } = await db.from('hc_dispense_items')
+            .select('dispense_id').eq('id', item.dispenseItemId).maybeSingle()
+          if (itemError) throw new Error(itemError.message)
+          if (!dispenseItem || (data.dispenseId && dispenseItem.dispense_id !== data.dispenseId)) {
+            throw new Error('Forbidden: dispense item does not belong to this claim')
+          }
+          await requireOrganizationRecord(db, 'hc_dispenses', dispenseItem.dispense_id, actor.organizationId)
+        }
+      }
       const totalBilled = data.items.reduce((s, it) => s + it.billedAmount, 0)
       const { data: claim, error } = await db.from('insv2_claims').insert({
         organization_id: data.organizationId,

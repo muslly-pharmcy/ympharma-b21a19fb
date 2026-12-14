@@ -37,14 +37,13 @@ function decodeDataUrl(dataUrl: string): { bytes: Uint8Array; contentType: strin
   return { bytes, contentType }
 }
 
-/** Submit a prescription photo + contact details. Returns a signed link for WhatsApp. */
+/** Submit a prescription photo + contact details. Staff preview requires fresh authorization. */
 export const submitPrescriptionUpload = createServerFn({ method: 'POST' })
   .validator((raw: unknown) => prescriptionSchema.parse(raw))
   .handler(async ({ data }) => {
     const { supabaseAdmin } = await import('@/integrations/supabase/client.server')
 
     let filePath: string | null = null
-    let signedUrl: string | null = null
 
     if (data.fileData) {
       const decoded = decodeDataUrl(data.fileData)
@@ -56,10 +55,6 @@ export const submitPrescriptionUpload = createServerFn({ method: 'POST' })
         .upload(path, decoded.bytes, { contentType: decoded.contentType, upsert: false })
       if (upErr) throw new Error('تعذّر رفع الصورة، حاول مرة أخرى')
       filePath = path
-      const { data: signed } = await supabaseAdmin.storage
-        .from('prescriptions')
-        .createSignedUrl(path, 60 * 60 * 24 * 7)
-      signedUrl = signed?.signedUrl ?? null
     }
 
     const { data: row, error } = await supabaseAdmin
@@ -81,10 +76,10 @@ export const submitPrescriptionUpload = createServerFn({ method: 'POST' })
       category: 'وصفة طبية',
       fullName: data.fullName,
       phone: data.phone,
-      details: `رفع وصفة طبية${data.notes ? ` — ${data.notes}` : ''}${signedUrl ? ` — ${signedUrl}` : ''}`,
+      details: `رفع وصفة طبية — رقم الطلب ${row.id}${data.notes ? ` — ${data.notes}` : ''}`,
     })
 
-    return { id: row?.id as string, signedUrl }
+    return { id: row?.id as string }
   })
 
 const refillSchema = z.object({
@@ -155,9 +150,13 @@ export const orderHealthBundle = createServerFn({ method: 'POST' })
   .validator((raw: unknown) => bundleOrderSchema.parse(raw))
   .handler(async ({ data }) => {
     const { supabaseAdmin } = await import('@/integrations/supabase/client.server')
+    const { data: bundle, error: bundleError } = await supabaseAdmin.from('store_health_bundles')
+      .select('id, title_ar').eq('id', data.bundleId).eq('is_active', true).maybeSingle()
+    if (bundleError) throw new Error('تعذّر التحقق من الباقة، حاول مرة أخرى')
+    if (!bundle) throw new Error('هذه الباقة غير متاحة للطلب')
     const { error } = await supabaseAdmin.from('store_bundle_orders').insert({
-      bundle_id: data.bundleId,
-      bundle_title: data.bundleTitle ?? null,
+      bundle_id: bundle.id,
+      bundle_title: bundle.title_ar,
       full_name: data.fullName,
       phone: data.phone,
       notes: data.notes ?? null,
@@ -170,7 +169,7 @@ export const orderHealthBundle = createServerFn({ method: 'POST' })
       category: 'باقة صحية',
       fullName: data.fullName,
       phone: data.phone,
-      details: `طلب باقة: ${data.bundleTitle ?? data.bundleId}${data.notes ? ` — ${data.notes}` : ''}`,
+      details: `طلب باقة: ${bundle.title_ar}${data.notes ? ` — ${data.notes}` : ''}`,
     })
     return { ok: true }
   })

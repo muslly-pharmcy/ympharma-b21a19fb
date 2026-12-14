@@ -157,6 +157,10 @@ export const createCoupon = createServerFn({ method: 'POST' })
     return withIdempotency(data.idempotencyKey, actor.userId, 'createCoupon', async () => {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const sb: any = supabaseAdmin as any
+      if (data.promotion_id) {
+        const { requireOrganizationRecord } = await import('./organization-record.server')
+        await requireOrganizationRecord(supabaseAdmin, 'crm_promotions', data.promotion_id, actor.organizationId)
+      }
       const { data: coup, error } = await sb.from('crm_coupons').insert({
         organization_id: actor.organizationId,
         promotion_id: data.promotion_id ?? null, name: data.name,

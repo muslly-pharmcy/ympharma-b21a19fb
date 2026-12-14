@@ -105,6 +105,13 @@ export const createCampaign = createServerFn({ method: 'POST' })
     const correlation = data.correlationId ?? newCorrelationId('campaign')
 
     return withIdempotency(data.idempotencyKey, actor.userId, 'createCampaign', async () => {
+      if (data.segment_id) {
+        const { requireOrganizationRecord } = await import('./organization-record.server')
+        await requireOrganizationRecord(
+          supabaseAdmin as unknown as Parameters<typeof requireOrganizationRecord>[0],
+          'crm_segments', data.segment_id, actor.organizationId,
+        )
+      }
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const { data: row, error } = await (supabaseAdmin as any).from('crm_campaigns').insert({
         organization_id: actor.organizationId,
@@ -138,6 +145,10 @@ export const updateCampaign = createServerFn({ method: 'POST' })
     const { data: existing } = await sb.from('crm_campaigns').select('id, organization_id, status').eq('id', data.id).maybeSingle()
     if (!existing || existing.organization_id !== actor.organizationId) throw new Error('Campaign not found')
     if (['completed','cancelled','running'].includes(existing.status)) throw new Error(`Cannot edit a ${existing.status} campaign`)
+    if (data.segment_id) {
+      const { requireOrganizationRecord } = await import('./organization-record.server')
+      await requireOrganizationRecord(sb, 'crm_segments', data.segment_id, actor.organizationId)
+    }
 
     const patch: Record<string, unknown> = {}
     for (const k of ['name','description','segment_id','message_template','subject','scheduled_at'] as const) {
@@ -224,7 +235,10 @@ export const startCampaign = createServerFn({ method: 'POST' })
       // Resolve audience from segment (or empty rules = all active).
       let customerIds: string[]
       if (c.segment_id) {
-        const { data: seg } = await sb.from('crm_segments').select('rules, combinator').eq('id', c.segment_id).maybeSingle()
+        const { data: seg, error: segmentError } = await sb.from('crm_segments').select('rules, combinator')
+          .eq('id', c.segment_id).eq('organization_id', actor.organizationId).maybeSingle()
+        if (segmentError) throw new Error(segmentError.message)
+        if (!seg) throw new Error('Campaign segment is not in this organization')
         customerIds = await evaluateSegment({
           organizationId: actor.organizationId,
           rules: (seg?.rules ?? []) as never,
@@ -261,8 +275,9 @@ export const startCampaign = createServerFn({ method: 'POST' })
       // Load recipients meta.
       let sent = 0, failed = 0
       if (targetIds.length) {
-        const { data: custs } = await sb.from('crm_customers')
-          .select('id, full_name, phone, email').in('id', targetIds)
+        const { data: custs, error: customersError } = await sb.from('crm_customers')
+          .select('id, full_name, phone, email').in('id', targetIds).eq('organization_id', actor.organizationId)
+        if (customersError) throw new Error(customersError.message)
         const recipientRows = ((custs ?? []) as Array<{ id: string; full_name: string; phone: string | null; email: string | null }>)
 
         const adapter = getAdapter(c.channel)

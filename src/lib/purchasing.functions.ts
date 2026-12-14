@@ -12,6 +12,17 @@ import {
 
 type RpcFn = (name: string, args: unknown) => Promise<{ data: unknown; error: { message: string } | null }>
 
+async function requirePurchaseRecord(table: string, id: string, organizationId: string) {
+  const [{ supabaseAdmin }, { requireOrganizationRecord }] = await Promise.all([
+    import('@/integrations/supabase/client.server'),
+    import('./organization-record.server'),
+  ])
+  await requireOrganizationRecord(
+    supabaseAdmin as unknown as Parameters<typeof requireOrganizationRecord>[0],
+    table, id, organizationId,
+  )
+}
+
 // -------------------- reads --------------------
 // Wave R1.2 — Public Function Review.
 // Verdict: Authenticated by design. Purchase orders are internal operational
@@ -68,6 +79,11 @@ export const createPurchaseOrder = createServerFn({ method: 'POST' })
     const correlation = data.correlationId ?? newCorrelationId('po')
 
     return withIdempotency(data.idempotencyKey, actor.userId, 'createPurchaseOrder', async () => {
+      await requirePurchaseRecord('sup_suppliers', data.supplierId, actor.organizationId)
+      await requirePurchaseRecord('wh_warehouses', data.warehouseId, actor.organizationId)
+      for (const productId of new Set(data.lines.map((line) => line.product_id))) {
+        await requirePurchaseRecord('catalog_products', productId, actor.organizationId)
+      }
       const total = data.lines.reduce((s, l) => s + l.qty_ordered * l.unit_cost, 0)
       const { data: po, error } = await supabaseAdmin
         .from('purchase_orders')
@@ -213,6 +229,18 @@ export const receivePurchaseOrder = createServerFn({ method: 'POST' })
     const actor = await getActor()
     requirePermission(actor, 'purchase.write')
     const correlation = data.correlationId ?? newCorrelationId('po')
+    await requirePurchaseRecord('purchase_orders', data.id, actor.organizationId)
+    const { data: po, error: poError } = await supabaseAdmin.from('purchase_orders')
+      .select('supplier_id, warehouse_id').eq('id', data.id).eq('organization_id', actor.organizationId).single()
+    if (poError) throw new Error(poError.message)
+    await requirePurchaseRecord('sup_suppliers', po.supplier_id, actor.organizationId)
+    await requirePurchaseRecord('wh_warehouses', po.warehouse_id, actor.organizationId)
+    const { data: lines, error: linesError } = await supabaseAdmin.from('purchase_order_lines')
+      .select('product_id').eq('po_id', data.id)
+    if (linesError) throw new Error(linesError.message)
+    for (const productId of new Set((lines ?? []).map((line) => line.product_id))) {
+      await requirePurchaseRecord('catalog_products', productId, actor.organizationId)
+    }
     const { error } = await (supabaseAdmin.rpc as unknown as RpcFn)('po_receive', {
       p_po: data.id,
       p_actor: actor.userId,

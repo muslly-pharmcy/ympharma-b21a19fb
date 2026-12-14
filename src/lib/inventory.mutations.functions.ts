@@ -20,6 +20,14 @@ import {
 
 type RpcFn = (name: string, args: unknown) => Promise<{ data: unknown; error: { message: string } | null }>
 
+async function requireInventoryRecord(table: string, id: string, organizationId: string) {
+  const [{ supabaseAdmin }, { requireOrganizationRecord }] = await Promise.all([
+    import('@/integrations/supabase/client.server'),
+    import('./organization-record.server'),
+  ])
+  await requireOrganizationRecord(supabaseAdmin, table, id, organizationId)
+}
+
 async function loadDeps() {
   const [{ getActor, requireOrg, requirePermission }, { withIdempotency, newCorrelationId }, { supabaseAdmin }, { audit }] =
     await Promise.all([
@@ -43,6 +51,7 @@ export const createWarehouse = createServerFn({ method: 'POST' })
     const correlation = data.correlationId ?? newCorrelationId('warehouse')
 
     return withIdempotency(data.idempotencyKey, actor.userId, 'createWarehouse', async () => {
+      if (data.branch_id) await requireInventoryRecord('branches', data.branch_id, actor.organizationId)
       const { data: row, error } = await supabaseAdmin
         .from('wh_warehouses')
         .insert({
@@ -117,6 +126,9 @@ export const receiveStock = createServerFn({ method: 'POST' })
     const correlation = data.correlationId ?? newCorrelationId('receive')
 
     return withIdempotency(data.idempotencyKey, actor.userId, 'receiveStock', async () => {
+      await requireInventoryRecord('wh_warehouses', data.warehouseId, actor.organizationId)
+      await requireInventoryRecord('catalog_products', data.productId, actor.organizationId)
+      if (data.supplierId) await requireInventoryRecord('sup_suppliers', data.supplierId, actor.organizationId)
       const { data: batchId, error } = await (supabaseAdmin.rpc as unknown as RpcFn)('inv_receive_stock', {
         p_org: data.organizationId,
         p_warehouse: data.warehouseId,
@@ -144,6 +156,7 @@ export const adjustStock = createServerFn({ method: 'POST' })
     const correlation = data.correlationId ?? newCorrelationId('adjust')
 
     return withIdempotency(data.idempotencyKey, actor.userId, 'adjustStock', async () => {
+      await requireInventoryRecord('inv_stock_batches', data.batchId, actor.organizationId)
       const { data: movementId, error } = await (supabaseAdmin.rpc as unknown as RpcFn)('inv_adjust_stock', {
         p_batch: data.batchId,
         p_delta: data.delta,
@@ -167,6 +180,9 @@ export const transferStock = createServerFn({ method: 'POST' })
     const correlation = data.correlationId ?? newCorrelationId('transfer')
 
     return withIdempotency(data.idempotencyKey, actor.userId, 'transferStock', async () => {
+      await requireInventoryRecord('wh_warehouses', data.fromWarehouseId, actor.organizationId)
+      await requireInventoryRecord('wh_warehouses', data.toWarehouseId, actor.organizationId)
+      await requireInventoryRecord('catalog_products', data.productId, actor.organizationId)
       const { data: transferId, error } = await (supabaseAdmin.rpc as unknown as RpcFn)('inv_transfer_stock', {
         p_org: data.organizationId,
         p_from_warehouse: data.fromWarehouseId,
@@ -192,6 +208,7 @@ export const reserveStock = createServerFn({ method: 'POST' })
     const correlation = data.correlationId ?? newCorrelationId('reserve')
 
     return withIdempotency(data.idempotencyKey, actor.userId, 'reserveStock', async () => {
+      await requireInventoryRecord('catalog_products', data.productId, actor.organizationId)
       const { data: reservationId, error } = await (supabaseAdmin.rpc as unknown as RpcFn)('inv_reserve_fefo', {
         p_org: data.organizationId,
         p_product: data.productId,
@@ -217,6 +234,7 @@ export const releaseReservation = createServerFn({ method: 'POST' })
     const correlation = data.correlationId ?? newCorrelationId('release')
 
     return withIdempotency(data.idempotencyKey, actor.userId, 'releaseReservation', async () => {
+      await requireInventoryRecord('inv_reservations', data.reservationId, actor.organizationId)
       const { error } = await (supabaseAdmin.rpc as unknown as RpcFn)('inv_release_reservation', {
         p_reservation: data.reservationId,
         p_actor: actor.userId,
@@ -237,6 +255,7 @@ export const consumeReservation = createServerFn({ method: 'POST' })
     const correlation = data.correlationId ?? newCorrelationId('consume')
 
     return withIdempotency(data.idempotencyKey, actor.userId, 'consumeReservation', async () => {
+      await requireInventoryRecord('inv_reservations', data.reservationId, actor.organizationId)
       const { error } = await (supabaseAdmin.rpc as unknown as RpcFn)('inv_consume_reservation', {
         p_reservation: data.reservationId,
         p_actor: actor.userId,
@@ -258,6 +277,8 @@ export const returnStock = createServerFn({ method: 'POST' })
     const correlation = data.correlationId ?? newCorrelationId('return')
 
     return withIdempotency(data.idempotencyKey, actor.userId, 'returnStock', async () => {
+      await requireInventoryRecord('wh_warehouses', data.warehouseId, actor.organizationId)
+      await requireInventoryRecord('catalog_products', data.productId, actor.organizationId)
       const { data: batchId, error } = await (supabaseAdmin.rpc as unknown as RpcFn)('inv_return_stock', {
         p_org: data.organizationId,
         p_warehouse: data.warehouseId,

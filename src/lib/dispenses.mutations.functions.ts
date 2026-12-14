@@ -38,6 +38,16 @@ interface DispenseRow {
   status: DispenseStatus
 }
 
+async function assertDispenseReservation(itemId: string, reservationId: string, orgId: string) {
+  const { supabaseAdmin } = await import('@/integrations/supabase/client.server')
+  const { data, error } = await supabaseAdmin.from('inv_reservations')
+    .select('id, organization_id, ref_type, ref_id').eq('id', reservationId).maybeSingle()
+  if (error) throw new Error(error.message)
+  if (!data || data.organization_id !== orgId || data.ref_type !== 'dispense_item' || data.ref_id !== itemId) {
+    throw new Error('Forbidden: reservation is not bound to this dispense item')
+  }
+}
+
 async function loadDispense(id: string, orgId: string): Promise<DispenseRow> {
   const { supabaseAdmin } = await import('@/integrations/supabase/client.server')
   const { data, error } = await supabaseAdmin
@@ -144,10 +154,12 @@ export const prepareDispense = createServerFn({ method: 'POST' })
       if (itErr) throw new Error(itErr.message)
       if (!items || items.length === 0) throw new Error('No items to prepare')
 
+      const { requireOrganizationRecord } = await import('./organization-record.server')
       // Reserve FEFO for each item that has a product_id
       for (const it of items as Array<{ id: string; product_id: string | null; qty_requested: number; reservation_id: string | null }>) {
         if (!it.product_id) continue // free-text medication, skip inventory
         if (it.reservation_id) continue // already reserved (idempotent partial retry)
+        await requireOrganizationRecord(supabaseAdmin, 'catalog_products', it.product_id, actor.organizationId)
         const { data: reservationId, error } = await (supabaseAdmin.rpc as unknown as RpcFn)('inv_reserve_fefo', {
           p_org: actor.organizationId,
           p_product: it.product_id,
@@ -194,6 +206,7 @@ export const verifyDispenseItemBarcode = createServerFn({ method: 'POST' })
       .select('id, product_id, dispense_id, batch_allocations')
       .eq('id', data.dispenseItemId).single()
     if (error) throw new Error(error.message)
+    await loadDispense(item.dispense_id, actor.organizationId)
 
     // Look up barcode: product barcode OR batch barcode
     let matched = false
@@ -264,10 +277,15 @@ export const dispensePrescription = createServerFn({ method: 'POST' })
       const dsp = await loadDispense(data.dispenseId, actor.organizationId)
       if (dsp.status !== 'verified') throw new Error(`Cannot dispense when status is "${dsp.status}"`)
 
-      const { data: items } = await supabaseAdmin
+      const { data: items, error: itemsError } = await supabaseAdmin
         .from('hc_dispense_items').select('id, product_id, reservation_id, qty_requested').eq('dispense_id', dsp.id)
+      if (itemsError) throw new Error(itemsError.message)
 
-      for (const it of (items ?? []) as Array<{ id: string; product_id: string | null; reservation_id: string | null; qty_requested: number }>) {
+      const dispenseItems = (items ?? []) as Array<{ id: string; product_id: string | null; reservation_id: string | null; qty_requested: number }>
+      for (const it of dispenseItems) {
+        if (it.reservation_id) await assertDispenseReservation(it.id, it.reservation_id, actor.organizationId)
+      }
+      for (const it of dispenseItems) {
         if (!it.reservation_id) continue // free-text item
         const { error } = await (supabaseAdmin.rpc as unknown as RpcFn)('inv_consume_reservation', {
           p_reservation: it.reservation_id,
@@ -318,18 +336,25 @@ export const cancelDispense = createServerFn({ method: 'POST' })
     }
     if (dsp.status === 'dispensed') throw new Error('Use return instead of cancel after dispensing')
 
-    // Release any active reservations
-    const { data: items } = await supabaseAdmin
+    // Validate every stored reservation before releasing any of them.
+    const { data: items, error: itemsError } = await supabaseAdmin
       .from('hc_dispense_items').select('id, reservation_id').eq('dispense_id', dsp.id)
-    for (const it of (items ?? []) as Array<{ id: string; reservation_id: string | null }>) {
+    if (itemsError) throw new Error(itemsError.message)
+    const dispenseItems = (items ?? []) as Array<{ id: string; reservation_id: string | null }>
+    for (const it of dispenseItems) {
+      if (it.reservation_id) await assertDispenseReservation(it.id, it.reservation_id, actor.organizationId)
+    }
+    for (const it of dispenseItems) {
       if (!it.reservation_id) continue
-      await (supabaseAdmin.rpc as unknown as RpcFn)('inv_release_reservation', {
+      const { error: releaseError } = await (supabaseAdmin.rpc as unknown as RpcFn)('inv_release_reservation', {
         p_reservation: it.reservation_id,
         p_actor: actor.userId,
         p_correlation: correlation,
       })
-      await supabaseAdmin.from('hc_dispense_items')
+      if (releaseError) throw new Error(releaseError.message)
+      const { error: updateError } = await supabaseAdmin.from('hc_dispense_items')
         .update({ reservation_id: null, batch_allocations: [] as unknown as never } as never).eq('id', it.id)
+      if (updateError) throw new Error(updateError.message)
     }
 
     await writeStatus(dsp.id, dsp.status, 'cancelled', actor.userId, data.reason, {})
@@ -350,6 +375,13 @@ export const returnDispense = createServerFn({ method: 'POST' })
     const dsp = await loadDispense(data.dispenseId, actor.organizationId)
     if (dsp.status !== 'dispensed' && dsp.status !== 'completed') {
       throw new Error(`Cannot return when status is "${dsp.status}"`)
+    }
+
+    if (data.dispenseItemId) {
+      const { data: item, error: itemError } = await supabaseAdmin.from('hc_dispense_items')
+        .select('id').eq('id', data.dispenseItemId).eq('dispense_id', dsp.id).maybeSingle()
+      if (itemError) throw new Error(itemError.message)
+      if (!item) throw new Error('Forbidden: item is not in this dispense')
     }
 
     const { data: ret, error } = await supabaseAdmin.from('hc_dispense_returns').insert({

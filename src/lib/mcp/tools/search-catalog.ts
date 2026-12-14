@@ -3,6 +3,7 @@ import { z } from "zod";
 import { createClient } from "@supabase/supabase-js";
 import type { ToolContext } from "@lovable.dev/mcp-js";
 import { getPublicSupabaseConfig } from "@/integrations/supabase/public-config";
+import { ilikeContains, sanitizeFilterTerm } from "@/lib/security/postgrest-filter";
 
 function supabaseForUser(ctx: ToolContext) {
   const { url, publishableKey } = getPublicSupabaseConfig();
@@ -27,14 +28,16 @@ export default defineTool({
     if (!ctx.isAuthenticated()) {
       return { content: [{ type: "text", text: "Not authenticated" }], isError: true };
     }
+    const term = sanitizeFilterTerm(query);
+    if (!term) {
+      return { content: [{ type: "text", text: "Invalid search query" }], isError: true };
+    }
     const supabase = supabaseForUser(ctx);
     const max = limit ?? 20;
     const { data, error } = await supabase
       .from("catalog_products")
       .select("id, name_ar, name_en, barcode, active_ingredient, requires_prescription")
-      .or(
-        `name_ar.ilike.%${query}%,name_en.ilike.%${query}%,barcode.ilike.%${query}%,active_ingredient.ilike.%${query}%`,
-      )
+      .or(["name_ar", "name_en", "barcode", "active_ingredient"].map((column) => ilikeContains(column, term)).join(","))
       .limit(max);
     if (error) {
       return { content: [{ type: "text", text: error.message }], isError: true };

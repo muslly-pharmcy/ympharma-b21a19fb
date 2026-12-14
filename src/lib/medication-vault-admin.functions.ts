@@ -105,17 +105,21 @@ export const getPatientMedicationDetail = createServerFn({ method: 'POST' })
     if (medsRes.error) throw new Error(medsRes.error.message)
     if (filesRes.error) throw new Error(filesRes.error.message)
 
+    const { readPrivateFileDataUrl } = await import('./private-file-data.server')
     const photos = await Promise.all(
       (filesRes.data ?? []).map(async (f) => {
-        const signed = await supabaseAdmin.storage
-          .from('medical-vault')
-          .createSignedUrl(f.storage_path, 3600)
-        return {
-          id: f.id,
-          title: f.title,
-          created_at: f.created_at,
-          url: signed.data?.signedUrl ?? null,
+        let url: string | null = null
+        if (/^[a-f0-9-]{36}\/boxes\/[a-f0-9-]{36}\.(jpg|jpeg|png|webp)$/i.test(f.storage_path)) {
+          try {
+            url = await readPrivateFileDataUrl(
+              supabaseAdmin.storage, 'medical-vault', f.storage_path,
+              ['image/jpeg', 'image/png', 'image/webp'],
+            )
+          } catch {
+            url = null
+          }
         }
+        return { id: f.id, title: f.title, created_at: f.created_at, url }
       }),
     )
 

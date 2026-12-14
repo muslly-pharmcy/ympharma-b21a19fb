@@ -24,12 +24,20 @@ export const runClinicalCheckForPrescription = createServerFn({ method: 'POST' }
     if (error || !rx) throw new Error(error?.message ?? 'Prescription not found')
     requireOrg(actor, (rx as { organization_id: string }).organization_id)
 
-    const [{ data: items }, { data: patient }, { data: allergies }, { data: conditions }] = await Promise.all([
+    const patientId = (rx as { patient_id: string }).patient_id
+    const { data: patient, error: patientError } = await supabaseAdmin.from('hc_patients')
+      .select('id, date_of_birth, gender').eq('id', patientId).eq('organization_id', actor.organizationId).maybeSingle()
+    if (patientError) throw new Error(patientError.message)
+    if (!patient) throw new Error('Forbidden: patient is not in this organization')
+
+    const [{ data: items, error: itemsError }, { data: allergies, error: allergiesError }, { data: conditions, error: conditionsError }] = await Promise.all([
       supabaseAdmin.from('hc_prescription_items').select('id, product_id, medication_name, dose, frequency, route').eq('prescription_id', data.prescriptionId),
-      supabaseAdmin.from('hc_patients').select('id, date_of_birth, gender').eq('id', (rx as { patient_id: string }).patient_id).single(),
-      supabaseAdmin.from('patient_allergies').select('allergen, severity').eq('patient_id', (rx as { patient_id: string }).patient_id),
-      supabaseAdmin.from('patient_conditions').select('condition_name, icd10').eq('patient_id', (rx as { patient_id: string }).patient_id),
+      supabaseAdmin.from('patient_allergies').select('allergen, severity').eq('patient_id', patientId),
+      supabaseAdmin.from('patient_conditions').select('condition_name, icd10').eq('patient_id', patientId),
     ])
+    if (itemsError) throw new Error(itemsError.message)
+    if (allergiesError) throw new Error(allergiesError.message)
+    if (conditionsError) throw new Error(conditionsError.message)
 
     const dob = (patient as { date_of_birth?: string | null } | null)?.date_of_birth
     const ageYears = dob ? Math.floor((Date.now() - new Date(dob).getTime()) / 3.15576e10) : null

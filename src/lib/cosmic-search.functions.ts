@@ -1,6 +1,7 @@
 import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
 import { generateText } from 'ai'
+import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware'
 
 const inputSchema = z.object({
   query: z.string().trim().min(2).max(300),
@@ -27,6 +28,7 @@ export interface CosmicSearchResult {
 }
 
 export const cosmicSearch = createServerFn({ method: 'POST' })
+  .middleware([requireSupabaseAuth])
   .validator((raw: unknown) => inputSchema.parse(raw))
   .handler(async ({ data }): Promise<CosmicSearchResult> => {
     const t0 = Date.now()

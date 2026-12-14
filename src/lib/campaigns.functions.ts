@@ -86,12 +86,15 @@ export const getSegment = createServerFn({ method: 'GET' })
     const { data: s } = await sb.from('crm_segments').select('*')
       .eq('id', data.id).eq('organization_id', actor.organizationId).maybeSingle()
     if (!s) return null
-    const { data: mems } = await sb.from('crm_segment_memberships').select('customer_id')
-      .eq('segment_id', data.id).limit(500)
+    const { data: mems, error: membershipError } = await sb.from('crm_segment_memberships').select('customer_id')
+      .eq('segment_id', data.id).eq('organization_id', actor.organizationId).limit(500)
+    if (membershipError) throw new Error(membershipError.message)
     const ids = ((mems ?? []) as Array<{ customer_id: string }>).map((m) => m.customer_id)
     let members: Array<{ customer_id: string; full_name: string; code: string }> = []
     if (ids.length) {
-      const { data: cust } = await sb.from('crm_customers').select('id, full_name, code').in('id', ids).limit(500)
+      const { data: cust, error: customersError } = await sb.from('crm_customers').select('id, full_name, code')
+        .in('id', ids).eq('organization_id', actor.organizationId).limit(500)
+      if (customersError) throw new Error(customersError.message)
       members = ((cust ?? []) as Array<{ id: string; full_name: string; code: string }>).map((c) => ({
         customer_id: c.id, full_name: c.full_name, code: c.code,
       }))
@@ -119,6 +122,6 @@ export const previewSegment = createServerFn({ method: 'POST' })
     if (ids.length === 0) return { count: 0, sample: [] }
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const { data: cust } = await (supabaseAdmin as any).from('crm_customers')
-      .select('id, full_name, code').in('id', ids.slice(0, 25))
+      .select('id, full_name, code').in('id', ids.slice(0, 25)).eq('organization_id', actor.organizationId)
     return { count: ids.length, sample: (cust ?? []) as Array<{ id: string; full_name: string; code: string }> }
   })

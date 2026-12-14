@@ -1,9 +1,11 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useState } from 'react'
 import { useServerFn } from '@tanstack/react-start'
 import { toast } from 'sonner'
 import {
   getStorefrontTelemetry,
+  getPrescriptionPreview,
   listBundleOrders,
   listPrescriptionUploads,
   listRefillSubscriptions,
@@ -36,11 +38,18 @@ const STATUS_LABEL: Record<string, string> = {
 
 function AdminPrescriptions() {
   const qc = useQueryClient()
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null)
   const rxFn = useServerFn(listPrescriptionUploads)
+  const previewFn = useServerFn(getPrescriptionPreview)
   const refillFn = useServerFn(listRefillSubscriptions)
   const bundleFn = useServerFn(listBundleOrders)
   const telemetryFn = useServerFn(getStorefrontTelemetry)
   const statusFn = useServerFn(updateRequestStatus)
+  const preview = useMutation({
+    mutationFn: (id: string) => previewFn({ data: { id } }),
+    onSuccess: (result) => setPreviewUrl(result.dataUrl),
+    onError: (error: Error) => toast.error(error.message),
+  })
 
   const rx = useQuery({ queryKey: ['admin-rx', 'uploads'], queryFn: () => rxFn() })
   const refills = useQuery({ queryKey: ['admin-rx', 'refills'], queryFn: () => refillFn() })
@@ -93,10 +102,10 @@ function AdminPrescriptions() {
                 <td className="p-2">{row.full_name}</td>
                 <td className="p-2">{row.phone}</td>
                 <td className="p-2">
-                  {row.signedUrl ? (
-                    <a href={row.signedUrl} target="_blank" rel="noopener noreferrer" className="text-primary underline">
+                  {row.file_path ? (
+                    <button type="button" onClick={() => preview.mutate(row.id)} disabled={preview.isPending} className="text-primary underline disabled:opacity-50">
                       عرض
-                    </a>
+                    </button>
                   ) : (
                     '—'
                   )}
@@ -176,6 +185,18 @@ function AdminPrescriptions() {
           </tbody>
         </table>
       </Panel>
+      {previewUrl && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 p-4" role="dialog" aria-modal="true" aria-label="معاينة الوصفة">
+          <div className="max-h-[90vh] w-full max-w-3xl overflow-auto rounded-2xl border border-border bg-card p-4">
+            <button type="button" onClick={() => setPreviewUrl(null)} className="mb-3 rounded-lg border border-border px-3 py-1 text-sm">إغلاق</button>
+            {previewUrl.startsWith('data:application/pdf') ? (
+              <iframe src={previewUrl} title="ملف الوصفة" className="h-[75vh] w-full rounded-lg border border-border" />
+            ) : (
+              <img src={previewUrl} alt="الوصفة المرفوعة" className="mx-auto max-h-[75vh] object-contain" />
+            )}
+          </div>
+        </div>
+      )}
     </div>
   )
 }

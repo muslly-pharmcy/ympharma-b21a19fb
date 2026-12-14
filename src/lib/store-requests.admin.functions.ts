@@ -31,7 +31,6 @@ export interface PrescriptionRow {
   file_path: string | null
   status: string
   created_at: string
-  signedUrl: string | null
 }
 
 /** Prescription uploads with fresh signed preview links. */
@@ -50,13 +49,6 @@ export const listPrescriptionUploads = createServerFn({ method: 'GET' })
     const rows = data ?? []
     const out: PrescriptionRow[] = []
     for (const r of rows) {
-      let signedUrl: string | null = null
-      if (r.file_path) {
-        const { data: signed } = await supabaseAdmin.storage
-          .from('prescriptions')
-          .createSignedUrl(r.file_path as string, 60 * 60)
-        signedUrl = signed?.signedUrl ?? null
-      }
       out.push({
         id: r.id as string,
         full_name: r.full_name as string,
@@ -65,10 +57,30 @@ export const listPrescriptionUploads = createServerFn({ method: 'GET' })
         file_path: (r.file_path as string) ?? null,
         status: r.status as string,
         created_at: r.created_at as string,
-        signedUrl,
       })
     }
     return out
+  })
+
+export const getPrescriptionPreview = createServerFn({ method: 'POST' })
+  .middleware([requireSupabaseAuth])
+  .validator((raw: unknown) => z.object({ id: z.string().uuid() }).parse(raw))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context as unknown as AdminContext)
+    const { supabaseAdmin } = await import('@/integrations/supabase/client.server')
+    const { data: row, error } = await supabaseAdmin.from('store_prescription_uploads')
+      .select('file_path').eq('id', data.id).maybeSingle()
+    if (error) throw new Error(error.message)
+    const path = row?.file_path
+    if (!path || !/^uploads\/\d{4}-\d{2}-\d{2}\/[a-f0-9-]{36}\.(jpg|jpeg|png|webp|pdf)$/i.test(path)) {
+      throw new Error('ملف الوصفة غير متاح')
+    }
+    const { readPrivateFileDataUrl } = await import('./private-file-data.server')
+    const dataUrl = await readPrivateFileDataUrl(
+      supabaseAdmin.storage, 'prescriptions', path,
+      ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'],
+    )
+    return { dataUrl }
   })
 
 /** Chronic refill subscriptions. */

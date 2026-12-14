@@ -6,16 +6,14 @@ import { FamilyHealthProfile } from '@/components/account/FamilyHealthProfile'
 import { BarcodeScanButton } from '@/shared/components/BarcodeScanButton'
 import { useFeatureFlags } from '@/hooks/useFeatureFlags'
 import { RefillReminderCard } from '@/components/store/RefillReminderCard'
-import { supabase } from '@/integrations/supabase/client'
 import {
   SCHEDULE_PRESETS,
   type SchedulePreset,
-  createVaultUploadUrl,
+  uploadVaultBoxPhoto,
   deleteChronicMedication,
   deleteVaultBoxPhoto,
   listChronicMedications,
   listVaultBoxPhotos,
-  registerVaultBoxPhoto,
   saveChronicMedication,
 } from '@/lib/medication-vault.functions'
 import { SEVERITY_CLASS, SEVERITY_LABEL, screenSafety } from '@/lib/medical/interaction-engine'
@@ -138,20 +136,10 @@ function VaultTab() {
   const upload = useMutation({
     mutationFn: async (file: File) => {
       const blob = await downscale(file)
-      const ext = blob.type === 'image/webp' ? 'webp' : 'jpg'
-      const signed = await createVaultUploadUrl({ data: { extension: ext } })
-      const up = await supabase.storage
-        .from(signed.bucket)
-        .uploadToSignedUrl(signed.path, signed.token, blob, { contentType: blob.type })
-      if (up.error) throw new Error(up.error.message)
-      await registerVaultBoxPhoto({
-        data: {
-          path: signed.path,
-          title: file.name.replace(/\.[^.]+$/, '').slice(0, 80) || 'علبة دواء',
-          sizeBytes: blob.size,
-          mimeType: blob.type,
-        },
-      })
+      const form = new FormData()
+      form.append('file', blob, file.name)
+      form.append('title', file.name.replace(/\.[^.]+$/, '').slice(0, 80) || 'علبة دواء')
+      await uploadVaultBoxPhoto({ data: form })
     },
     onSuccess: () => {
       setError(null)

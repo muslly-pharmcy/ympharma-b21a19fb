@@ -1,5 +1,7 @@
 import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
+import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware'
+import { ilikeContains, sanitizeFilterTerm } from './security/postgrest-filter'
 
 /**
  * Gemini-powered OCR for prescription photos and lab reports.
@@ -47,6 +49,7 @@ export interface ScanResult {
 }
 
 export const scanPrescriptionImage = createServerFn({ method: 'POST' })
+  .middleware([requireSupabaseAuth])
   .validator((raw: unknown) => scanInput.parse(raw))
   .handler(async ({ data }): Promise<ScanResult> => {
     const apiKey = process.env['LOVABLE_API_KEY']
@@ -91,14 +94,14 @@ export const scanPrescriptionImage = createServerFn({ method: 'POST' })
       const { getPublicSupabase } = await import('./supabase-public.server')
       const supabase = getPublicSupabase()
       for (const med of scan.medicines.slice(0, 8)) {
-        const term = med.name.replace(/[%_,]/g, ' ').trim()
+        const term = sanitizeFilterTerm(med.name)
         if (term.length < 3) continue
         const { data: rows } = await supabase
           .from('catalog_products')
           .select('id, name_ar, name_en, sbdma_official_price, requires_prescription')
           .eq('is_public', true)
           .eq('status', 'approved')
-          .or(`name_ar.ilike.%${term}%,name_en.ilike.%${term}%,generic_name.ilike.%${term}%,brand.ilike.%${term}%`)
+          .or(['name_ar', 'name_en', 'generic_name', 'brand'].map((column) => ilikeContains(column, term)).join(','))
           .limit(1)
         const hit = (rows ?? [])[0] as
           | {

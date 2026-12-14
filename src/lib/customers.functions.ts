@@ -1,6 +1,7 @@
 import { createServerFn } from '@tanstack/react-start'
 import type { Customer, CustomerAddress, CustomerContact, CustomerTag } from '@/domain/crm/schemas'
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware'
+import { ilikeContains, sanitizeFilterTerm } from './security/postgrest-filter'
 
 const sel = (s: string): string => s
 
@@ -28,9 +29,9 @@ export const listCustomers = createServerFn({ method: 'GET' })
       .limit(200)
 
     if (data.status !== 'all') q = q.eq('status', data.status)
-    if (data.search) {
-      const like = `%${data.search}%`
-      q = q.or(`full_name.ilike.${like},phone.ilike.${like},email.ilike.${like},code.ilike.${like}`)
+    const term = sanitizeFilterTerm(data.search ?? '')
+    if (term) {
+      q = q.or(['full_name', 'phone', 'email', 'code'].map((column) => ilikeContains(column, term)).join(','))
     }
 
     const { data: rows, error } = await q

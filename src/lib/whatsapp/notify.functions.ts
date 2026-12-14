@@ -32,13 +32,21 @@ export const sendWhatsAppNotification = createServerFn({ method: 'POST' })
   .validator((raw: unknown) => testInput.parse(raw))
   .handler(async ({ data, context }): Promise<WhatsAppTestResult> => {
     await assertAdmin(context.supabase as never, context.userId)
+    const normalize = (value: string) => value.replace(/\D/g, '')
+    const allowedRecipient = process.env['WHATSAPP_TEST_RECIPIENT'] ?? ''
+    if (!allowedRecipient || normalize(data.phone) !== normalize(allowedRecipient)) {
+      return { ok: false, error: 'الإرسال التجريبي متاح فقط للرقم المعتمد في إعدادات الخادم', code: 'recipient_not_allowed' }
+    }
+    const allowedTemplate = process.env['WHATSAPP_TEST_TEMPLATE_NAME'] ?? ''
+    if (data.templateName && (!allowedTemplate || data.templateName !== allowedTemplate)) {
+      return { ok: false, error: 'قالب الرسالة غير معتمد للاختبار', code: 'template_not_allowed' }
+    }
     const { sendWhatsAppText, sendWhatsAppTemplate } = await import('./send.server')
     const result = data.templateName
-      ? await sendWhatsAppTemplate(data.phone, data.templateName, 'ar')
+      ? await sendWhatsAppTemplate(allowedRecipient, allowedTemplate, 'ar')
       : await sendWhatsAppText(
-          data.phone,
-          data.message?.trim() ||
-            'رسالة اختبار من صيدلية المصلي ✅ — نظام إشعارات واتساب يعمل بنجاح.',
+          allowedRecipient,
+          'رسالة اختبار من صيدلية المصلي — نظام إشعارات واتساب يعمل بنجاح.',
         )
     return {
       ok: result.ok,

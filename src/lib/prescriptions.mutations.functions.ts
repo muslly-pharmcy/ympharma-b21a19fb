@@ -46,6 +46,11 @@ export const createPrescription = createServerFn({ method: 'POST' })
     const correlation = data.correlationId ?? newCorrelationId('rx')
 
     return withIdempotency(data.idempotencyKey, actor.userId, 'createPrescription', async () => {
+      const { requireOrganizationRecord } = await import('./organization-record.server')
+      await requireOrganizationRecord(supabaseAdmin, 'hc_patients', data.patient_id, actor.organizationId)
+      if (data.doctor_id) {
+        await requireOrganizationRecord(supabaseAdmin, 'hc_doctors', data.doctor_id, actor.organizationId)
+      }
       const { data: rx, error } = await supabaseAdmin.from('hc_prescriptions').insert({
         organization_id: data.organizationId,
         branch_id: actor.branchId,
@@ -104,6 +109,10 @@ export const updatePrescription = createServerFn({ method: 'POST' })
     const rx = await assertRxInOrg(data.id, actor.organizationId)
     if (rx.status === 'cancelled' || rx.status === 'approved') {
       throw new Error(`Cannot edit metadata when status is "${rx.status}"`)
+    }
+    if (data.patch.doctor_id) {
+      const { requireOrganizationRecord } = await import('./organization-record.server')
+      await requireOrganizationRecord(supabaseAdmin, 'hc_doctors', data.patch.doctor_id, actor.organizationId)
     }
     const patch = Object.fromEntries(Object.entries(data.patch).filter(([, v]) => v !== undefined))
     const { error } = await supabaseAdmin.from('hc_prescriptions').update(patch as never).eq('id', data.id)

@@ -7,6 +7,7 @@ import {
   type ExecutiveKpis, type SeriesPoint, type CampaignPerf, type InventoryHealth, type AiUsage,
 } from '@/lib/analytics.functions'
 import { ClientOnly } from '@/shared/components/ClientOnly'
+import { csvRow } from '@/lib/security/csv'
 const AreaTrendChart = lazy(() => import('@/components/charts/AreaTrendChart'))
 import { Activity, Users, Pill, Package, Sparkles, Megaphone, AlertTriangle, Download } from 'lucide-react'
 
@@ -226,8 +227,8 @@ function ExportBtn({ rows, name }: { rows: ReadonlyArray<Record<string, unknown>
     if (!list.length) return
     const headers = Object.keys(list[0]!)
     const csv = [
-      headers.join(','),
-      ...list.map((r) => headers.map((h) => JSON.stringify(r[h] ?? '')).join(',')),
+      csvRow(headers),
+      ...list.map((r) => csvRow(headers.map((h) => r[h] ?? ''))),
     ].join('\n')
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
     const url = URL.createObjectURL(blob)

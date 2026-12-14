@@ -25,6 +25,8 @@ async function ensureAccount(orgId: string, customerId: string): Promise<{ accou
   const { supabaseAdmin } = await import('@/integrations/supabase/client.server')
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const sb: any = supabaseAdmin as any
+  const { requireOrganizationRecord } = await import('./organization-record.server')
+  await requireOrganizationRecord(supabaseAdmin, 'crm_customers', customerId, orgId)
   const { data: existing } = await sb.from('crm_loyalty_accounts')
     .select('id').eq('organization_id', orgId).eq('customer_id', customerId).maybeSingle()
   if (existing?.id) return { accountId: existing.id as string, created: false }

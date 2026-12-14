@@ -1,7 +1,7 @@
 import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware'
-import { mediaAlt, signCatalogMedia, type CatalogMediaReference } from './catalog-media-policy'
+import { assertCatalogMediaReference, mediaAlt } from './catalog-media-policy'
 
 const imageInput = z.object({
   productId: z.string().uuid(),
@@ -64,11 +64,23 @@ export const listAdminProductImages = createServerFn({ method: 'GET' })
       .eq('product_id', data.productId).order('sort_order', { ascending: true }).order('created_at', { ascending: false })
     if (result.error) throw new Error(result.error.message)
     const { isSupabaseAdminConfigured, supabaseAdmin } = await import('@/integrations/supabase/client.server')
-    return Promise.all((result.data ?? []).map(async (media) => ({
-      id: media.id, kind: media.kind, status: media.status, storage_path: media.storage_path, canApprove,
-      alt: mediaAlt(media.metadata),
-      url: isSupabaseAdminConfigured()
-        ? await signCatalogMedia(supabaseAdmin.storage, data.productId, media as CatalogMediaReference, true)
-        : null,
-    })))
+    const { readPrivateFileDataUrl } = await import('./private-file-data.server')
+    return Promise.all((result.data ?? []).map(async (media) => {
+      let url: string | null = null
+      if (isSupabaseAdminConfigured() && (media.status === 'approved' || media.status === 'pending')) {
+        try {
+          assertCatalogMediaReference(data.productId, media.storage_bucket, media.storage_path)
+          url = await readPrivateFileDataUrl(
+            supabaseAdmin.storage, media.storage_bucket, media.storage_path,
+            ['image/jpeg', 'image/png', 'image/webp'],
+          )
+        } catch {
+          url = null
+        }
+      }
+      return {
+        id: media.id, kind: media.kind, status: media.status, storage_path: media.storage_path, canApprove,
+        alt: mediaAlt(media.metadata), url,
+      }
+    }))
   })

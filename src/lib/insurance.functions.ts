@@ -1,6 +1,7 @@
 // Insurance reads — providers, plans, coverage, claims
 import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
+import { ilikeContains, sanitizeFilterTerm } from './security/postgrest-filter'
 import type {
   InsuranceProvider, InsurancePlan, PatientInsurance,
   InsuranceClaim, InsuranceClaimItem, InsurancePaymentResponse,
@@ -31,7 +32,8 @@ export const listInsuranceProviders = createServerFn({ method: 'POST' })
       .eq('organization_id', actor.organizationId)
       .order('name').limit(data.limit)
     if (data.activeOnly) q = q.eq('is_active', true)
-    if (data.search) q = q.or(`name.ilike.%${data.search}%,code.ilike.%${data.search}%`)
+    const term = sanitizeFilterTerm(data.search ?? '')
+    if (term) q = q.or(`${ilikeContains('name', term)},${ilikeContains('code', term)}`)
     const { data: rows, error } = await q
     if (error) throw new Error(error.message)
     return { providers: (rows ?? []) as InsuranceProvider[] }
@@ -99,14 +101,18 @@ export const listInsuranceClaims = createServerFn({ method: 'POST' })
     requirePermission(actor, 'insurance.read')
     const client = await db()
     let q = client.from('insv2_claims')
-      .select('*, patient:hc_patients(id, full_name, mrn), provider:insv2_providers(id, name), plan:insv2_plans(id, name)')
+      .select('*, patient:hc_patients!inner(id, full_name, mrn), provider:insv2_providers!inner(id, name), plan:insv2_plans!inner(id, name)')
       .eq('organization_id', actor.organizationId)
+      .eq('patient.organization_id', actor.organizationId)
+      .eq('provider.organization_id', actor.organizationId)
+      .eq('plan.organization_id', actor.organizationId)
       .order('created_at', { ascending: false })
       .limit(data.limit)
     if (data.status) q = q.eq('status', data.status)
     if (data.patientId) q = q.eq('patient_id', data.patientId)
     if (data.providerId) q = q.eq('provider_id', data.providerId)
-    if (data.search) q = q.ilike('claim_no', `%${data.search}%`)
+    const claimSearch = sanitizeFilterTerm(data.search ?? '')
+    if (claimSearch) q = q.ilike('claim_no', `%${claimSearch}%`)
     const { data: rows, error } = await q
     if (error) throw new Error(error.message)
     return { claims: (rows ?? []) as Array<InsuranceClaim & {
@@ -126,8 +132,13 @@ export const getInsuranceClaim = createServerFn({ method: 'POST' })
     const client = await db()
     const { data: claim, error } = await client
       .from('insv2_claims')
-      .select('*, patient:hc_patients(id, full_name, mrn, phone), provider:insv2_providers(id, name, code), plan:insv2_plans(id, name, code, copay_percent, coverage_percent), authorization:insv2_authorizations(id, reference, status, approved_amount)')
-      .eq('id', data.id).single()
+      .select('*, patient:hc_patients!inner(id, full_name, mrn, phone), provider:insv2_providers!inner(id, name, code), plan:insv2_plans!inner(id, name, code, copay_percent, coverage_percent), authorization:insv2_authorizations(id, reference, status, approved_amount)')
+      .eq('id', data.id)
+      .eq('organization_id', actor.organizationId)
+      .eq('patient.organization_id', actor.organizationId)
+      .eq('provider.organization_id', actor.organizationId)
+      .eq('plan.organization_id', actor.organizationId)
+      .single()
     if (error) throw new Error(error.message)
     requireOrg(actor, (claim as { organization_id: string }).organization_id)
 

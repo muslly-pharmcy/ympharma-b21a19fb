@@ -1,12 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router'
 
-function redactEmail(email: string | null | undefined): string {
-  if (!email) return '***'
-  const [localPart, domain] = email.split('@')
-  if (!localPart || !domain) return '***'
-  return `${localPart[0]}***@${domain}`
-}
-
 export const Route = createFileRoute("/email/unsubscribe")({
   server: {
     handlers: {
@@ -118,7 +111,7 @@ export const Route = createFileRoute("/email/unsubscribe")({
           .maybeSingle()
 
         if (updateError) {
-          console.error('Failed to mark token as used', { error: updateError, token })
+          console.error('Failed to mark unsubscribe token as used', { code: updateError.code })
           return Response.json({ error: 'Failed to process unsubscribe' }, { status: 500 })
         }
 
@@ -135,16 +128,11 @@ export const Route = createFileRoute("/email/unsubscribe")({
           )
 
         if (suppressError) {
-          console.error('Failed to suppress email', {
-            error: suppressError,
-            email_redacted: redactEmail(tokenRecord.email),
-          })
+          console.error('Failed to suppress email', { code: suppressError.code })
           return Response.json({ error: 'Failed to process unsubscribe' }, { status: 500 })
         }
 
-        console.log('Email unsubscribed', {
-          email_redacted: redactEmail(tokenRecord.email),
-        })
+        console.log('Email unsubscribe completed')
 
         return Response.json({ success: true })
       },

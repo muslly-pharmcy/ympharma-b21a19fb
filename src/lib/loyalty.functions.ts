@@ -1,5 +1,6 @@
 import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
+import { ilikeContains, sanitizeFilterTerm } from './security/postgrest-filter'
 import type {
   LoyaltyAccount, LoyaltyTier, LoyaltyTransaction, LoyaltyRule, Reward, RewardRedemption,
 } from '@/domain/loyalty/schemas'
@@ -21,13 +22,14 @@ export const listLoyaltyAccounts = createServerFn({ method: 'GET' })
       .from('crm_loyalty_accounts')
       .select(sel('*, customer:crm_customers!inner(full_name, code)'))
       .eq('organization_id', actor.organizationId)
+      .eq('customer.organization_id', actor.organizationId)
       .order('updated_at', { ascending: false })
       .limit(200)
 
     if (data.status && data.status !== 'all') q = q.eq('status', data.status)
-    if (data.search) {
-      const like = `%${data.search}%`
-      q = q.or(`full_name.ilike.${like},code.ilike.${like}`, { referencedTable: 'crm_customers' })
+    const term = sanitizeFilterTerm(data.search ?? '')
+    if (term) {
+      q = q.or(`${ilikeContains('full_name', term)},${ilikeContains('code', term)}`, { referencedTable: 'crm_customers' })
     }
 
     const { data: rows, error } = await q
@@ -57,7 +59,8 @@ export const getLoyaltyAccount = createServerFn({ method: 'GET' })
     const sb: any = supabaseAdmin as any
     const { data: acc } = await sb.from('crm_loyalty_accounts')
       .select(sel('*, customer:crm_customers!inner(id, code, full_name), tier:crm_loyalty_tiers(*)'))
-      .eq('id', data.id).eq('organization_id', actor.organizationId).maybeSingle()
+      .eq('id', data.id).eq('organization_id', actor.organizationId)
+      .eq('customer.organization_id', actor.organizationId).maybeSingle()
     if (!acc) return null
 
     const [{ data: txns }, { data: reds }] = await Promise.all([

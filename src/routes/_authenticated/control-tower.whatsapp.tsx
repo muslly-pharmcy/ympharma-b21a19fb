@@ -133,8 +133,7 @@ function WhatsAppPage() {
         <GlassCard>
           <p className="font-semibold text-slate-100">اختبار الإرسال</p>
           <p className="mt-1 text-xs text-slate-400">
-            الرسائل النصية الحرة تُقبل فقط خلال 24 ساعة من آخر رسالة يرسلها العميل — خارج ذلك استخدم
-            اسم قالب معتمد.
+            لأسباب أمنية، يُرسل نص اختبار ثابت إلى الرقم المعتمد في إعدادات الخادم فقط. لا تُستخدم أرقام الطلبات تلقائيًا للمراسلة.
           </p>
 
           <div className="mt-4 space-y-3">
@@ -154,15 +153,16 @@ function WhatsAppPage() {
 
             <div>
               <label className="mb-1 block text-xs text-slate-400" htmlFor="wa-message">
-                نص الرسالة (اختياري)
+                نص الرسالة (ثابت أثناء الاختبار الآمن)
               </label>
               <textarea
                 id="wa-message"
                 rows={3}
+                disabled
                 value={message}
                 onChange={(e) => setMessage(e.target.value)}
-                placeholder="رسالة اختبار من صيدلية المصلي ✅"
-                className="w-full rounded-xl border border-white/10 bg-slate-900/60 px-3 py-2 text-sm text-slate-100 outline-none focus:border-emerald-500/50"
+                placeholder="رسالة اختبار ثابتة من صيدلية المصلي"
+                className="w-full rounded-xl border border-white/10 bg-slate-900/60 px-3 py-2 text-sm text-slate-100 outline-none disabled:opacity-60"
               />
             </div>
 

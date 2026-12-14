@@ -145,46 +145,40 @@ export const listVaultBoxPhotos = createServerFn({ method: 'GET' })
     return signed
   })
 
-/** Returns a short-lived signed upload URL scoped to the user's own folder. */
-export const createVaultUploadUrl = createServerFn({ method: 'POST' })
+/** Server-ingested upload: validates actual bytes, type and size before storage. */
+export const uploadVaultBoxPhoto = createServerFn({ method: 'POST' })
   .middleware([requireSupabaseAuth])
-  .validator((raw: unknown) =>
-    z.object({ extension: z.enum(['jpg', 'jpeg', 'png', 'webp']) }).parse(raw),
-  )
-  .handler(async ({ data, context }) => {
-    const path = `${context.userId}/boxes/${crypto.randomUUID()}.${data.extension}`
-    const { data: signed, error } = await context.supabase.storage
-      .from(VAULT_BUCKET)
-      .createSignedUploadUrl(path)
-    if (error) throw new Error(error.message)
-    return { path, token: signed.token, bucket: VAULT_BUCKET }
+  .validator((raw: unknown) => {
+    if (!(raw instanceof FormData)) throw new Error('طلب رفع الصورة غير صالح')
+    const file = raw.get('file')
+    if (!(file instanceof Blob)) throw new Error('يرجى اختيار صورة')
+    return {
+      file,
+      title: z.string().trim().min(1).max(120).parse(raw.get('title')),
+    }
   })
-
-export const registerVaultBoxPhoto = createServerFn({ method: 'POST' })
-  .middleware([requireSupabaseAuth])
-  .validator((raw: unknown) =>
-    z
-      .object({
-        path: z.string().min(3).max(300),
-        title: z.string().trim().min(1).max(120),
-        sizeBytes: z.number().int().nonnegative().optional(),
-        mimeType: z.string().max(80).optional(),
-      })
-      .parse(raw),
-  )
   .handler(async ({ data, context }) => {
-    if (!data.path.startsWith(`${context.userId}/`)) throw new Error('مسار غير مسموح')
+    const { validateProductImage } = await import('./catalog-media-policy')
+    const { extension } = await validateProductImage(data.file)
+    const path = `${context.userId}/boxes/${crypto.randomUUID()}.${extension}`
+    const { error: uploadError } = await context.supabase.storage.from(VAULT_BUCKET)
+      .upload(path, data.file, { contentType: data.file.type, upsert: false })
+    if (uploadError) throw new Error(uploadError.message)
+
     const patientId = await ensureSelfPatientId(context.supabase, context.userId)
     const { error } = await context.supabase.from('medical_vault_files').insert({
       patient_id: patientId,
       uploaded_by: context.userId,
       file_type: 'medication_box',
       title: data.title,
-      storage_path: data.path,
-      size_bytes: data.sizeBytes ?? null,
-      mime_type: data.mimeType ?? null,
+      storage_path: path,
+      size_bytes: data.file.size,
+      mime_type: data.file.type,
     })
-    if (error) throw new Error(error.message)
+    if (error) {
+      await context.supabase.storage.from(VAULT_BUCKET).remove([path])
+      throw new Error(error.message)
+    }
     return { ok: true }
   })
 

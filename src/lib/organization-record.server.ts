@@ -2,7 +2,7 @@ type OrganizationRecord = { id: string }
 type QueryResult = { data: OrganizationRecord | null; error: { message: string } | null }
 type OrganizationQuery = {
   eq(column: string, value: string): OrganizationQuery
-  maybeSingle(): Promise<QueryResult>
+  maybeSingle(): PromiseLike<QueryResult>
 }
 type OrganizationDatabase = {
   from(table: string): { select(columns: string): OrganizationQuery }
@@ -10,12 +10,13 @@ type OrganizationDatabase = {
 
 /** Fail closed when a service-role operation references a record outside its tenant. */
 export async function requireOrganizationRecord(
-  db: OrganizationDatabase,
+  db: unknown,
   table: string,
   id: string,
   organizationId: string,
 ): Promise<void> {
-  const { data, error } = await db.from(table).select('id')
+  const client = db as OrganizationDatabase
+  const { data, error } = await client.from(table).select('id')
     .eq('id', id)
     .eq('organization_id', organizationId)
     .maybeSingle()

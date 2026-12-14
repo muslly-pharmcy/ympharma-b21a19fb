@@ -1,5 +1,6 @@
 import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
+import { ilikeContains, sanitizeFilterTerm } from './security/postgrest-filter'
 import type {
   Prescription, PrescriptionItem, PrescriptionStatusHistory, PrescriptionNote,
 } from '@/domain/prescriptions/schemas'
@@ -19,14 +20,17 @@ export const listPrescriptions = createServerFn({ method: 'POST' })
 
     let q = supabaseAdmin
       .from('hc_prescriptions')
-      .select('*, patient:hc_patients(id, full_name, mrn), doctor:hc_doctors(id, full_name_ar)')
+      .select('*, patient:hc_patients!inner(id, full_name, mrn), doctor:hc_doctors(id, full_name_ar)')
       .eq('organization_id', actor.organizationId)
+      .eq('patient.organization_id', actor.organizationId)
+      .eq('doctor.organization_id', actor.organizationId)
       .order('issued_at', { ascending: false })
       .limit(data.limit)
 
     if (data.status) q = q.eq('status', data.status)
     if (data.patientId) q = q.eq('patient_id', data.patientId)
-    if (data.search) q = q.or(`prescription_no.ilike.%${data.search}%,diagnosis.ilike.%${data.search}%`)
+    const term = sanitizeFilterTerm(data.search ?? '')
+    if (term) q = q.or(`${ilikeContains('prescription_no', term)},${ilikeContains('diagnosis', term)}`)
 
     const { data: rows, error } = await q
     if (error) throw new Error(error.message)
@@ -46,8 +50,12 @@ export const getPrescription = createServerFn({ method: 'POST' })
 
     const { data: rx, error } = await supabaseAdmin
       .from('hc_prescriptions')
-      .select('*, patient:hc_patients(id, full_name, mrn, phone), doctor:hc_doctors(id, full_name_ar, title)')
-      .eq('id', data.id).single()
+      .select('*, patient:hc_patients!inner(id, full_name, mrn, phone), doctor:hc_doctors(id, full_name_ar, title)')
+      .eq('id', data.id)
+      .eq('organization_id', actor.organizationId)
+      .eq('patient.organization_id', actor.organizationId)
+      .eq('doctor.organization_id', actor.organizationId)
+      .single()
     if (error) throw new Error(error.message)
     requireOrg(actor, (rx as unknown as { organization_id: string }).organization_id)
 

@@ -65,7 +65,7 @@ export function PrescriptionUploadModal({ open, onClose }: { open: boolean; onCl
         `الاسم: ${fullName.trim()}`,
         `الهاتف: ${phone.trim()}`,
         notes.trim() ? `ملاحظات: ${notes.trim()}` : null,
-        res.signedUrl ? `صورة الوصفة: ${res.signedUrl}` : null,
+        `رقم طلب الوصفة: ${res.id}`,
       ]
         .filter(Boolean)
         .join('\n')

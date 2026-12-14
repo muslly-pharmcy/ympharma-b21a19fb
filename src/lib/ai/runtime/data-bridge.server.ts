@@ -2,6 +2,8 @@
 // Uses the publishable-key Supabase client — RLS applies as `anon`, and no
 // write path is available from this module. Safe for public overlays.
 
+import { ilikeContains, sanitizeFilterTerm } from '@/lib/security/postgrest-filter'
+
 export interface InventoryMatch {
   id: string
   name_ar: string
@@ -45,35 +47,33 @@ export async function fetchInventoryContext(
   query: string,
   limit = 5,
 ): Promise<InventoryContext> {
-  const q = query.trim()
+  const q = sanitizeFilterTerm(query)
   if (!q) {
-    return { matches: [], doctors: [], pharmacies: [], contextText: 'لا يوجد استعلام.' }
+    return { matches: [], doctors: [], pharmacies: [], contextText: 'لا يوجد استعلام صالح.' }
   }
 
   const { getPublicSupabase } = await import('@/lib/supabase-public.server')
   const supabase = getPublicSupabase()
 
-  const like = `%${q.replace(/[%_]/g, '')}%`
-
   const [prodRes, docRes, phRes] = await Promise.all([
     supabase
       .from('catalog_products')
       .select('id,name_ar,brand,barcode,strength,status,requires_prescription')
-      .or(`name_ar.ilike.${like},brand.ilike.${like},barcode.ilike.${like}`)
+      .or(['name_ar', 'brand', 'barcode'].map((column) => ilikeContains(column, q)).join(','))
       .eq('status', 'approved')
       .eq('is_public', true)
       .limit(limit),
     supabase
       .from('hc_doctors')
       .select('id,full_name_ar,slug,academic_title,medical_title')
-      .or(`full_name_ar.ilike.${like},full_name_en.ilike.${like}`)
+      .or(['full_name_ar', 'full_name_en'].map((column) => ilikeContains(column, q)).join(','))
       .eq('is_public', true)
       .eq('verification_status', 'verified')
       .limit(3),
     supabase
       .from('pn_pharmacies')
       .select('id,name_ar,slug,district,phone,is_24_7')
-      .or(`name_ar.ilike.${like},district.ilike.${like},city.ilike.${like}`)
+      .or(['name_ar', 'district', 'city'].map((column) => ilikeContains(column, q)).join(','))
       .eq('is_public', true)
       .eq('verification_status', 'verified')
       .limit(3),

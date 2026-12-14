@@ -16,6 +16,7 @@ export async function actorFromToken(ctx: ToolContext): Promise<Actor> {
       .from("organization_members")
       .select("organization_id, role")
       .eq("user_id", userId)
+      .eq("status", "active")
       .limit(1)
       .maybeSingle(),
     sb.from("user_roles").select("role").eq("user_id", userId),
