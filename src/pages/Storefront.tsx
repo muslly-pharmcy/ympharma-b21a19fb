@@ -58,6 +58,7 @@ export default function Storefront() {
     staleTime: 60_000,
     refetchInterval: PRODUCT_IMAGE_REFRESH_MS,
     initialData: !search && !categoryId ? initial.products : undefined,
+    initialDataUpdatedAt: initial.products.unavailable ? 0 : undefined,
   })
 
   const products = useMemo(() => (data?.items ?? []) as unknown as StoreProduct[], [data])
@@ -142,7 +143,11 @@ export default function Storefront() {
             </div>
           ) : isError || data?.unavailable ? (
             <div role="status" className="rounded-2xl border bg-white p-5 text-center text-sm">
-              تعذّر تحميل المنتجات الآن. <button type="button" className="text-primary underline" onClick={() => void refetch()}>أعد المحاولة</button>
+              <p>تعذّر تحميل المنتجات الآن. يمكنك سؤال الصيدلية عن التوفر مباشرة.</p>
+              <div className="mt-2 flex flex-wrap justify-center gap-4">
+                <button type="button" className="text-primary underline" onClick={() => void refetch()}>أعد المحاولة</button>
+                <a href={PHARMACY.whatsappUrl} target="_blank" rel="noopener noreferrer" className="font-semibold text-primary underline">تواصل على واتساب</a>
+              </div>
             </div>
           ) : products.length === 0 ? (
             <div className="rounded-3xl border border-white/30 bg-white/70 py-16 text-center text-muted-foreground shadow-xl backdrop-blur-xl dark:bg-slate-900/70">
