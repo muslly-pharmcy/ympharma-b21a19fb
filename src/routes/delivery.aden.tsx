@@ -8,6 +8,7 @@ import {
   Truck,
   ArrowLeft,
 } from 'lucide-react'
+import { ADEN_DELIVERY, ADEN_DELIVERY_DISTRICTS as DISTRICTS } from '@/lib/aden-delivery'
 import { PHARMACY } from '@/shared/branding'
 import { Reveal, Stagger, RevealItem } from '@/shared/components/motion/Reveal'
 
@@ -37,20 +38,9 @@ const FAQ = [
 
 const SERVICE_FACTS = [
   { label: 'مدة التوصيل', value: '30 – 60 دقيقة' },
-  { label: 'آخر استقبال للطلبات', value: '2:00 فجراً' },
+  { label: 'آخر استقبال للطلبات', value: ADEN_DELIVERY.serviceCutoff },
   { label: 'رسوم التوصيل', value: 'حسب تسعيرة منصة توصيل عدن' },
   { label: 'المراجعة الصيدلانية', value: 'لكل طلب قبل الصرف' },
-]
-
-const DISTRICTS = [
-  { name: 'كريتر', note: 'مقر الصيدلية — أسرع تسليم' },
-  { name: 'المعلا', note: 'توصيل يومي' },
-  { name: 'خورمكسر', note: 'توصيل يومي' },
-  { name: 'التواهي', note: 'توصيل يومي' },
-  { name: 'الشيخ عثمان', note: 'توصيل يومي' },
-  { name: 'المنصورة', note: 'توصيل يومي' },
-  { name: 'دار سعد', note: 'توصيل يومي' },
-  { name: 'البريقة', note: 'حسب توفر المندوب' },
 ]
 
 const STEPS = [
@@ -230,7 +220,7 @@ function AdenDeliveryPage() {
       <section className="mt-10 grid gap-3 sm:grid-cols-2">
         <div className="glass-card p-5">
           <h2 className="mb-3 inline-flex items-center gap-2 text-sm font-bold text-gray-900">
-            <Clock className="h-4 w-4 text-primary" aria-hidden /> ساعات العمل
+            <Clock className="h-4 w-4 text-primary" aria-hidden /> ساعات فتح صيدلية كريتر
           </h2>
           <ul className="space-y-2 text-sm text-gray-600">
             {PHARMACY.hoursAr.map((h) => (
@@ -243,7 +233,7 @@ function AdenDeliveryPage() {
         </div>
         <div className="glass-card p-5">
           <h2 className="mb-3 inline-flex items-center gap-2 text-sm font-bold text-gray-900">
-            <ShieldCheck className="h-4 w-4 text-primary" aria-hidden /> تواصل مباشر
+            <ShieldCheck className="h-4 w-4 text-primary" aria-hidden /> فرع كريتر والتواصل
           </h2>
           <ul className="space-y-2 text-sm text-gray-600">
             <li className="flex items-center gap-2">
@@ -273,7 +263,8 @@ function AdenDeliveryPage() {
         <div className="glass-card space-y-3 p-5 text-sm leading-7 text-gray-600">
           <p>
             يصل الطلب عادةً خلال <strong className="text-gray-900">30 دقيقة إلى ساعة</strong> داخل
-            مديريات عدن، ونستقبل الطلبات حتى <strong className="text-gray-900">الساعة 2 فجراً</strong>.
+            مديريات عدن، ويُؤكَّد الوقت لكل طلب. ساعات فتح المحل أعلاه تختلف عن آخر وقت لاستقبال
+            طلبات التوصيل: <strong className="text-gray-900">{ADEN_DELIVERY.serviceCutoff}</strong>.
           </p>
           <p>
             التوصيل يتم عبر <strong className="text-gray-900">منصة توصيل عدن</strong>، ورسوم

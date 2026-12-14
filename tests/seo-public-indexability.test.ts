@@ -57,7 +57,9 @@ describe('public SEO metadata and crawl policy', () => {
   it('does not confuse official reference prices with confirmed sale prices or stock', () => {
     const product = read('src/routes/product.$productId.tsx')
     const pharmacology = read('src/components/store/PharmacologyPanel.tsx')
-    expect(product).toContain('السعر المرجعي الرسمي — ليس سعر البيع')
+    expect(product).toContain('اسأل عن السعر والتوفر')
+    expect(product).not.toContain('السعر المرجعي الرسمي — ليس سعر البيع')
+    expect(product).not.toContain('sbdma_official_price')
     expect(product).toContain('يُؤكَّد سعر البيع الفعلي وتوفر الصنف')
     expect(product).not.toContain('available={price !== null}')
     expect(pharmacology).toContain('availability === "unavailable"')

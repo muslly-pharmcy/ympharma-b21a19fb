@@ -6,14 +6,10 @@ import {
   type CatalogProduct,
   type ListProductsResult,
 } from '@/domain/catalog/schemas'
+import { publicCatalogSearchTerms } from './public-catalog-search'
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware'
 import { signCatalogMedia, type CatalogMediaReference } from './catalog-media-policy'
 
-
-// Escape PostgREST `.or()` reserved chars in user search input.
-function escOr(v: string): string {
-  return v.replace(/[,()*"']/g, ' ').trim()
-}
 
 // `catalog_products` has column-level SELECT grants for `anon`, so `select('*')`
 // fails with "permission denied for table catalog_products". Public reads must
@@ -36,7 +32,6 @@ const PUBLIC_PRODUCT_COLUMNS = [
   'status',
   'is_public',
   'requires_prescription',
-  'sbdma_official_price',
   'store_code',
   'pack_unit',
   'image_url',
@@ -71,16 +66,16 @@ export const listProducts = createServerFn({ method: 'GET' })
 
     if (data.categoryId) q = q.eq('category_id', data.categoryId)
     if (data.search) {
-      const term = `%${escOr(data.search)}%`
-      q = q.or(
-        `name_ar.ilike.${term},name_en.ilike.${term},generic_name.ilike.${term},brand.ilike.${term},barcode.ilike.${term}`,
-      )
+      const terms = publicCatalogSearchTerms(data.search)
+      if (!terms.length) return { items: [], total: 0, page: data.page, pageSize: data.pageSize }
+      const fields = ['name_ar', 'name_en', 'generic_name', 'brand', 'barcode']
+      q = q.or(terms.flatMap((term) => fields.map((field) => `${field}.ilike.%${term}%`)).join(','))
     }
 
     const { data: rows, error, count } = await q
     if (error) {
       console.error('[listProducts]', error)
-      return { items: [], total: 0, page: data.page, pageSize: data.pageSize }
+      return { items: [], total: 0, page: data.page, pageSize: data.pageSize, unavailable: true }
     }
     const items = (rows ?? []) as unknown as Array<CatalogProduct & { primary_image_url?: string }>
 

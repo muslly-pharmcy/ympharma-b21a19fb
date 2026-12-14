@@ -21,7 +21,6 @@ export interface StoreProduct {
   strength?: string | null
   description_ar?: string | null
   category_id?: string | null
-  sbdma_official_price?: number | null
   image_url?: string | null
   primary_image_url?: string | null
   requires_prescription?: boolean | null
@@ -66,7 +65,6 @@ export function ProductCard({ product, index = 0, featured = false }: ProductCar
     },
   })
 
-  const price = product.sbdma_official_price
   const ingredients = product.active_ingredients ?? product.generic_name ?? null
 
   return (
@@ -114,10 +112,7 @@ export function ProductCard({ product, index = 0, featured = false }: ProductCar
 
         <div className="mt-auto flex items-center justify-between gap-2 pt-2">
           <span className="rounded-2xl border border-primary/20 bg-primary/10 px-3 py-1.5 text-sm font-black text-primary">
-            <span className="block text-[10px] font-normal">السعر المرجعي، ليس سعر البيع</span>
-            {typeof price === 'number' && price > 0
-              ? `${price.toLocaleString('ar-EG')} ر.ي`
-              : 'اسأل عن السعر'}
+            اسأل عن السعر
           </span>
 
           <motion.button

@@ -2,6 +2,7 @@ import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Search, Package, Pill } from 'lucide-react'
+import { PHARMACY } from '@/shared/branding'
 import { ProductImage } from '@/components/store/ProductImage'
 import { z } from 'zod'
 import { listProducts } from '@/lib/catalog.functions'
@@ -41,7 +42,7 @@ function SearchPage() {
   const [q, setQ] = useState(initial ?? '')
   const query = (initial ?? '').trim()
 
-  const { data, isFetching } = useQuery({
+  const { data, isFetching, isError, refetch } = useQuery({
     queryKey: ['search-products', query],
     queryFn: () =>
       listProducts({
@@ -125,13 +126,16 @@ function SearchPage() {
           <p className="text-sm text-gray-500">اكتب اسم دواء لعرض النتائج.</p>
         ) : isFetching ? (
           <p className="text-sm text-gray-500">جاري البحث...</p>
+        ) : isError || data?.unavailable ? (
+          <div role="status" className="rounded-2xl bg-white/70 p-6 text-center text-sm">
+            تعذّر البحث الآن. <button type="button" className="text-primary underline" onClick={() => void refetch()}>أعد المحاولة</button>
+          </div>
         ) : products.length === 0 ? (
           <div className="rounded-2xl bg-white/70 p-6 text-center text-sm text-gray-500">
-            لا توجد نتائج مطابقة. جرّب اسماً آخر أو
-            <Link to="/request" className="mx-1 text-primary underline">
-              اطلب الدواء
-            </Link>
-            وسنوفره لك.
+            لم نجد اسمًا مطابقًا في الكتالوج. جرّب الاسم التجاري أو العلمي، أو
+            <a href={PHARMACY.whatsappUrl} target="_blank" rel="noopener noreferrer" className="mx-1 text-primary underline">
+              اسأل الصيدلية مباشرة على واتساب
+            </a>.
           </div>
         ) : (
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
