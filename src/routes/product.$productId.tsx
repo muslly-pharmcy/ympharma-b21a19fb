@@ -15,8 +15,8 @@ import { getProduct } from '@/lib/catalog.functions'
 import { listProductImageUrls } from '@/lib/storefront.functions'
 import { PRODUCT_IMAGE_REFRESH_MS } from '@/lib/public-query-cache'
 import { addToCart } from '@/lib/cart.functions'
-import { supabase } from '@/integrations/supabase/client'
-import { useEffect, useState } from 'react'
+import { useAuth } from '@/context/AuthContext'
+import { addGuestLine } from '@/lib/guest-cart-store'
 import { toast } from 'sonner'
 import { ProductAiGuide } from '@/components/store/ProductAiGuide'
 import { PharmacologyPanel } from '@/components/store/PharmacologyPanel'
@@ -109,21 +109,7 @@ function ProductDetailPage() {
   const { productId } = Route.useParams()
   const navigate = useNavigate()
   const qc = useQueryClient()
-  const [signedIn, setSignedIn] = useState<boolean | null>(null)
-
-  useEffect(() => {
-    let mounted = true
-    void supabase.auth.getUser().then(({ data }) => {
-      if (mounted) setSignedIn(!!data.user)
-    })
-    const { data: sub } = supabase.auth.onAuthStateChange((_e, s) => {
-      if (mounted) setSignedIn(!!s?.user)
-    })
-    return () => {
-      mounted = false
-      sub.subscription.unsubscribe()
-    }
-  }, [])
+  const { isAuthenticated, isLoading: authLoading } = useAuth()
 
   const { data, isLoading } = useQuery({
     queryKey: ['storefront', 'product', productId],
@@ -247,7 +233,7 @@ function ProductDetailPage() {
               <p className="mt-2 text-xs leading-5 text-gray-600">يُؤكَّد سعر البيع الفعلي وتوفر الصنف مع الصيدلية عند مراجعة الطلب.</p>
             </div>
 
-            {product.requires_prescription ? (
+            {product.requires_prescription !== false ? (
               <div className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
                 <Lock className="mt-0.5 h-5 w-5 shrink-0" />
                 <div>
@@ -255,13 +241,21 @@ function ProductDetailPage() {
                   الوصفة قبل الطلب — لا يمكن إضافته للسلة مباشرة.
                 </div>
               </div>
-            ) : signedIn === false ? (
-              <Link
-                to="/auth"
-                className="block w-full rounded-2xl bg-primary py-3 text-center text-sm font-semibold text-white shadow-sm hover:opacity-90"
-              >
-                سجّل الدخول لإتمام الشراء
-              </Link>
+            ) : !isAuthenticated ? (
+              <div className="space-y-2">
+                <button
+                  type="button"
+                  disabled={authLoading}
+                  onClick={() => {
+                    if (addGuestLine(product)) toast.success('أُضيف إلى قائمة تأكيد السعر والتوفر')
+                    else toast.error('تعذّرت الإضافة. تحقق من حدود القائمة.')
+                  }}
+                  className="block w-full rounded-2xl bg-primary py-3 text-center text-sm font-semibold text-primary-foreground disabled:opacity-50"
+                >
+                  أضف لقائمة تأكيد السعر والتوفر
+                </button>
+                <Link to="/cart" className="block text-sm font-semibold text-primary underline">عرض سلة الزائر</Link>
+              </div>
             ) : (
               <div className="flex gap-3">
                 <button
@@ -280,7 +274,7 @@ function ProductDetailPage() {
                   disabled={addMut.isPending}
                   className="rounded-2xl border border-primary/40 bg-white px-4 py-3 text-sm font-semibold text-primary hover:bg-primary/5 disabled:opacity-50"
                 >
-                  اشترِ الآن
+                  تابع لمراجعة الطلب
                 </button>
               </div>
             )}

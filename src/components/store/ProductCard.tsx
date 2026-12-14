@@ -6,6 +6,8 @@ import { useServerFn } from '@tanstack/react-start'
 import { toast } from 'sonner'
 import { ShoppingCart, Loader2 } from 'lucide-react'
 import { addToCart } from '@/lib/cart.functions'
+import { useAuth } from '@/context/AuthContext'
+import { addGuestLine } from '@/lib/guest-cart-store'
 import { ProductImage } from './ProductImage'
 
 export interface StoreProduct {
@@ -46,6 +48,8 @@ function usageSummary(p: StoreProduct): string {
 
 export function ProductCard({ product, index = 0, featured = false }: ProductCardProps) {
   const [ripple, setRipple] = useState(0)
+  const { isAuthenticated, isLoading: authLoading } = useAuth()
+  const reviewOnly = product.requires_prescription !== false
   const addFn = useServerFn(addToCart)
   const queryClient = useQueryClient()
   const name = product.name_ar ?? product.name_en ?? 'منتج'
@@ -110,7 +114,7 @@ export function ProductCard({ product, index = 0, featured = false }: ProductCar
 
         <div className="mt-auto flex items-center justify-between gap-2 pt-2">
           <span className="rounded-2xl border border-primary/20 bg-primary/10 px-3 py-1.5 text-sm font-black text-primary">
-            <span className="block text-[10px] font-normal">السعر المرجعي الرسمي</span>
+            <span className="block text-[10px] font-normal">السعر المرجعي، ليس سعر البيع</span>
             {typeof price === 'number' && price > 0
               ? `${price.toLocaleString('ar-EG')} ر.ي`
               : 'اسأل عن السعر'}
@@ -119,12 +123,14 @@ export function ProductCard({ product, index = 0, featured = false }: ProductCar
           <motion.button
             type="button"
             whileTap={{ scale: 0.92 }}
-            disabled={mutation.isPending || Boolean(product.requires_prescription)}
+            disabled={authLoading || mutation.isPending || reviewOnly}
             onClick={() => {
               setRipple((r) => r + 1)
-              mutation.mutate()
+              if (isAuthenticated) mutation.mutate()
+              else if (addGuestLine(product)) toast.success('أُضيف إلى قائمة تأكيد السعر والتوفر')
+              else toast.error('تعذّرت الإضافة. تحقق من حدود القائمة.')
             }}
-            aria-label={`إضافة ${name} للسلة`}
+            aria-label={reviewOnly ? undefined : (isAuthenticated ? "إضافة " + name + " للسلة" : "إضافة " + name + " لقائمة التأكيد")}
             className="relative isolate overflow-hidden rounded-2xl bg-primary px-3 py-2 text-xs font-black text-primary-foreground shadow-lg shadow-primary/25 transition disabled:opacity-70"
           >
             {ripple > 0 && (
@@ -137,7 +143,7 @@ export function ProductCard({ product, index = 0, featured = false }: ProductCar
               <Loader2 className="h-4 w-4 animate-spin" />
             ) : (
               <span className="flex items-center gap-1">
-                <ShoppingCart className="h-3.5 w-3.5" /> {product.requires_prescription ? 'يتطلب وصفة' : 'إضافة 🛒'}
+                <ShoppingCart className="h-3.5 w-3.5" /> {reviewOnly ? 'يتطلب مراجعة' : isAuthenticated ? 'أضف للسلة' : 'أضف لقائمة التأكيد'}
               </span>
             )}
           </motion.button>
