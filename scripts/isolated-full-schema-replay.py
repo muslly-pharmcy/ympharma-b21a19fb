@@ -120,6 +120,29 @@ result = sql_query("""SELECT
     'public.preview_sbdma_price_review_candidate(uuid,uuid,uuid)','EXECUTE')""")
 if result != "t":
     raise SystemExit("Candidate schema/ACL contract failed")
+security_result = sql_query("""SELECT
+  (SELECT relrowsecurity FROM pg_class WHERE oid = 'public.organizations'::regclass)
+  AND (SELECT count(*) = 1 FROM pg_policy
+       WHERE polrelid = 'public.organizations'::regclass AND polpermissive AND polcmd IN ('a', '*'))
+  AND EXISTS (
+    SELECT 1 FROM pg_policy
+    WHERE polrelid = 'public.organizations'::regclass
+      AND polname = 'orgs_insert_authenticated' AND polpermissive AND polcmd = 'a'
+      AND polroles = ARRAY['authenticated'::regrole::oid]
+      AND regexp_replace(replace(pg_get_expr(polwithcheck, polrelid), 'public.', ''),
+                       '[[:space:]()]', '', 'g')
+          = 'created_by=SELECTauth.uidASuidANDis_owner_or_adminSELECTauth.uidASuid'
+  )
+  AND EXISTS (
+    SELECT 1 FROM pg_attrdef d JOIN pg_attribute a ON a.attrelid = d.adrelid AND a.attnum = d.adnum
+    WHERE d.adrelid = 'public.organizations'::regclass AND a.attname = 'created_by'
+      AND pg_get_expr(d.adbin, d.adrelid) = 'auth.uid()'
+  )
+  AND NOT has_function_privilege('anon', 'public.ack_staff_alert(uuid)', 'EXECUTE')
+  AND NOT has_function_privilege('authenticated', 'public.ack_staff_alert(uuid)', 'EXECUTE')
+  AND has_function_privilege('service_role', 'public.ack_staff_alert(uuid)', 'EXECUTE')""")
+if security_result != "t":
+    raise SystemExit("Organization creation / internal alert access contract failed")
 print(json.dumps({"status":"PASS","historical_migrations":len(files),"candidate_files":len(candidates),
                   "scope":"full repository migration replay plus schema/ACL contract only",
                   "production_writes":0,"functional_http_e2e":False}), flush=True)
