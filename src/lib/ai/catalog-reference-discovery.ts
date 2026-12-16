@@ -40,7 +40,9 @@ function buildIndex(records: readonly ReferenceAlias[]) {
   }
   return index
 }
-const publicIndex = buildIndex(readAliases)
+// Quarantine the imported snapshot until each association passes pack review.
+const reviewedReferenceIds: ReadonlySet<string> = new Set()
+const publicIndex = buildIndex(readAliases.filter((row) => reviewedReferenceIds.has(row.productId)))
 
 export function findReferenceAliases(query: string, fixture?: readonly ReferenceAlias[]): ReferenceAlias[] {
   const index = fixture ? buildIndex(fixture) : publicIndex
