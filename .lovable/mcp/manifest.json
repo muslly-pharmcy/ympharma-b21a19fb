@@ -35,7 +35,7 @@
       {
         "name": "search_catalog",
         "title": "Search product catalog",
-        "description": "Search the Muslly pharmacy product catalog by name, barcode, or active ingredient. Returns up to 20 matches visible to the signed-in user.",
+        "description": "Search the Muslly pharmacy product catalog by product name, barcode, or recorded generic name. Returns approved public products visible to the signed-in user; missing ingredient details remain unknown.",
         "annotations": {
           "readOnlyHint": true,
           "idempotentHint": true,
@@ -48,7 +48,7 @@
             "query": {
               "type": "string",
               "minLength": 1,
-              "description": "Search term: product name, barcode, or active ingredient."
+              "description": "Search term: product name, barcode, or recorded generic name."
             },
             "limit": {
               "description": "Maximum results to return (default 20).",
