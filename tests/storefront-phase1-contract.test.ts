@@ -6,10 +6,12 @@ const read = (path: string) => readFileSync(new URL('../' + path, import.meta.ur
 describe('public storefront contract (static regression checks)', () => {
   it('keeps the reviewed medicine guide visible when matching data is incomplete', () => {
     const guide = read('src/components/store/ProductAiGuide.tsx')
-    expect(guide).not.toContain('if (!showReviewNotice) return null')
-    expect(guide).toContain('if (!canMatch)')
-    expect(guide).toContain('if (isError)')
+    expect(guide).not.toMatch(/if\s*\([^\n]*!showReviewNotice[^\n]*\)\s*return null/)
+    expect(guide).toContain('{!canMatch ? (')
+    expect(guide).toContain(': isError ? (')
     expect(guide).toContain('refetch()')
+    expect(guide).toContain('aria-pressed')
+    expect(guide).toContain('data.sourceUrl')
   })
   it('keeps prescription inquiry available for signed-in and guest customers', () => {
     const card = read('src/components/store/ProductCard.tsx')
