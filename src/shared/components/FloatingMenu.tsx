@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
-import { MessageCircle, Bot, FileImage, Plus, X, Phone, ScanLine, Siren } from 'lucide-react'
+import { MessageCircle, Bot, FileImage, X, Phone, ScanLine, Siren } from 'lucide-react'
 import { PHARMACY } from '@/shared/branding'
+import { GlassMenuGlyph } from '@/shared/components/GlassMenuGlyph'
 import { AiHealthBot } from '@/components/store/AiHealthBot'
 import { PrescriptionUploadModal } from '@/components/store/PrescriptionUploadModal'
 import { AiPrescriptionScanner } from '@/components/store/AiPrescriptionScanner'
@@ -136,10 +137,10 @@ export function FloatingMenu() {
           aria-expanded={open}
           aria-label={open ? 'إغلاق قائمة الخدمات' : 'فتح قائمة الخدمات السريعة'}
           whileTap={reduce ? undefined : { scale: 0.92 }}
-          className="flex h-14 w-14 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-2xl shadow-primary/30 ring-4 ring-white/40 dark:ring-white/10"
+          className="musally-glass-menu h-14 w-14 rounded-full"
         >
           <motion.span animate={{ rotate: open ? 135 : 0 }} transition={{ type: 'spring', stiffness: 300, damping: 20 }}>
-            {open ? <X className="h-6 w-6" /> : <Plus className="h-6 w-6" />}
+            {open ? <X aria-hidden="true" className="h-6 w-6" /> : <GlassMenuGlyph />}
           </motion.span>
         </motion.button>
       </div>
