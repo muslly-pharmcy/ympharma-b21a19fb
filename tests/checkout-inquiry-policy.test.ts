@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { RETAIL_CHECKOUT_MODE, assertRetailCheckoutEnabled } from '../src/lib/checkout-policy'
+import { RETAIL_CHECKOUT_MODE, assertRetailCheckoutEnabled, buildCheckoutInquiryNames } from '../src/lib/checkout-policy'
 
 describe('inquiry-only checkout', () => {
   it('blocks transaction mode under the current owner policy', () => {
@@ -16,6 +16,22 @@ describe('inquiry-only checkout', () => {
   it('renders names-only inquiry without a zero-price fallback, payment, or order creation', () => {
     const source = readFileSync(new URL('../src/routes/_authenticated/checkout.tsx', import.meta.url), 'utf8')
     expect(source).toContain('guestInquiryUrl(products)')
+    expect(source).toContain("queryKey: ['cart', 'items', user?.id]")
+    expect(source).toContain('ready && inquiry')
     expect(source).not.toMatch(/sbdma_official_price|placeOrder|openWhatsAppOrder|paymentMethodCode|customerName/)
+  })
+  it('rejects whole carts with missing or restricted products and does not truncate the list', () => {
+    const allowed = { product: { name_ar: 'صنف أ', requires_prescription: false } }
+    expect(buildCheckoutInquiryNames([allowed, allowed], 1)).toEqual(['صنف أ'])
+    expect(buildCheckoutInquiryNames([allowed, { product: null }], 20)).toBeNull()
+    expect(buildCheckoutInquiryNames([allowed, { product: { name_ar: 'صنف ب', requires_prescription: true } }], 20)).toBeNull()
+    expect(buildCheckoutInquiryNames([allowed, { product: { name_ar: 'صنف ب' } }], 20)).toBeNull()
+    expect(buildCheckoutInquiryNames([allowed, { product: { name_ar: 'صنف ب', requires_prescription: false } }], 1)).toBeNull()
+    expect(buildCheckoutInquiryNames([], 20)).toBeNull()
+  })
+  it('shows inquiry instead of numerical prices on the account cart', () => {
+    const source = readFileSync(new URL('../src/routes/cart.tsx', import.meta.url), 'utf8')
+    expect(source).not.toContain('sbdma_official_price')
+    expect(source).toContain('السعر والتوفر بالاستفسار')
   })
 })

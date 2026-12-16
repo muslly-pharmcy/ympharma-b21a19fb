@@ -2,7 +2,9 @@ import { createFileRoute, Link } from '@tanstack/react-router'
 import { useQuery } from '@tanstack/react-query'
 import { MessageCircle, ShoppingBag } from 'lucide-react'
 import { listCart } from '@/lib/cart.functions'
-import { guestInquiryUrl } from '@/lib/guest-inquiry'
+import { buildCheckoutInquiryNames } from '@/lib/checkout-policy'
+import { useAuth } from '@/context/AuthContext'
+import { MAX_INQUIRY_NAMES, guestInquiryUrl } from '@/lib/guest-inquiry'
 
 export const Route = createFileRoute('/_authenticated/checkout')({
   head: () => ({
@@ -15,12 +17,16 @@ export const Route = createFileRoute('/_authenticated/checkout')({
 })
 
 function CheckoutPage() {
-  const { data: cart = [], isLoading, isError } = useQuery({
-    queryKey: ['cart', 'items'],
+  const { user, isLoading: isAuthLoading } = useAuth()
+  const { data: cart = [], isFetching, isLoading, isError } = useQuery({
+    queryKey: ['cart', 'items', user?.id],
     queryFn: () => listCart(),
+    enabled: Boolean(user),
+    staleTime: 0,
   })
-  const products = cart.map((row) => row.product?.name_ar ?? '').filter(Boolean)
-  const inquiry = guestInquiryUrl(products)
+  const products = buildCheckoutInquiryNames(cart, MAX_INQUIRY_NAMES)
+  const inquiry = products ? guestInquiryUrl(products) : null
+  const ready = Boolean(user) && !isAuthLoading && !isLoading && !isFetching && !isError
 
   return (
     <main dir="rtl" className="mx-auto max-w-2xl space-y-4 px-4 py-8">
@@ -32,17 +38,18 @@ function CheckoutPage() {
           الأسعار تُؤكّد من الصيدلية قبل الشراء. لن يُنشأ طلب بيع أو يُخصم من المخزون من هذه الصفحة.
         </p>
       </header>
-      {isLoading && <p role="status">جارٍ تحميل الأصناف…</p>}
+      {(isAuthLoading || isLoading || isFetching) && <p role="status">جارٍ التحقق من الأصناف…</p>}
+      {!isAuthLoading && !user && <p>يمكنك متابعة الاستفسار من سلة الزائر دون حساب.</p>}
       {isError && <p role="alert">تعذّر قراءة السلة. أعد المحاولة أو تواصل مع الصيدلية.</p>}
-      {!isLoading && !isError && (products.length > 0 ? (
+      {ready && (products ? (
         <ul className="list-disc space-y-2 rounded-2xl border border-border bg-card p-4 ps-8">
           {cart.filter((row) => row.product?.name_ar).map((row) => (
             <li key={row.id}>{row.product?.name_ar} <span className="text-muted-foreground">×{row.quantity}</span></li>
           ))}
         </ul>
-      ) : <p>لا توجد أصناف في قائمة الاستفسار.</p>)}
+      ) : <p>السلة فارغة أو تشمل صنفًا غير متاح للاستفسار من السلة. راجع الأصناف أو تواصل مع الصيدلي. الحد {MAX_INQUIRY_NAMES} اسمًا في المسودة الواحدة.</p>)}
       <div className="flex flex-wrap gap-4">
-        {!isLoading && !isError && products.length > 0 && (
+        {ready && inquiry && (
           <a href={inquiry} target="_blank" rel="noopener noreferrer"
             className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-4 font-semibold text-primary-foreground">
             <MessageCircle className="h-4 w-4" aria-hidden="true" /> اسأل عن السعر والتوفر
