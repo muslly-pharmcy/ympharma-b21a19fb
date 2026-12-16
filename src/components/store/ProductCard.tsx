@@ -10,6 +10,7 @@ import { useAuth } from '@/context/AuthContext'
 import { addGuestLine } from '@/lib/guest-cart-store'
 import { ProductImage } from './ProductImage'
 import { ProductInquiryLink } from './ProductInquiryLink'
+import { ProductGuideLink } from './ProductGuideLink'
 
 export interface StoreProduct {
   id: string
@@ -38,8 +39,7 @@ const cardVariants = {
   show: { opacity: 1, y: 0, transition: { type: 'spring' as const, stiffness: 140, damping: 20 } },
 }
 
-function usageSummary(p: StoreProduct): string {
-  if (p.description_ar) return p.description_ar
+function catalogForm(p: StoreProduct): string {
   const form = p.dosage_form ?? ''
   const strength = p.strength ?? ''
   if (form || strength) return `${form} ${strength}`.trim()
@@ -65,8 +65,6 @@ export function ProductCard({ product, index = 0, featured = false }: ProductCar
       toast.error(/unauthor|401/i.test(msg) ? 'سجّل الدخول لإتمام الطلب' : msg)
     },
   })
-
-  const ingredients = product.active_ingredients ?? product.generic_name ?? null
 
   return (
     <motion.article
@@ -105,12 +103,10 @@ export function ProductCard({ product, index = 0, featured = false }: ProductCar
           <h3 className="line-clamp-2 text-sm font-black leading-snug text-foreground">{name}</h3>
         </Link>
 
-        {ingredients && (
-          <p className="truncate text-[11px] font-semibold text-primary/80">{ingredients}</p>
-        )}
         <p className="line-clamp-2 text-[11px] leading-relaxed text-muted-foreground">
-          {usageSummary(product)}
+          {catalogForm(product)}
         </p>
+        <ProductGuideLink productId={product.id} name={name} />
 
         {reviewOnly ? (
           <div className="mt-auto space-y-2 pt-2">

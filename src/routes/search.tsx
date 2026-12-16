@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Search, Package, Pill } from 'lucide-react'
 import { PHARMACY } from '@/shared/branding'
 import { ProductImage } from '@/components/store/ProductImage'
+import { ProductGuideLink } from '@/components/store/ProductGuideLink'
 import { z } from 'zod'
 import { listProducts } from '@/lib/catalog.functions'
 import { PRODUCT_IMAGE_REFRESH_MS } from '@/lib/public-query-cache'
@@ -158,27 +159,27 @@ function SearchPage() {
         ) : (
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {products.map((p) => (
-              <Link
-                key={p.id}
-                to="/product/$productId"
-                params={{ productId: p.id }}
-                className="group flex gap-3 rounded-2xl border border-primary/10 bg-white p-3 transition hover:border-primary/30 hover:shadow-sm"
-              >
-                <ProductImage
-                  product={p}
-                  alt={p.name_ar ?? 'منتج'}
-                  rounded="rounded-xl"
-                  className="h-20 w-20 shrink-0"
-                  approvedOnly
-                />
-                <div className="min-w-0">
-                <p className="font-semibold text-gray-900">{p.name_ar}</p>
-                {p.name_en && <p className="text-xs text-gray-500">{p.name_en}</p>}
-                {p.brand && (
-                  <p className="mt-1 text-xs text-primary/80">{p.brand}</p>
-                )}
-                </div>
-              </Link>
+              <article key={p.id} className="space-y-2 rounded-2xl border border-primary/10 bg-white p-3 hover:border-primary/30 dark:bg-slate-900">
+                <Link
+                  to="/product/$productId"
+                  params={{ productId: p.id }}
+                  className="flex gap-3"
+                >
+                  <ProductImage
+                    product={p}
+                    alt={p.name_ar ?? 'منتج'}
+                    rounded="rounded-xl"
+                    className="h-20 w-20 shrink-0"
+                    approvedOnly
+                  />
+                  <div className="min-w-0">
+                    <p className="font-semibold text-foreground">{p.name_ar}</p>
+                    {p.name_en && <p className="text-xs text-muted-foreground">{p.name_en}</p>}
+                    {p.brand && <p className="mt-1 text-xs text-primary">{p.brand}</p>}
+                  </div>
+                </Link>
+                <ProductGuideLink productId={p.id} name={p.name_ar ?? p.name_en ?? 'الصنف'} />
+              </article>
             ))}
           </div>
         )}

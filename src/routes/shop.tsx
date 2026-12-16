@@ -7,6 +7,7 @@ import { z } from 'zod'
 import { listProducts, listCategories } from '@/lib/catalog.functions'
 import { PRODUCT_IMAGE_REFRESH_MS } from '@/lib/public-query-cache'
 import { ProductInquiryLink } from '@/components/store/ProductInquiryLink'
+import { ProductGuideLink } from '@/components/store/ProductGuideLink'
 import { arrangeShopSections } from '@/lib/shop-sections'
 import type { CatalogProduct } from '@/domain/catalog/schemas'
 import {
@@ -279,6 +280,7 @@ function ProductCard({ product, sectionSlug }: { product: CatalogProduct; sectio
         </p>
       </Link>
       <div className="space-y-2 px-2 pb-2 sm:px-3 sm:pb-3">
+        <ProductGuideLink productId={product.id} name={product.name_ar ?? product.name_en ?? 'الصنف'} />
         {needsPrescription && (
           <p className="rounded-lg bg-amber-50 px-3 py-2 text-center text-xs font-semibold text-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
             يحتاج وصفة طبية؛ الاستفسار لا يُنشئ طلبًا

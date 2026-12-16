@@ -222,7 +222,7 @@ function ProductDetailPage() {
                 (Array.isArray(product.active_ingredients)
                   ? product.active_ingredients.length > 0
                   : typeof product.active_ingredients === 'string' && product.active_ingredients.trim().length > 0)
-                && Boolean(product.strength && product.dosage_form)
+                && Boolean(product.strength && product.dosage_form && product.manufacturer)
               }
               showReviewNotice={product.requires_prescription === true}
             />

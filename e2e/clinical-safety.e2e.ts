@@ -37,3 +37,15 @@ test('pediatric calculator requires valid age and weight before continuing', asy
   await weight.fill('10')
   await expect(next).toBeEnabled()
 })
+
+test('a public product card opens only its own guide and does not invent clinical content', async ({ page }) => {
+  await gotoReady(page, '/shop?page=1')
+  await page.getByRole('link', { name: 'دليل الصنف: منتج اختبار اصطناعي' }).click()
+  await expect(page).toHaveURL(/\/product\/[^#]+#medication-guide$/)
+  const guide = page.getByRole('region', { name: 'دليل الدواء لهذا الصنف' })
+  await expect(guide).toBeVisible()
+  await expect(guide.getByText(/لا نعرض جرعات أو تداخلات غير موثقة/)).toBeVisible()
+  await guide.getByRole('button', { name: 'التداخلات الدوائية' }).click()
+  await expect(guide.getByRole('link', { name: 'تواصل مع الصيدلي' })).toBeVisible()
+  await expect(guide.getByRole('link', { name: 'نشرة الاستخدام' })).toHaveCount(0)
+})

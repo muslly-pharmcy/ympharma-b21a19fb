@@ -10,11 +10,12 @@ async function readReviewedProductGuide(productId: string, organizationId?: stri
   if (!REVIEWED_PRODUCT_GUIDES.some((record) => record.productId === productId)) return null
   const { supabaseAdmin } = await import('@/integrations/supabase/client.server')
   let query = supabaseAdmin.from('catalog_products')
-    .select('id, is_public, status, active_ingredients, strength, dosage_form')
+    .select('id, is_public, status, active_ingredients, strength, dosage_form, manufacturer, barcode')
     .eq('id', productId).eq('is_public', true).eq('status', 'approved')
   if (organizationId) query = query.eq('organization_id', organizationId)
   const { data, error } = await query.maybeSingle()
-  if (error || !data) return null
+  if (error) throw new Error('تعذّر التحقق من دليل الصنف الآن.')
+  if (!data) return null
   return resolveReviewedGuide(data, REVIEWED_PRODUCT_GUIDES)
 }
 
