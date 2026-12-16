@@ -61,15 +61,18 @@ export async function signCatalogMedia(
   media: CatalogMediaReference,
   allowPending = false,
 ): Promise<string | null> {
-  if (media.product_id !== productId || (!allowPending && (media.status !== 'approved' || isIllustrativeCatalogMedia(media)))) return null
+  if (media.product_id !== productId) return null
+  if (media.status !== 'approved' && !(allowPending && media.status === 'pending')) return null
+  if (!allowPending && isIllustrativeCatalogMedia(media)) return null
   try {
     assertCatalogMediaReference(productId, media.storage_bucket, media.storage_path)
+    const { data, error } = await storage.from(media.storage_bucket)
+      .createSignedUrl(media.storage_path, PRODUCT_IMAGE_URL_TTL)
+    return error ? null : data?.signedUrl ?? null
   } catch {
+    // Unavailable media must not take down catalog rendering.
     return null
   }
-  const { data, error } = await storage.from(media.storage_bucket)
-    .createSignedUrl(media.storage_path, PRODUCT_IMAGE_URL_TTL)
-  return error ? null : data?.signedUrl ?? null
 }
 
 export async function signPrimaryCatalogImages(
