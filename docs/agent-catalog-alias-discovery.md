@@ -1,0 +1,7 @@
+# Arabic catalogue name discovery for the pharmacy agent
+
+The signed-in MCP catalogue tool queries exact recorded fields using conservative orthographic variants. The reference index is a separate lookup sourced from the public 2023 SFDA human-drug open-data workbooks ([official listing](https://www.sfda.gov.sa/ar/open-data?page=2)). It was screened against 15,235 approved public catalogue records on 2026-12-16. It retains only the 739 single textual reference-title candidates. The index deliberately excludes phonetic-only, multi-candidate, strength/volume conflicts and unmatched rows. It contains only public product identifiers and names, with no prices, stock, patient records, ingredients, indications or interactions. It is not a current regulatory register and cannot verify a Yemen pack.
+
+Lookup is exact after spelling/digit normalization; it preserves numbers and has a maximum of 12 alias candidates. Any candidate card must still be approved, public, visible to the caller via the existing authenticated database client, and unchanged from the screened Arabic/English names. It is returned separately as `discovery_only`, with a link to the item’s guide and `clinicalVerified: false`. The pharmacy skill tells the model to ask for the specific variant and to use reviewed evidence for treatment information. No clinical registry or catalogue rows were edited.
+
+Snapshot workbook digest: `f8408bfe616bbd24bf73d1591aec31c1d8e504b3439288a0869349843f2f078a`. Rollback: revert this change; no migration or permission changes.
