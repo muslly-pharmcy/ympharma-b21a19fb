@@ -1,0 +1,25 @@
+import { readFileSync } from 'node:fs'
+import { describe, expect, it } from 'vitest'
+
+const read = (path: string) => readFileSync(new URL('../' + path, import.meta.url), 'utf8')
+
+describe('public storefront contract (static regression checks)', () => {
+  it('keeps the reviewed medicine guide visible when matching data is incomplete', () => {
+    const guide = read('src/components/store/ProductAiGuide.tsx')
+    expect(guide).not.toContain('if (!showReviewNotice) return null')
+    expect(guide).toContain('if (!canMatch)')
+    expect(guide).toContain('if (isError)')
+    expect(guide).toContain('refetch()')
+  })
+  it('keeps prescription inquiry available for signed-in and guest customers', () => {
+    const card = read('src/components/store/ProductCard.tsx')
+    expect(card).toContain('{reviewOnly ? (')
+    expect(card).toContain('<ProductInquiryLink productName={name} />')
+  })
+  it('provides a clear search action and mobile catalog grid', () => {
+    const shop = read('src/routes/shop.tsx')
+    expect(shop).toContain('aria-label="مسح البحث"')
+    expect(shop).toContain('grid-cols-2 gap-3')
+    expect(shop).toContain('min-w-0')
+  })
+})
