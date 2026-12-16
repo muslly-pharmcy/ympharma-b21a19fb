@@ -25,9 +25,13 @@ describe('public catalogue navigation wiring', () => {
     expect(catalog).toMatch(/\.order\('updated_at', \{ ascending: false \}\)\s+\.order\('id', \{ ascending: true \}\)\s+\.range\(from, to\)/)
   })
 
-  it('preserves recorded product details but gives unclassified cards neutral copy', () => {
+  it('preserves form and strength but keeps unreviewed catalogue copy out of the guide entry', () => {
     const card = read('src/components/store/ProductCard.tsx')
-    expect(card).toContain('if (p.description_ar) return p.description_ar')
+    expect(card).toContain('const form = p.dosage_form')
+    expect(card).toContain('const strength = p.strength')
+    expect(card).not.toContain('p.description_ar')
+    expect(card).not.toContain('product.generic_name')
+    expect(card).toContain('<ProductGuideLink productId={product.id} name={name} />')
     expect(card).toContain('اسأل الصيدلية عن تفاصيل الصنف')
     expect(card).not.toContain('استشر الصيدلي لمعرفة الجرعة المناسبة')
   })
