@@ -60,6 +60,15 @@ describe('guest path surfaces', () => {
     expect(shop).toContain('product.requires_prescription === false && (')
     expect(shop).not.toMatch(/\/checkout|sbdma|unit_price|selling_price/)
   })
+  it('asks about price and availability on store cards, which show no numeric price', () => {
+    const card = shop.slice(shop.indexOf('function ProductCard('), shop.indexOf('function Pagination('))
+    expect(card).toContain('اسألي عن السعر والتوفر على واتساب')
+    expect(card).toContain("aria-label={'اسألي عن السعر والتوفر: ' + product.name_ar + ' على واتساب'}")
+    expect(card).not.toContain('اسألي عن التوفر على واتساب')
+    // No price field, official reference price or cost is read on the card, and the draft stays names-only.
+    expect(card).not.toMatch(/price|cost|insurance|ر\.ي|YER|toLocaleString|\$\{?product\.(?!id|name_ar|name_en|brand|strength|requires_prescription)/i)
+    expect(buildGuestInquiryText(['بانادول'])).toBe('مرحبًا، أستفسر عن توفر الأصناف التالية:\n- بانادول')
+  })
 })
 
 describe('Arabic/English catalog search variants', () => {

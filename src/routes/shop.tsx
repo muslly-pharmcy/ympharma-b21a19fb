@@ -241,10 +241,10 @@ function ProductCard({ product }: { product: CatalogProduct }) {
           href={guestInquiryUrl([product.name_ar])}
           target="_blank"
           rel="noopener noreferrer"
-          aria-label={'اسألي عن توفر ' + product.name_ar + ' على واتساب'}
+          aria-label={'اسألي عن السعر والتوفر: ' + product.name_ar + ' على واتساب'}
           className="mt-3 inline-flex min-h-11 items-center justify-center rounded-xl bg-emerald-700 px-3 text-sm font-bold text-white hover:bg-emerald-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
         >
-          اسألي عن التوفر على واتساب
+          اسألي عن السعر والتوفر على واتساب
         </a>
       )}
     </article>
