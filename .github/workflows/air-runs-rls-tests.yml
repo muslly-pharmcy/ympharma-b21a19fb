@@ -1,0 +1,41 @@
+name: AIR actor-level RLS synthetic acceptance
+
+on:
+  pull_request:
+    paths:
+      - 'scripts/sql/air-runs-*.sql'
+      - 'supabase/migrations/20260720103843_4063e7a7-2406-40b1-b6ce-d968febc7b21.sql'
+      - '.github/workflows/air-runs-rls-tests.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  synthetic-isolation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: ympharma_air_rls_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: synthetic-ci-only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U postgres -d ympharma_air_rls_test"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=15
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: '5432'
+      PGUSER: postgres
+      PGDATABASE: ympharma_air_rls_test
+      PGPASSWORD: synthetic-ci-only
+    steps:
+      - uses: actions/checkout@v4
+      - name: Reproduce baseline and test actor-level RLS proposal
+        run: psql -X -v ON_ERROR_STOP=1 -f scripts/sql/air-runs-isolation-acceptance.sql
