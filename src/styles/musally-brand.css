@@ -1,0 +1,96 @@
+/* AMCE10 storefront skin. Existing motion utilities and WebGL remain unchanged. */
+.musally-shell {
+  --musally-ink: #083640;
+  --musally-copy: #35565c;
+  --musally-teal: #006b5c;
+  --musally-accent: #007a68;
+  --musally-surface: #f8fcfb;
+  --musally-chrome: rgb(255 255 255 / 94%);
+  --musally-soft: #e6f6f1;
+  --musally-border: #b6d9d1;
+  --musally-hero: rgb(245 253 250 / 78%);
+  --musally-on-action: #fff;
+  background: var(--musally-surface);
+}
+.dark .musally-shell {
+  --musally-ink: #e6fcf7;
+  --musally-copy: #bbd7d4;
+  --musally-teal: #007264;
+  --musally-accent: #76e1c5;
+  --musally-surface: #0c2026;
+  --musally-chrome: rgb(16 43 49 / 95%);
+  --musally-soft: #193e44;
+  --musally-border: #436c70;
+  --musally-hero: rgb(18 47 53 / 83%);
+}
+.musally-home { color: var(--musally-ink); }
+.musally-chrome {
+  background: var(--musally-chrome);
+  border-color: var(--musally-border);
+  color: var(--musally-ink);
+}
+.musally-display { color: var(--musally-ink); }
+.musally-copy { color: var(--musally-copy); }
+.musally-kicker { color: var(--musally-accent); }
+.musally-hero {
+  color: var(--musally-ink);
+  background: var(--musally-hero);
+  border-color: var(--musally-border);
+  box-shadow: 0 16px 52px rgb(8 54 64 / 9%);
+}
+.musally-hero-art {
+  background: var(--musally-soft);
+  box-shadow: 0 8px 34px rgb(8 54 64 / 15%);
+}
+.musally-wordmark { border-radius: 0.35rem; background: #fff; }
+.musally-action, .musally-category, .musally-search {
+  color: var(--musally-ink);
+  border: 1px solid var(--musally-border);
+  background: var(--musally-chrome);
+}
+.musally-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-block-size: 44px;
+  padding-inline: 0.9rem;
+  border-radius: 0.85rem;
+  font-weight: 700;
+  font-size: 0.875rem;
+}
+.musally-action-primary {
+  background: var(--musally-teal);
+  color: var(--musally-on-action);
+  border-color: transparent;
+}
+.musally-category { border-radius: 1.25rem; }
+a.musally-category {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-block-size: 3.5rem;
+  padding: 0.65rem 0.85rem;
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+.musally-category svg { color: var(--musally-accent); }
+.musally-action:not(.musally-action-primary):hover, a.musally-category:hover { background: var(--musally-soft); }
+.musally-nav-link {
+  color: var(--musally-ink);
+  padding: 0.55rem 0.65rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  border-radius: 0.75rem;
+  white-space: nowrap;
+}
+.musally-nav-link:hover, .musally-nav-link[aria-current="page"] { background: var(--musally-soft); }
+.musally-assistant {
+  background: var(--musally-chrome);
+  color: var(--musally-ink);
+  border-color: var(--musally-border);
+}
+.musally-chrome a:focus-visible, .musally-nav-link:focus-visible, .musally-action:focus-visible,
+.musally-category:focus-visible, .musally-search:focus-visible, .musally-assistant:focus-visible {
+  outline: 2px solid var(--musally-accent);
+  outline-offset: 3px;
+}

@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "./styles/musally-brand.css";
 
 /* IBM Plex Sans Arabic, self-hosted. Licence and source: src/assets/fonts/ibm-plex-sans-arabic/ */
 @font-face {

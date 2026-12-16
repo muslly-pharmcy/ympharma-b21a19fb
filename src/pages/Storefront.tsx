@@ -3,12 +3,12 @@ import { Link } from '@tanstack/react-router'
 import { useQuery } from '@tanstack/react-query'
 import { useServerFn } from '@tanstack/react-start'
 import { motion } from 'framer-motion'
-import { Package, MessageCircle, Sparkles } from 'lucide-react'
+import { Package, MessageCircle, Sparkles, BookOpen, Droplets, Leaf } from 'lucide-react'
 import { listProducts, listCategories } from '@/lib/catalog.functions'
 import { PRODUCT_IMAGE_REFRESH_MS } from '@/lib/public-query-cache'
 import { useDebounce } from '@/shared/hooks/useDebounce'
 import { HealthBundles } from '@/components/store/HealthBundles'
-import { HeroBanner } from '@/components/store/HeroBanner'
+import { HeroBanner, HeroSearch } from '@/components/store/HeroBanner'
 import { CategoryGrid } from '@/components/store/CategoryGrid'
 import { ProductCard, type StoreProduct } from '@/components/store/ProductCard'
 import { Skeleton } from '@/components/skeletons/Skeleton'
@@ -73,7 +73,7 @@ export default function Storefront() {
   )
 
   return (
-    <div dir="rtl" className="min-h-screen pb-24 md:pb-0">
+    <div dir="rtl" className="musally-home min-h-screen pb-24 md:pb-0">
       {rxOpen && (
         <Suspense fallback={<div role="status" className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 text-white">جارٍ فتح نموذج الوصفة…</div>}>
           <PrescriptionUploadModal open onClose={() => setRxOpen(false)} />
@@ -82,33 +82,41 @@ export default function Storefront() {
 
       <section className="px-4 pt-6 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-6xl">
-          <GlassHero />
+          <GlassHero search={<HeroSearch search={rawSearch} onSearchChange={setRawSearch} resultCount={data?.total ?? products.length} />} />
+          <nav aria-label="الأقسام المختارة" className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
+            <Link to="/shop" search={{ q: 'بشرة', page: 1 }} className="musally-category press-scale">
+              <Droplets aria-hidden="true" className="h-6 w-6 shrink-0" /> العناية بالبشرة
+            </Link>
+            <Link to="/shop" search={{ q: 'شعر', page: 1 }} className="musally-category press-scale">
+              <Leaf aria-hidden="true" className="h-6 w-6 shrink-0" /> العناية بالشعر
+            </Link>
+            <Link to="/ai-chat" className="musally-category press-scale col-span-2 sm:col-span-1">
+              <BookOpen aria-hidden="true" className="h-6 w-6 shrink-0" /> دليل الأدوية
+            </Link>
+          </nav>
         </div>
       </section>
 
       <section className="mx-auto mt-5 max-w-6xl px-4 sm:px-6">
-        <div className="flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-primary/15 bg-gradient-to-l from-rose-50 to-white p-5">
+        <div className="musally-category flex flex-wrap items-center justify-between gap-4 p-5">
           <div>
             <p className="text-xs font-bold text-primary">عناية المصلي للنساء</p>
-            <h2 className="mt-1 text-xl font-black text-gray-900">العناية والجمال، على طريقتكِ</h2>
-            <p className="mt-1 text-sm text-gray-600">روتين للبشرة، نصائح لإدارة الوزن، وتواصل مباشر مع الصيدلية.</p>
+            <h2 className="mt-1 text-xl font-bold">العناية والجمال، على طريقتكِ</h2>
+            <p className="musally-copy mt-1 text-sm">روتين للبشرة، نصائح لإدارة الوزن، وتواصل مباشر مع الصيدلية.</p>
           </div>
           <div className="flex flex-wrap gap-2">
             <a href={PHARMACY.whatsappUrl} target="_blank" rel="noopener noreferrer" className="rounded-xl bg-emerald-700 px-4 py-2 text-sm font-bold text-white">كلمينا على واتساب</a>
-            <Link to="/women-care" className="rounded-xl border border-primary/25 bg-white px-4 py-2 text-sm font-bold text-primary">اكتشفي قسم العناية</Link>
+            <Link to="/women-care" className="musally-action">اكتشفي قسم العناية</Link>
           </div>
         </div>
       </section>
 
       <div ref={heroRef}>
         <HeroBanner
-          search={rawSearch}
-          onSearchChange={setRawSearch}
           categories={categoryOptions}
           activeCategoryId={categoryId}
           onCategoryChange={setCategoryId}
           onUploadRx={() => setRxOpen(true)}
-          resultCount={data?.total ?? products.length}
         />
       </div>
 
@@ -119,7 +127,7 @@ export default function Storefront() {
       />
 
       {/* Products */}
-      <section className="px-4 py-8 sm:px-6 lg:px-8">
+      <section id="storefront-results" className="scroll-mt-20 px-4 py-8 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-6xl">
           <div className="mb-4 flex items-end justify-between gap-3">
             <h2 className="flex items-center gap-2 text-lg font-black text-foreground">

@@ -8,13 +8,10 @@ export interface HeroCategory {
 }
 
 interface HeroBannerProps {
-  search: string
-  onSearchChange: (v: string) => void
   categories: HeroCategory[]
   activeCategoryId?: string | undefined
   onCategoryChange: (id: string | undefined) => void
   onUploadRx: () => void
-  resultCount?: number | undefined
 }
 
 const TRUST_BADGES = [
@@ -24,13 +21,10 @@ const TRUST_BADGES = [
 ] as const
 
 export function HeroBanner({
-  search,
-  onSearchChange,
   categories,
   activeCategoryId,
   onCategoryChange,
   onUploadRx,
-  resultCount,
 }: HeroBannerProps) {
   return (
     <section dir="rtl" className="relative px-4 pb-8 pt-8 sm:px-6 lg:px-8">
@@ -65,38 +59,6 @@ export function HeroBanner({
             تصفّح المنتجات المتاحة وارفع وصفتك، مع مراجعة صيدلية وتأكيد السعر وموعد
             التوصيل قبل إتمام الطلب.
           </p>
-
-          {/* 3D search bar */}
-          <motion.div
-            whileHover={{ y: -3 }}
-            transition={{ type: 'spring', stiffness: 260, damping: 20 }}
-            className="relative mt-6 max-w-2xl"
-          >
-            <div className="absolute inset-0 -z-10 translate-y-2 rounded-2xl bg-primary/20 blur-xl" />
-            <Search className="pointer-events-none absolute right-4 top-1/2 h-5 w-5 -translate-y-1/2 text-primary" />
-            <input
-              value={search}
-              onChange={(e) => onSearchChange(e.target.value)}
-              placeholder="ابحث عن دواء، مادة فعالة، أو علامة تجارية…"
-              aria-label="بحث عن منتج"
-              className="w-full rounded-2xl border border-white/50 bg-white/80 py-4 pr-12 pl-11 text-sm font-medium text-foreground shadow-[0_18px_40px_-18px_rgba(0,93,79,0.55)] outline-none backdrop-blur-xl transition focus:border-primary focus:ring-2 focus:ring-primary/25 dark:border-white/10 dark:bg-slate-900/70"
-            />
-            {search.length > 0 && (
-              <button
-                type="button"
-                onClick={() => onSearchChange('')}
-                aria-label="مسح البحث"
-                className="absolute left-3 top-1/2 grid h-7 w-7 -translate-y-1/2 place-items-center rounded-full bg-foreground/10 text-foreground/70 transition hover:bg-foreground/20"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            )}
-            {search.length > 0 && typeof resultCount === 'number' && (
-              <p className="mt-2 pr-1 text-xs font-semibold text-muted-foreground">
-                {resultCount > 0 ? `${resultCount} نتيجة مطابقة` : 'لا توجد نتائج — جرّب كلمة أخرى'}
-              </p>
-            )}
-          </motion.div>
 
           {/* instant category pills */}
           {categories.length > 0 && (
@@ -156,6 +118,45 @@ export function HeroBanner({
         </motion.div>
       </div>
     </section>
+  )
+}
+
+export function HeroSearch({ search, onSearchChange, resultCount }: {
+  search: string
+  onSearchChange: (value: string) => void
+  resultCount?: number
+}) {
+  return (
+  <motion.div
+    whileHover={{ y: -3 }}
+    transition={{ type: 'spring', stiffness: 260, damping: 20 }}
+    className="relative mt-5 max-w-2xl"
+  >
+    <div className="absolute inset-0 -z-10 translate-y-2 rounded-2xl bg-primary/20 blur-xl" />
+    <Search className="pointer-events-none absolute end-4 top-4 h-5 w-5 text-primary" />
+    <input
+      value={search}
+      onChange={(e) => onSearchChange(e.target.value)}
+      placeholder="ابحث عن صنف أو مادة فعالة…"
+      aria-label="بحث عن منتج"
+      className="musally-search w-full rounded-2xl border py-4 pe-12 ps-12 text-sm font-medium outline-none backdrop-blur-xl transition focus-visible:ring-2"
+    />
+    {search.length > 0 && (
+      <button
+        type="button"
+        onClick={() => onSearchChange('')}
+        aria-label="مسح البحث"
+        className="absolute start-1 top-1 grid h-11 w-11 place-items-center rounded-full text-current transition hover:bg-foreground/10"
+      >
+        <X className="h-4 w-4" />
+      </button>
+    )}
+    {search.length > 0 && typeof resultCount === 'number' && (
+      <p role="status" className="musally-copy mt-2 ps-1 text-xs font-semibold">
+        {resultCount > 0 ? <a href="#storefront-results" className="underline">عرض النتائج ({resultCount})</a> : 'لا توجد نتائج، جرّب كلمة أخرى'}
+      </p>
+    )}
+  </motion.div>
   )
 }
 

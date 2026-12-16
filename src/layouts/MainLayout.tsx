@@ -18,7 +18,7 @@ export default function MainLayout({ children }: MainLayoutProps) {
   const [chatOpen, setChatOpen] = useState(false)
 
   return (
-    <div className="min-h-screen bg-background flex flex-col safe-area-x safe-area-top">
+    <div className="musally-shell min-h-screen flex flex-col safe-area-x safe-area-top">
       <Navbar />
       {/* pb keeps content clear of the mobile bottom nav + speed dial */}
       <main id="main-content" role="main" className="pt-16 pb-24 md:pb-0 flex-1">
@@ -49,9 +49,10 @@ export default function MainLayout({ children }: MainLayoutProps) {
           type="button"
           onClick={() => setChatOpen(true)}
           aria-label="افتح المساعد الصحي الذكي"
-          className="press-scale safe-area-bottom fixed bottom-24 left-4 z-40 flex h-12 w-12 items-center justify-center rounded-2xl border border-white/40 bg-white/70 text-primary shadow-lg backdrop-blur-xl md:bottom-6"
+          className="press-scale safe-area-bottom fixed bottom-24 left-4 z-40 musally-assistant flex h-12 min-w-12 items-center justify-center gap-2 rounded-2xl border px-3 shadow-lg backdrop-blur-xl md:bottom-6"
         >
-          <MessageSquareHeart className="h-5 w-5" />
+          <MessageSquareHeart aria-hidden="true" className="h-5 w-5 shrink-0" />
+          <span aria-hidden="true" className="hidden text-sm font-bold md:inline">مساعد المصلي</span>
         </button>
       )}
     </div>
