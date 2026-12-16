@@ -24,7 +24,14 @@ export function PharmacologyPanel({
   displayName,
   availability,
 }: PharmacologyPanelProps) {
-  const entry = classifyProduct(product)
+  // A product name or a skincare keyword alone does not establish a medicine identity.
+  const matched = classifyProduct({
+    active_ingredients: product.active_ingredients,
+    generic_name: product.generic_name,
+  })
+  const entry = matched && !['الجلدية والتجميل', 'التغذية والمكملات'].includes(matched.system)
+    ? matched
+    : null
   const isConfirmedUnavailable = availability === "unavailable"
 
   return (
