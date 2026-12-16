@@ -9,6 +9,9 @@ const loadXLSX = async (): Promise<XLSXModule> => {
   return _xlsx
 }
 import { bulkImportExcel, type ExcelProductRow } from '@/lib/excel-import.functions'
+import { mapExcelRow } from '@/lib/excel-row-mapping'
+import { SHOP_SECTION_LABELS, isShopSectionSlug } from '@/lib/product-use-sections'
+import { SHOP_SECTION_ORDER } from '@/lib/shop-sections'
 
 export const Route = createFileRoute('/_authenticated/admin-excel-import')({
   head: () => ({
@@ -25,46 +28,6 @@ export const Route = createFileRoute('/_authenticated/admin-excel-import')({
 })
 
 type Result = Awaited<ReturnType<typeof bulkImportExcel>>
-
-// Try to map various common Arabic/English column names to our canonical fields.
-function normalizeRow(raw: Record<string, unknown>): ExcelProductRow | null {
-  const pick = (...keys: string[]): string | undefined => {
-    for (const k of keys) {
-      for (const rk of Object.keys(raw)) {
-        if (rk.trim().toLowerCase() === k.toLowerCase()) {
-          const v = raw[rk]
-          if (v === null || v === undefined || v === '') continue
-          return String(v).trim()
-        }
-      }
-    }
-    return undefined
-  }
-  const num = (v: string | undefined) => {
-    if (!v) return null
-    const n = Number(v.replace(/[,،\s]/g, ''))
-    return Number.isFinite(n) ? n : null
-  }
-
-  const name_ar = pick('name_ar', 'الاسم', 'اسم الصنف', 'الصنف', 'name', 'product', 'product_name')
-  const store_code = pick('store_code', 'code', 'الكود', 'رمز', 'sku', 'id') ??
-    (name_ar ? 'AUTO-' + name_ar.replace(/\s+/g, '-').slice(0, 40) : undefined)
-  if (!name_ar || !store_code) return null
-
-  return {
-    store_code,
-    name_ar,
-    name_en: pick('name_en', 'english', 'الانجليزي') ?? null,
-    brand: pick('brand', 'الماركة', 'الشركة') ?? null,
-    manufacturer: pick('manufacturer', 'المصنع', 'المنتج') ?? null,
-    barcode: pick('barcode', 'الباركود') ?? null,
-    strength: pick('strength', 'التركيز', 'العيار') ?? null,
-    dosage_form: pick('dosage_form', 'الشكل', 'form') ?? null,
-    price: num(pick('price', 'السعر', 'سعر')),
-    qty: num(pick('qty', 'quantity', 'الكمية', 'كمية', 'stock', 'المخزون')),
-    category_slug: pick('category_slug', 'category', 'التصنيف') ?? null,
-  }
-}
 
 function AdminExcelImport() {
   const [rows, setRows] = useState<ExcelProductRow[]>([])
@@ -93,6 +56,14 @@ function AdminExcelImport() {
     onSuccess: setResult,
   })
 
+  const sectioned = rows.filter((r) => r.category_slug).length
+  const setSection = (index: number, slug: string) =>
+    setRows((current) =>
+      current.map((row, i) =>
+        i === index ? { ...row, category_slug: isShopSectionSlug(slug) ? slug : null } : row,
+      ),
+    )
+
   const onFile = async (file: File) => {
     setParseError(null)
     setResult(null)
@@ -106,7 +77,7 @@ function AdminExcelImport() {
       const mapped: ExcelProductRow[] = []
       let skipped = 0
       for (const r of json) {
-        const n = normalizeRow(r)
+        const n = mapExcelRow(r)
         if (n) mapped.push(n)
         else skipped++
       }
@@ -149,6 +120,7 @@ function AdminExcelImport() {
             store_code, name_ar, name_en, brand, manufacturer, barcode, strength, dosage_form,
             price, qty, category_slug
           </code>
+          ويُقرأ تصدير نظام الصيدلية بعناوينه العربية (الكود، اسم الصنف، الرصيد) كما هو.
         </p>
       </header>
 
@@ -197,6 +169,10 @@ function AdminExcelImport() {
             <div>
               <p className="text-sm text-gray-500">صفوف جاهزة للإرسال للمراجعة</p>
               <p className="text-2xl font-bold text-primary">{rows.length.toLocaleString('ar-EG')}</p>
+              <p className="mt-1 text-xs text-gray-600" data-testid="section-summary">
+                اقتُرح قسم حسب الاستخدام لـ {sectioned.toLocaleString('ar-EG')} صنف، و
+                {(rows.length - sectioned).toLocaleString('ar-EG')} بلا قسم يحدده المراجع.
+              </p>
             </div>
             <button
               disabled={importMut.isPending}
@@ -224,6 +200,7 @@ function AdminExcelImport() {
                   <th className="p-3">الماركة</th>
                   <th className="p-3">السعر</th>
                   <th className="p-3">الكمية</th>
+                  <th className="p-3">القسم المقترح</th>
                 </tr>
               </thead>
               <tbody>
@@ -234,6 +211,19 @@ function AdminExcelImport() {
                     <td className="p-3">{r.brand ?? '—'}</td>
                     <td className="p-3">{r.price ?? '—'}</td>
                     <td className="p-3">{r.qty ?? '—'}</td>
+                    <td className="p-3">
+                      <select
+                        aria-label={`قسم الصنف: ${r.name_ar}`}
+                        value={r.category_slug ?? ''}
+                        onChange={(e) => setSection(i, e.target.value)}
+                        className="min-h-10 rounded-lg border border-gray-300 bg-white px-2 text-sm text-gray-900 focus-visible:outline-2 focus-visible:outline-primary"
+                      >
+                        <option value="">بدون قسم</option>
+                        {SHOP_SECTION_ORDER.map((slug) => (
+                          <option key={slug} value={slug}>{SHOP_SECTION_LABELS[slug]}</option>
+                        ))}
+                      </select>
+                    </td>
                   </tr>
                 ))}
               </tbody>
