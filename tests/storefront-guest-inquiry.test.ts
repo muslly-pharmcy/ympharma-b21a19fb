@@ -55,6 +55,11 @@ describe('guest path surfaces', () => {
     expect(shop).toContain('اسأل عن التوفر')
     expect(shop).not.toMatch(/متوفر الآن|in stock/i)
   })
+  it('lets a guest ask about one product from the store without the cart, price or checkout', () => {
+    expect(shop).toContain('guestInquiryUrl([product.name_ar])')
+    expect(shop).toContain('product.requires_prescription === false && (')
+    expect(shop).not.toMatch(/\/checkout|sbdma|unit_price|selling_price/)
+  })
 })
 
 describe('Arabic/English catalog search variants', () => {

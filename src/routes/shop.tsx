@@ -6,6 +6,7 @@ import { Search, ShoppingCart, Lock, PackageSearch } from 'lucide-react'
 import { z } from 'zod'
 import { listProducts, listCategories } from '@/lib/catalog.functions'
 import { PRODUCT_IMAGE_REFRESH_MS } from '@/lib/public-query-cache'
+import { guestInquiryUrl } from '@/lib/guest-inquiry'
 import type { CatalogProduct } from '@/domain/catalog/schemas'
 import {
   EmptyState as SharedEmptyState,
@@ -197,10 +198,11 @@ function ShopPage() {
 
 function ProductCard({ product }: { product: CatalogProduct }) {
   return (
+    <article className="group flex flex-col rounded-2xl border border-gray-200 bg-white p-4 shadow-sm transition hover:border-primary/40 hover:shadow-md">
     <Link
       to="/product/$productId"
       params={{ productId: product.id }}
-      className="group flex flex-col rounded-2xl border border-gray-200 bg-white p-4 shadow-sm transition hover:border-primary/40 hover:shadow-md"
+      className="flex flex-1 flex-col rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
     >
       <ProductImage
         product={product}
@@ -234,6 +236,18 @@ function ProductCard({ product }: { product: CatalogProduct }) {
         )}
       </div>
     </Link>
+      {product.requires_prescription === false && (
+        <a
+          href={guestInquiryUrl([product.name_ar])}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label={'اسألي عن توفر ' + product.name_ar + ' على واتساب'}
+          className="mt-3 inline-flex min-h-11 items-center justify-center rounded-xl bg-emerald-700 px-3 text-sm font-bold text-white hover:bg-emerald-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+        >
+          اسألي عن التوفر على واتساب
+        </a>
+      )}
+    </article>
   )
 }
 
