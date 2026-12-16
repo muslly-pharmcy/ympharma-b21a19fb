@@ -43,6 +43,39 @@ jobs:
       - name: Unit tests
         run: bunx vitest run
 
+      - name: Verify decimal search against an isolated PostgREST parser
+        run: |
+          docker network create decimal-fixture
+          trap 'docker rm -f decimal-api decimal-db >/dev/null 2>&1 || true; docker network rm decimal-fixture >/dev/null 2>&1 || true' EXIT
+          docker run -d --name decimal-db --network decimal-fixture -e POSTGRES_HOST_AUTH_METHOD=trust postgres:17
+          for i in $(seq 1 45); do
+            if docker exec decimal-db pg_isready -h 127.0.0.1 -U postgres; then break; fi
+            sleep 1
+          done
+          docker exec -i decimal-db psql -U postgres -v ON_ERROR_STOP=1 <<'SQL'
+          create role fixture_reader nologin;
+          create table public.catalog_products (id text primary key, name_ar text, name_en text, status text, is_public boolean);
+          grant select on public.catalog_products to fixture_reader;
+          insert into public.catalog_products values
+            ('a', 'صنف اختبار 2.5', null, 'approved', true),
+            ('b', 'صنف اختبار ٢.٥', null, 'approved', true),
+            ('c', 'صنف اختبار ٢٫٥', null, 'approved', true),
+            ('larger', 'صنف اختبار 2.55', null, 'approved', true),
+            ('int25', 'صنف اختبار 25', null, 'approved', true),
+            ('int5', 'صنف اختبار 5', null, 'approved', true),
+            ('hidden', 'صنف اختبار 2.5', null, 'approved', false),
+            ('pending', 'صنف اختبار 2.5', null, 'pending', true);
+          SQL
+          docker run -d --name decimal-api --network decimal-fixture -p 127.0.0.1:3100:3000 \
+            -e PGRST_DB_URI=postgres://postgres@decimal-db:5432/postgres \
+            -e PGRST_DB_SCHEMAS=public -e PGRST_DB_ANON_ROLE=fixture_reader postgrest/postgrest:v16.8
+          for i in $(seq 1 45); do
+            if curl -fsS http://127.0.0.1:3100/catalog_products >/dev/null; then break; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:3100/catalog_products >/dev/null
+          CATALOG_FIXTURE_POSTGREST=1 bunx vitest run tests/agent-decimal-postgrest.test.ts
+
       - name: Verify mandatory database gate rejects missing connection
         run: |
           log="$(mktemp)"
