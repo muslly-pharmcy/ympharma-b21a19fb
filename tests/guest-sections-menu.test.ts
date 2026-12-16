@@ -81,6 +81,10 @@ describe('guest header and navigation', () => {
     expect(menu).toContain('motion-safe:animate-')
     expect(menu).toContain('env(safe-area-inset-bottom)')
   })
+  it('renders the browser-dependent bottom bar only after hydration', () => {
+    const root = read('src/routes/__root.tsx')
+    expect(root).toMatch(/<ClientOnly>\s*<BottomNav \/>\s*<\/ClientOnly>/)
+  })
   it('gives guests no account tab in the bottom bar', () => {
     const guest = bottomNavItems(false).map((i) => i.to as string)
     expect(guest).not.toContain('/patient-profile')

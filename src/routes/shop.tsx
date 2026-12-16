@@ -2,11 +2,11 @@ import { ProductImage } from '@/components/store/ProductImage'
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
 import { useState, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Search, Lock, MessageCircle, PackageSearch } from 'lucide-react'
+import { Search, PackageSearch } from 'lucide-react'
 import { z } from 'zod'
 import { listProducts, listCategories } from '@/lib/catalog.functions'
 import { PRODUCT_IMAGE_REFRESH_MS } from '@/lib/public-query-cache'
-import { guestInquiryUrl } from '@/lib/guest-inquiry'
+import { ProductInquiryLink } from '@/components/store/ProductInquiryLink'
 import { arrangeShopSections } from '@/lib/shop-sections'
 import type { CatalogProduct } from '@/domain/catalog/schemas'
 import {
@@ -267,23 +267,13 @@ function ProductCard({ product, sectionSlug }: { product: CatalogProduct; sectio
           {[product.brand, product.strength].filter(Boolean).join(' · ') || '—'}
         </p>
       </Link>
-      <div className="px-3 pb-3">
-        {needsPrescription ? (
-          <p className="inline-flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl bg-amber-50 px-3 text-sm font-semibold text-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
-            <Lock aria-hidden="true" className="h-4 w-4" /> يحتاج وصفة طبية
+      <div className="space-y-2 px-3 pb-3">
+        {needsPrescription && (
+          <p className="rounded-lg bg-amber-50 px-3 py-2 text-center text-xs font-semibold text-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
+            يحتاج وصفة طبية؛ الاستفسار لا يُنشئ طلبًا
           </p>
-        ) : (
-          <a
-            href={guestInquiryUrl([product.name_ar])}
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label={'اسأل عن السعر والتوفر: ' + product.name_ar + ' عبر واتساب'}
-            className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-emerald-700 px-3 text-center text-sm font-bold text-white hover:bg-emerald-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-          >
-            <MessageCircle aria-hidden="true" className="h-4 w-4 shrink-0" />
-            اسأل عن السعر والتوفر عبر واتساب
-          </a>
         )}
+        <ProductInquiryLink productName={product.name_ar} />
       </div>
     </article>
   )

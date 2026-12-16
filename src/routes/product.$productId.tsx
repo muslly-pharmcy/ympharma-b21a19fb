@@ -5,7 +5,6 @@ import { z } from 'zod'
 import {
   ArrowRight,
   ShoppingCart,
-  Lock,
   ShieldCheck,
   Truck,
   RotateCcw,
@@ -18,6 +17,7 @@ import { useAuth } from '@/context/AuthContext'
 import { addGuestLine } from '@/lib/guest-cart-store'
 import { toast } from 'sonner'
 import { ProductImage } from '@/components/store/ProductImage'
+import { ProductInquiryLink } from '@/components/store/ProductInquiryLink'
 import { ProductAiGuide } from '@/components/store/ProductAiGuide'
 import { PharmacologyPanel } from '@/components/store/PharmacologyPanel'
 
@@ -221,12 +221,12 @@ function ProductDetailPage() {
             </div>
 
             {product.requires_prescription !== false ? (
-              <div className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
-                <Lock className="mt-0.5 h-5 w-5 shrink-0" />
-                <div>
+              <div className="space-y-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
+                <p>
                   هذا المنتج يتطلب <b>وصفة طبية</b>. يرجى التواصل مع الصيدلي أو رفع
                   الوصفة قبل الطلب — لا يمكن إضافته للسلة مباشرة.
-                </div>
+                </p>
+                <ProductInquiryLink productName={product.name_ar ?? product.name_en ?? 'المنتج'} />
               </div>
             ) : !isAuthenticated ? (
               <div className="space-y-2">

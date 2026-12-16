@@ -1,0 +1,18 @@
+import { MessageCircle } from 'lucide-react'
+import { guestInquiryUrl } from '@/lib/guest-inquiry'
+
+/** A guest contact action only: it never creates a cart line or an order. */
+export function ProductInquiryLink({ productName }: { productName: string }) {
+  return (
+    <a
+      href={guestInquiryUrl([productName])}
+      target="_blank"
+      rel="noopener noreferrer"
+      aria-label={'اسأل عن السعر والتوفر: ' + productName + ' عبر واتساب'}
+      className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-emerald-700 px-3 text-center text-sm font-bold text-white hover:bg-emerald-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+    >
+      <MessageCircle aria-hidden="true" className="h-4 w-4 shrink-0" />
+      اسأل عن السعر والتوفر عبر واتساب
+    </a>
+  )
+}

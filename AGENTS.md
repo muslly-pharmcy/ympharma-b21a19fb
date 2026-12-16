@@ -17,6 +17,7 @@
 - For changes driven by a skill, report the chosen skill, exact changes, validation commands, passing/failing evidence and any blocked follow-up. Require tests before claiming production readiness.
 
 - Guest WhatsApp inquiry drafts are built only by `src/lib/guest-inquiry.ts` (product names only; branch added only when listed in `VERIFIED_BRANCH_INBOXES`) — keeps prices and personal data out of prefilled messages.
+- Public per-product inquiry buttons use `src/components/store/ProductInquiryLink.tsx`; a prescription warning stays visible but never removes the guest's contact action or becomes a purchase action.
 - Role-gate helpers that import `session.server` live in `*.server.ts`, never as exports of a `*.functions.ts` file — an exported helper pulls server code into the browser bundle and breaks the preview.
 - The guest header's sections menu renders only `src/lib/public-sections.ts` (guest-accessible routes; no `/auth`, checkout, orders, account or staff paths), and guest navigation never promotes a protected route — the owner requires a customer site with no login step.
 - Install UI goes through `src/lib/pwa/install.ts` (`resolveInstallMode`): browser prompt only when the browser supplied one, Safari instructions on iOS, nothing when installed, and no self-reported install success.

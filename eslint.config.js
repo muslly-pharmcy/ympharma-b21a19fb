@@ -12,6 +12,7 @@ export default tseslint.config(
     ignores: [
       'dist/**',
       '.output/**',
+      '.oj-cache/**',
       '.nitro/**',
       '.tanstack/**',
       '.wrangler/**',

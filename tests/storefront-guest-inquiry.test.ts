@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { ProductImage } from '../src/components/store/ProductImage'
+import { ProductInquiryLink } from '../src/components/store/ProductInquiryLink'
 import { approvedProductImage } from '../src/lib/store/product-images'
 import {
   buildGuestInquiryText,
@@ -60,22 +61,53 @@ describe('guest path surfaces', () => {
     expect(shop).not.toMatch(/متوفر الآن|in stock/i)
   })
   it('lets a guest ask about one product from the store without the cart, price or checkout', () => {
-    expect(shop).toContain('guestInquiryUrl([product.name_ar])')
-    expect(shop).toContain('needsPrescription ? (')
+    expect(shop).toContain('<ProductInquiryLink')
+    expect(shop).toContain('needsPrescription && (')
     expect(shop).not.toMatch(/\/checkout|sbdma|unit_price|selling_price/)
   })
   it('asks about price and availability on store cards, which show no numeric price', () => {
     const card = shop.slice(shop.indexOf('function ProductCard('), shop.indexOf('function Pagination('))
+    const inquiry = read('src/components/store/ProductInquiryLink.tsx')
     const label = 'اسأل عن السعر والتوفر عبر واتساب'
-    // One clear button: the wording appears once, with no repeated price or availability badges.
-    expect(card.split(label).length - 1).toBe(1)
-    expect(card).toContain("aria-label={'اسأل عن السعر والتوفر: ' + product.name_ar + ' عبر واتساب'}")
+    // One shared clear button: the wording and accessible name each appear once.
+    expect(inquiry.split(label).length - 1).toBe(1)
+    expect(inquiry).toContain("aria-label={'اسأل عن السعر والتوفر: ' + productName + ' عبر واتساب'}")
+    expect(card.match(/<ProductInquiryLink\b/g)?.length).toBe(1)
     expect(card).not.toMatch(/اسألي|اسأل عن السعر\n|اسأل عن التوفر\n/)
-    expect(card.match(/<a\b/g)?.length).toBe(1)
+    expect(card.match(/<a\b/g) ?? []).toHaveLength(0)
     expect(card).toContain('approvedOnly')
     // No price field, official reference price or cost is read on the card, and the draft stays names-only.
     expect(card).not.toMatch(/price|cost|insurance|ر\.ي|YER|toLocaleString|\$\{?product\.(?!id|name_ar|name_en|brand|strength|requires_prescription)/i)
     expect(buildGuestInquiryText(['بانادول'])).toBe('مرحبًا، أستفسر عن توفر الأصناف التالية:\n- بانادول')
+  })
+})
+
+describe('prescription products remain inquiry-only, not inquiry-blocked', () => {
+  it('opens a names-only WhatsApp draft to the published pharmacy contact', () => {
+    const html = renderToStaticMarkup(
+      createElement(ProductInquiryLink, { productName: 'دواء يحتاج وصفة' }),
+    )
+    expect(html).toContain('اسأل عن السعر والتوفر عبر واتساب')
+    expect(html).toContain(encodeURIComponent('دواء يحتاج وصفة'))
+    expect(html).toContain('target="_blank"')
+    expect(html).not.toMatch(/\/auth|\/checkout|address|phone|patient/i)
+  })
+
+  it('offers the inquiry on store, home/search cards and product detail without removing the prescription warning', () => {
+    const shop = read('src/routes/shop.tsx').slice(
+      read('src/routes/shop.tsx').indexOf('function ProductCard('),
+      read('src/routes/shop.tsx').indexOf('function Pagination('),
+    )
+    const shared = read('src/components/store/ProductCard.tsx')
+    const detail = read('src/routes/product.$productId.tsx')
+    expect(shop).toContain('<ProductInquiryLink')
+    expect(shop).toContain('يحتاج وصفة طبية')
+    expect(shop).not.toContain('needsPrescription ? (')
+    expect(shared).toContain('<ProductInquiryLink')
+    expect(shared).toContain('reviewOnly && !isAuthenticated')
+    expect(detail).toContain('<ProductInquiryLink')
+    expect(detail).toContain('هذا المنتج يتطلب')
+    expect(detail).toContain('لا يمكن إضافته للسلة مباشرة')
   })
 })
 

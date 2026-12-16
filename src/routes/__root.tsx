@@ -16,6 +16,7 @@ import { ThemeProvider } from '@/context/ThemeContext'
 import { AIProvider } from '@/context/AIContext'
 import { supabase } from '@/integrations/supabase/client'
 import { BottomNav } from '@/shared/components/BottomNav'
+import { ClientOnly } from '@/shared/components/ClientOnly'
 import { OfflineBanner } from '@/shared/components/OfflineBanner'
 import { GlobalErrorListeners } from '@/shared/components/GlobalErrorListeners'
 import { ReadingProgress } from '@/shared/components/engage/ReadingProgress'
@@ -185,7 +186,9 @@ function RootComponent() {
                 </Suspense>
               </ModuleErrorBoundary>
             </MainLayout>
-            <BottomNav />
+            <ClientOnly>
+              <BottomNav />
+            </ClientOnly>
           </AIProvider>
 
         </AuthProvider>
