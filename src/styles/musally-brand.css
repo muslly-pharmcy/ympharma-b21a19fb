@@ -195,9 +195,9 @@ a.musally-category {
 .musally-symbol-caption {
   color: #083640;
   font-family: "Musally Caption Arabic", "IBM Plex Sans Arabic", sans-serif;
-  font-size: clamp(1.42rem, 2.75vw, 2.2rem);
+  font-size: clamp(1.65rem, 3.2vw, 2.55rem);
   font-weight: 700;
-  line-height: 1.45;
+  line-height: 1.23;
   text-align: center;
 }
 
