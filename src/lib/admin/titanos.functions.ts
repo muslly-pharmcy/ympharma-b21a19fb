@@ -157,28 +157,14 @@ export const titanosCheckRls = createServerFn({ method: 'GET' })
     }
   })
 
-// ---------- Phase 4: FEFO RPC introspection (non-destructive) ----------
+// ---------- Checkout capability: never invoke a stock-writing procedure as a probe ----------
 export const titanosCheckFefo = createServerFn({ method: 'GET' })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     await assertAdmin(context.userId)
-    const { supabaseAdmin } = await import('@/integrations/supabase/client.server')
-    // Call the RPC with intentionally invalid args → we expect an error
-    // whose message proves the function exists and executed validation.
-    const { error } = await supabaseAdmin.rpc('checkout_cart_fefo', {
-      p_customer_address: '__diag__',
-      p_customer_name: '__diag__',
-      p_customer_phone: '__diag__',
-      p_payment_method_code: '__diag_no_such_method__',
-      p_shipping_zone_id: '00000000-0000-0000-0000-000000000000',
-    })
-    // We WANT an error — that proves the function is reachable.
-    // Success would be alarming (would mean it processed a bogus checkout).
-    const msg = error?.message ?? ''
-    const rpcMissing = /function .*checkout_cart_fefo.* does not exist/i.test(msg)
     return {
-      rpcExists: !rpcMissing,
-      probeError: msg || 'unexpected success — investigate',
+      status: 'not_tested' as const,
+      message: 'لا يُشغّل فحص النظام عملية البيع أو خصم المخزون. اختبار المسار التشغيلي في بيئة معزولة فقط.',
     }
   })
 

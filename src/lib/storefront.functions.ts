@@ -1,3 +1,4 @@
+import { assertRetailCheckoutEnabled } from './checkout-policy'
 import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware'
@@ -135,6 +136,7 @@ export const placeOrder = createServerFn({ method: 'POST' })
   .middleware([requireSupabaseAuth])
   .validator((raw: unknown) => placeOrderInput.parse(raw))
   .handler(async ({ data, context }): Promise<PlacedOrder> => {
+    assertRetailCheckoutEnabled()
     // Delegates to the atomic FEFO checkout RPC (deducts stock,
     // records movements, creates order + history, clears cart).
     const { data: result, error } = await context.supabase.rpc(

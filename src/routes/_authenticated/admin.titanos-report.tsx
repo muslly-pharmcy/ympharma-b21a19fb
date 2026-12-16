@@ -125,7 +125,7 @@ function TitanosReport() {
     // Phase 4
     try {
       const r = await checkFefo()
-      update('fefo', { status: r.rpcExists ? 'pass' : 'fail', detail: r })
+      update('fefo', { status: 'warn', detail: r })
     } catch (e) {
       update('fefo', { status: 'fail', detail: null, error: String((e as Error).message) })
     }

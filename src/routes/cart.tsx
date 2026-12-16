@@ -87,10 +87,9 @@ function AccountCart({ userId }: { userId: string }) {
   })
 
   const hasRestricted = items.some((it) => it.product?.requires_prescription)
-  const canCheckout =
+  const canInquire =
     items.length > 0 &&
-    !hasRestricted &&
-    items.every((it) => it.product != null)
+    items.every((it) => it.product?.requires_prescription === false && it.product.name_ar?.trim())
 
   return (
     <div
@@ -144,7 +143,6 @@ function AccountCart({ userId }: { userId: string }) {
           <ul className="space-y-3">
             {items.map((it) => {
               const restricted = it.product?.requires_prescription
-              const reference = it.product?.sbdma_official_price
               return (
                 <li
                   key={it.id}
@@ -168,11 +166,7 @@ function AccountCart({ userId }: { userId: string }) {
                         .join(' · ') || '—'}
                     </p>
                     <p className="mt-1 text-xs text-gray-600">
-                      {typeof reference === 'number' && reference > 0
-                        ? 'مرجع رسمي: ' +
-                          reference.toLocaleString('ar-EG') +
-                          ' ر.ي للوحدة، ليس سعر البيع'
-                        : 'السعر يُؤكّد عند المراجعة'}
+                      السعر والتوفر بالاستفسار
                     </p>
                   </div>
 
@@ -227,7 +221,7 @@ function AccountCart({ userId }: { userId: string }) {
 
           {hasRestricted && (
             <p className="mt-4 rounded-xl bg-amber-50 p-3 text-sm text-amber-800">
-              لديك أصناف تتطلب وصفة طبية — أزلها من السلة قبل إتمام الطلب.
+              لديك أصناف تتطلب وصفة طبية. راجع الصيدلي بخصوصها، وأزلها للمتابعة من السلة.
             </p>
           )}
 
@@ -238,17 +232,18 @@ function AccountCart({ userId }: { userId: string }) {
               التأكيد.
             </p>
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-              <Link
-                to="/checkout"
-                aria-disabled={!canCheckout}
-                className={`inline-flex w-full items-center justify-center gap-2 rounded-xl px-6 py-3 text-sm font-semibold text-white shadow-sm sm:w-auto ${
-                  canCheckout
-                    ? 'bg-primary hover:opacity-90'
-                    : 'pointer-events-none bg-gray-300'
-                }`}
-              >
-                متابعة لمراجعة الطلب
-              </Link>
+              {canInquire ? (
+                <Link
+                  to="/checkout"
+                  className="inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-primary px-6 py-3 text-sm font-semibold text-primary-foreground shadow-sm sm:w-auto"
+                >
+                  مراجعة استفسار السعر والتوفر
+                </Link>
+              ) : (
+                <p className="text-sm text-muted-foreground">
+                  راجع الأصناف قبل متابعة الاستفسار.
+                </p>
+              )}
             </div>
           </div>
         </>
