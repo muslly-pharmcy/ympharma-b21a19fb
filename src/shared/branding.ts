@@ -1,8 +1,15 @@
 import almoslyLogo from '@/assets/almosly-logo-optimized.webp'
 import amce10WebLogo from '@/assets/musally-brand-2026.webp'
+import amce10GlassLockup from '@/assets/musally-glass-lockup-2026.webp'
+import amce10Symbol from '@/assets/musally-brand-symbol-2026.webp'
 
 // Website identity only. Print/invoice branding is intentionally unchanged.
-export const WEBSITE_BRAND = { logo: amce10WebLogo, nameAr: 'المصلي للرعاية الصحية' } as const
+export const WEBSITE_BRAND = {
+  logo: amce10WebLogo,
+  glassLockup: amce10GlassLockup,
+  symbol: amce10Symbol,
+  nameAr: 'المصلي للرعاية الصحية',
+} as const
 
 // Central pharmacy branding — single source of truth for name, logo, and contact info.
 export const PHARMACY = {
