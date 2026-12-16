@@ -2,6 +2,10 @@
 // Each tool is server-only, org-scoped, and returns compact JSON-serializable data.
 // Table types for our newly created domain tables aren't in the generated
 // Supabase types yet, so we cast the admin client through `any` here.
+import { createClient } from '@supabase/supabase-js'
+import { getPublicSupabaseConfig } from '@/integrations/supabase/public-config'
+import { publicCatalogSearchTerms } from '@/lib/public-catalog-search'
+import { ilikeContains, sanitizeFilterTerm } from '@/lib/security/postgrest-filter'
 import type { Actor } from '../session.server'
 
 export interface ToolContext {
@@ -32,7 +36,7 @@ const TOOLS: Record<string, ToolDefinition> = {
   search_products: {
     key: 'search_products',
     description:
-      'Search store_products (catalog + stock) by name, store_code, barcode, or supplier. Input: { query?: string, code?: string, supplier?: string, limit?: number }',
+      'Search store_products (catalog + stock) by name, store_code, barcode, or supplier. Set publicOnly=true to look up approved public card names only (no tenant stock or clinical claims). Input: { query?: string, code?: string, supplier?: string, limit?: number, publicOnly?: boolean }',
     execute: async ({ actor }, input) => {
       const q = String(input.query ?? '').trim()
       const code = String(input.code ?? '').trim()
@@ -41,6 +45,29 @@ const TOOLS: Record<string, ToolDefinition> = {
         return { ok: false, error: 'query, code, or supplier is required' }
       }
       const limit = Math.min(Math.max(Number(input.limit ?? 15), 1), 50)
+      if (input.publicOnly === true) {
+        if (!q || code || supplier) return { ok: false, error: 'Public lookup needs only a product name or barcode' }
+        const terms = [...new Set(publicCatalogSearchTerms(q).map((term) => sanitizeFilterTerm(term)).filter(Boolean))]
+        if (!terms.length) return { ok: false, error: 'Invalid product query' }
+        const { url, publishableKey } = getPublicSupabaseConfig()
+        if (!url || !publishableKey) return { ok: false, error: 'Public catalog unavailable' }
+        const sb = createClient(url, publishableKey, { auth: { persistSession: false, autoRefreshToken: false } })
+        const { data, error } = await sb.from('catalog_products')
+          .select('id, name_ar, name_en, barcode')
+          .eq('status', 'approved').eq('is_public', true)
+          .or(terms.flatMap((term) => ['name_ar', 'name_en', 'barcode'].map((column) => ilikeContains(column, term))).join(','))
+          .order('id')
+          .limit(limit)
+        if (error) return { ok: false, error: 'Public catalog unavailable' }
+        return { ok: true, data: {
+          source: 'approved_public_catalog',
+          clinicalVerified: false,
+          matches: (data ?? []).map(({ id, name_ar, name_en }) => ({
+            id, name_ar, name_en, guidePath: '/product/' + id + '#medication-guide',
+          })),
+          guidance: 'نتائج بحث فقط. عند تعدد النتائج اطلب الاسم الكامل والتركيز والشكل أو الباركود. لا تستنتج المادة أو الاستخدامات أو التداخلات أو توفر المخزون. عند غياب نشرة محلية مراجعة، أحِل إلى الصيدلي.',
+        } }
+      }
       const sb = await admin()
       let qb = sb
         .from('store_products')

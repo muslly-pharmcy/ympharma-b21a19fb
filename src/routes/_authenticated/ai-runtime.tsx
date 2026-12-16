@@ -25,6 +25,7 @@ function AiRuntimePage() {
   const [selected, setSelected] = useState<string>('')
   const [input, setInput] = useState('')
   const [productQuery, setProductQuery] = useState('')
+  const [publicProductSearch, setPublicProductSearch] = useState(false)
   const [skillProposal, setSkillProposal] = useState<ReturnType<typeof proposeSkillRevision>>(null)
 
   const recentFailures = useRef(new Map<string, number>())
@@ -36,8 +37,13 @@ function AiRuntimePage() {
   const mut = useMutation({
     mutationFn: async () => {
       const toolInputs: Record<string, Record<string, unknown>> = {}
-      if (usesProductSearch && productQuery.trim()) {
-        toolInputs.search_products = { query: productQuery.trim() }
+      const query = productQuery.trim()
+      // A dedicated name search has precedence over the natural-language shortcut.
+      const directLookup = /^\s*(?:ابحث|أبحث|بحث)\s+عن\s+([^؟?\n]{2,110})[؟?]?\s*$/u.exec(input)
+      if (usesProductSearch && query) {
+        toolInputs.search_products = { query, publicOnly: publicProductSearch }
+      } else if (usesProductSearch && directLookup) {
+        toolInputs.search_products = { query: directLookup[1]!.trim(), publicOnly: true }
       }
       return invoke({ data: { agentKey: currentKey, input, toolInputs } })
     },
@@ -115,7 +121,12 @@ function AiRuntimePage() {
           )}
 
           {usesProductSearch && (
-            <label className="block space-y-2">
+            <fieldset className="space-y-2">
+              <label className="flex items-center gap-2 text-sm">
+                <input type="checkbox" checked={publicProductSearch} onChange={(e) => setPublicProductSearch(e.target.checked)} />
+                البحث في أسماء أصناف المتجر العام (لا يشمل المخزون)
+              </label>
+              <label className="block space-y-2">
               <span className="text-sm text-slate-300">بحث منتج (اختياري)</span>
               <input
                 value={productQuery}
@@ -123,7 +134,8 @@ function AiRuntimePage() {
                 placeholder="اسم المنتج..."
                 className="w-full rounded-lg bg-slate-800/70 border border-white/10 px-3 py-2"
               />
-            </label>
+              </label>
+            </fieldset>
           )}
 
           <label className="block space-y-2">

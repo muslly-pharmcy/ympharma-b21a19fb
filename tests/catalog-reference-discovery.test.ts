@@ -15,6 +15,11 @@ describe('catalogue reference name discovery', () => {
     expect(findReferenceAliases('اكزامل 200 ملجم', [alias])).toEqual([])
     expect(findReferenceAliases('Example', [alias])).toEqual([])
   })
+  it('quarantines shipped reference links, including cross-form Omol links', () => {
+    expect(findReferenceAliases('OMOL 500MG TABLET')).toEqual([])
+    expect(findReferenceAliases('اومول شراب 100مل')).toEqual([])
+    expect(findReferenceAliases('PROFINAL 400 mg film-coated tablets')).toEqual([])
+  })
   it('retains multiple candidates without choosing one', () => {
     const plus = {...alias, productId: '20000000-0000-4000-a000-000000000000', referenceTitle: 'Different reference'}
     expect(findReferenceAliases('اكزامل 400 ملجم', [alias, plus])).toHaveLength(2)
