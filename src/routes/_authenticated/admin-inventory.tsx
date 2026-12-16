@@ -70,7 +70,10 @@ function AdminInventoryPage() {
     <div dir="rtl" className="p-6 max-w-[1400px] mx-auto space-y-4">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-bold">مراجعة الأصناف والمخزون والأسعار</h1>
-        <div className="text-sm text-muted-foreground">{query.data?.total ?? 0} صنف</div>
+        <div className="flex items-center gap-3 text-sm text-muted-foreground">
+          <Link to="/admin-storefront" className="rounded-lg border px-3 py-2 text-primary hover:bg-primary/10">صور وأقسام المتجر</Link>
+          <span>{query.data?.total ?? 0} صنف</span>
+        </div>
       </div>
 
       <AddProductForm

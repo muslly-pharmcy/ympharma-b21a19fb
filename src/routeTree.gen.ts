@@ -37,6 +37,7 @@ import { Route as AuthenticatedAdminImageQueueRouteImport } from './routes/_auth
 import { Route as AuthenticatedAdminInventoryRouteImport } from './routes/_authenticated/admin-inventory'
 import { Route as AuthenticatedAdminOrdersRouteImport } from './routes/_authenticated/admin-orders'
 import { Route as AuthenticatedAdminReorderRouteImport } from './routes/_authenticated/admin-reorder'
+import { Route as AuthenticatedAdminStorefrontRouteImport } from './routes/_authenticated/admin-storefront'
 import { Route as AuthenticatedAiRuntimeRouteImport } from './routes/_authenticated/ai-runtime'
 import { Route as AuthenticatedCampaignsRouteImport } from './routes/_authenticated/campaigns'
 import { Route as AuthenticatedCheckoutRouteImport } from './routes/_authenticated/checkout'
@@ -283,6 +284,12 @@ const AuthenticatedAdminReorderRoute =
   AuthenticatedAdminReorderRouteImport.update({
     id: '/admin-reorder',
     path: '/admin-reorder',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedAdminStorefrontRoute =
+  AuthenticatedAdminStorefrontRouteImport.update({
+    id: '/admin-storefront',
+    path: '/admin-storefront',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedAiRuntimeRoute = AuthenticatedAiRuntimeRouteImport.update({
@@ -861,6 +868,7 @@ export interface FileRoutesByFullPath {
   '/admin-inventory': typeof AuthenticatedAdminInventoryRoute
   '/admin-orders': typeof AuthenticatedAdminOrdersRoute
   '/admin-reorder': typeof AuthenticatedAdminReorderRoute
+  '/admin-storefront': typeof AuthenticatedAdminStorefrontRoute
   '/ai-runtime': typeof AuthenticatedAiRuntimeRoute
   '/campaigns': typeof AuthenticatedCampaignsRouteWithChildren
   '/checkout': typeof AuthenticatedCheckoutRoute
@@ -988,6 +996,7 @@ export interface FileRoutesByTo {
   '/admin-inventory': typeof AuthenticatedAdminInventoryRoute
   '/admin-orders': typeof AuthenticatedAdminOrdersRoute
   '/admin-reorder': typeof AuthenticatedAdminReorderRoute
+  '/admin-storefront': typeof AuthenticatedAdminStorefrontRoute
   '/ai-runtime': typeof AuthenticatedAiRuntimeRoute
   '/campaigns': typeof AuthenticatedCampaignsRouteWithChildren
   '/checkout': typeof AuthenticatedCheckoutRoute
@@ -1117,6 +1126,7 @@ export interface FileRoutesById {
   '/_authenticated/admin-inventory': typeof AuthenticatedAdminInventoryRoute
   '/_authenticated/admin-orders': typeof AuthenticatedAdminOrdersRoute
   '/_authenticated/admin-reorder': typeof AuthenticatedAdminReorderRoute
+  '/_authenticated/admin-storefront': typeof AuthenticatedAdminStorefrontRoute
   '/_authenticated/ai-runtime': typeof AuthenticatedAiRuntimeRoute
   '/_authenticated/campaigns': typeof AuthenticatedCampaignsRouteWithChildren
   '/_authenticated/checkout': typeof AuthenticatedCheckoutRoute
@@ -1247,6 +1257,7 @@ export interface FileRouteTypes {
     | '/admin-inventory'
     | '/admin-orders'
     | '/admin-reorder'
+    | '/admin-storefront'
     | '/ai-runtime'
     | '/campaigns'
     | '/checkout'
@@ -1374,6 +1385,7 @@ export interface FileRouteTypes {
     | '/admin-inventory'
     | '/admin-orders'
     | '/admin-reorder'
+    | '/admin-storefront'
     | '/ai-runtime'
     | '/campaigns'
     | '/checkout'
@@ -1502,6 +1514,7 @@ export interface FileRouteTypes {
     | '/_authenticated/admin-inventory'
     | '/_authenticated/admin-orders'
     | '/_authenticated/admin-reorder'
+    | '/_authenticated/admin-storefront'
     | '/_authenticated/ai-runtime'
     | '/_authenticated/campaigns'
     | '/_authenticated/checkout'
@@ -1856,6 +1869,13 @@ declare module '@tanstack/react-router' {
       path: '/admin-reorder'
       fullPath: '/admin-reorder'
       preLoaderRoute: typeof AuthenticatedAdminReorderRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/admin-storefront': {
+      id: '/_authenticated/admin-storefront'
+      path: '/admin-storefront'
+      fullPath: '/admin-storefront'
+      preLoaderRoute: typeof AuthenticatedAdminStorefrontRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/ai-runtime': {
@@ -2712,6 +2732,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedAdminInventoryRoute: typeof AuthenticatedAdminInventoryRoute
   AuthenticatedAdminOrdersRoute: typeof AuthenticatedAdminOrdersRoute
   AuthenticatedAdminReorderRoute: typeof AuthenticatedAdminReorderRoute
+  AuthenticatedAdminStorefrontRoute: typeof AuthenticatedAdminStorefrontRoute
   AuthenticatedAiRuntimeRoute: typeof AuthenticatedAiRuntimeRoute
   AuthenticatedCampaignsRoute: typeof AuthenticatedCampaignsRouteWithChildren
   AuthenticatedCheckoutRoute: typeof AuthenticatedCheckoutRoute
@@ -2766,6 +2787,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAdminInventoryRoute: AuthenticatedAdminInventoryRoute,
   AuthenticatedAdminOrdersRoute: AuthenticatedAdminOrdersRoute,
   AuthenticatedAdminReorderRoute: AuthenticatedAdminReorderRoute,
+  AuthenticatedAdminStorefrontRoute: AuthenticatedAdminStorefrontRoute,
   AuthenticatedAiRuntimeRoute: AuthenticatedAiRuntimeRoute,
   AuthenticatedCampaignsRoute: AuthenticatedCampaignsRouteWithChildren,
   AuthenticatedCheckoutRoute: AuthenticatedCheckoutRoute,

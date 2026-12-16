@@ -10,7 +10,7 @@ import {
   MAX_INQUIRY_NAMES,
   VERIFIED_BRANCH_INBOXES,
 } from '../src/lib/guest-inquiry'
-import { arrangeShopSections } from '../src/lib/shop-sections'
+import { arrangeShopSections, canManageShopSections, normalizeSectionOrder } from '../src/lib/shop-sections'
 import { publicCatalogSearchTerms } from '../src/lib/public-catalog-search'
 import { PHARMACY } from '../src/shared/branding'
 
@@ -86,6 +86,28 @@ describe('store sections', () => {
     const { ordered, womenCare } = arrangeShopSections(shuffled)
     expect(ordered.map((c) => c.slug)).toEqual(['cold-flu', 'digestive', 'first-aid', 'skin-care', 'vitamins', 'hygiene', 'mother-baby', 'pain-fever'])
     expect(womenCare?.slug).toBe('womens-care')
+  })
+  it('uses the order saved from the admin panel, and the owner’s order when none is saved', () => {
+    const saved = [
+      { slug: 'cold-flu', sort_order: 3 }, { slug: 'vitamins', sort_order: 1 },
+      { slug: 'digestive', sort_order: 2 }, { slug: 'womens-care', sort_order: 1 },
+    ]
+    const { ordered, womenCare } = arrangeShopSections(saved)
+    expect(ordered.map((c) => c.slug)).toEqual(['vitamins', 'digestive', 'cold-flu'])
+    expect(womenCare?.slug).toBe('womens-care')
+    const unsaved = saved.map((c) => ({ ...c, sort_order: 0 }))
+    expect(arrangeShopSections(unsaved).ordered.map((c) => c.slug)).toEqual(['cold-flu', 'digestive', 'vitamins'])
+  })
+  it('lets only platform admins save an order, and never one with women’s care or repeats', () => {
+    expect(canManageShopSections({ roles: ['user'] })).toBe(false)
+    expect(canManageShopSections({ roles: [] })).toBe(false)
+    expect(canManageShopSections({ roles: ['admin'] })).toBe(true)
+    expect(normalizeSectionOrder(['vitamins', 'cold-flu'])).toEqual(['vitamins', 'cold-flu'])
+    expect(() => normalizeSectionOrder(['womens-care'])).toThrow()
+    expect(() => normalizeSectionOrder(['vitamins', 'vitamins'])).toThrow()
+    expect(() => normalizeSectionOrder([])).toThrow()
+    const server = read('src/lib/shop-sections.server.ts')
+    expect(server.indexOf('canManageShopSections(actor)')).toBeLessThan(server.indexOf('supabaseAdmin'))
   })
   it('puts the «كل الأقسام» filter first', () => {
     const shop = read('src/routes/shop.tsx')

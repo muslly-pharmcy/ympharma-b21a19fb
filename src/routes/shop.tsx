@@ -91,11 +91,11 @@ function ShopPage() {
   }
 
   return (
-    <div className="min-h-screen bg-background" dir="rtl">
+    <div className="min-h-screen bg-background dark:bg-slate-950" dir="rtl">
       <div className="mx-auto max-w-7xl space-y-6 px-4 py-8 pt-24 sm:px-6 lg:px-8">
         <header className="flex flex-col gap-2">
-          <h1 className="text-3xl font-bold text-gray-900">متجر صيدلية المصلي</h1>
-          <p className="text-sm text-gray-600">
+          <h1 className="text-3xl font-bold text-gray-900 dark:text-slate-50">متجر صيدلية المصلي</h1>
+          <p className="text-sm text-gray-600 dark:text-slate-300">
             {total > 0
               ? `${total.toLocaleString('ar-EG')} منتج في الكتالوج`
               : 'اكتشف منتجات موثوقة قابلة للتوصيل'}
@@ -107,7 +107,7 @@ function ShopPage() {
             e.preventDefault()
             setSearch({ q: q || undefined, page: 1 })
           }}
-          className="flex flex-col gap-3 rounded-2xl border border-gray-200 bg-white p-4 shadow-sm sm:flex-row"
+          className="flex flex-col gap-3 rounded-2xl border border-gray-200 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-slate-900 sm:flex-row"
         >
           <div className="relative flex-1">
             <Search className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
@@ -117,7 +117,7 @@ function ShopPage() {
               type="search"
               aria-label="ابحث في الكتالوج بالعربية أو الإنجليزية"
               placeholder="ابحث بالعربية أو English: الاسم، الماركة، أو الباركود…"
-              className="w-full rounded-xl border border-gray-200 bg-gray-50 py-2 pr-9 pl-3 text-sm outline-none focus:border-primary focus:bg-white"
+              className="w-full rounded-xl border border-gray-200 bg-gray-50 py-2 pr-9 pl-3 text-sm text-gray-900 outline-none placeholder:text-gray-500 focus:border-primary focus:bg-white dark:border-slate-600 dark:bg-slate-950 dark:text-slate-100 dark:placeholder:text-slate-400 dark:focus:bg-slate-950"
             />
           </div>
           <button
