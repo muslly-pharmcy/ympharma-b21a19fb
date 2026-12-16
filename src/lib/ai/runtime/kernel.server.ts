@@ -12,6 +12,7 @@
 //      audit to air_kernel_calls
 // The result is model-agnostic, policy-driven, observable, and reversible.
 import { generateText } from 'ai'
+import { requireKernelWriteReceipt } from './kernel-write-receipt'
 import { agentSkillDirective } from './agent-skill-catalog'
 import type { Actor } from '../../session.server'
 import { createLovableAiGatewayProvider } from '../gateway.server'
@@ -82,7 +83,7 @@ async function admin() {
 
 async function auditKernelCall(actor: Actor, call: KernelCall, allowed: boolean, extras: { policyKey?: string; deniedReason?: string; decision?: Record<string, unknown> }) {
   const sb = await admin()
-  await sb.from('air_kernel_calls').insert({
+  const receipt = await sb.from('air_kernel_calls').insert({
     organization_id: actor.organizationId,
     correlation_id: actor.correlationId,
     from_agent: call.fromAgent,
@@ -92,7 +93,8 @@ async function auditKernelCall(actor: Actor, call: KernelCall, allowed: boolean,
     decision: (extras.decision ?? {}) as never,
     policy_key: extras.policyKey ?? null,
     denied_reason: extras.deniedReason ?? null,
-  })
+  }).select('id').single()
+  requireKernelWriteReceipt(receipt, 'audit write')
 }
 
 async function loadAgent(agentKey: string): Promise<AgentRow> {
@@ -257,7 +259,7 @@ export async function dispatch(actor: Actor, req: KernelDispatchInput): Promise<
 
   // 8. Insert run
   const sb = await admin()
-  const { data: runIns, error: runErr } = await sb.from('air_runs').insert({
+  const runReceipt = await sb.from('air_runs').insert({
     organization_id: actor.organizationId,
     actor_user_id: actor.userId,
     agent_key: agent.key,
@@ -292,25 +294,24 @@ export async function dispatch(actor: Actor, req: KernelDispatchInput): Promise<
       requires_approval: needsApproval,
     } as never,
   }).select('id').single()
-  if (runErr) throw new Error(runErr.message)
-  const runId = runIns.id as string
-
-  let approvalId: string | null = null
-  if (needsApproval) {
-    approvalId = await requestApproval({
-      organizationId: actor.organizationId,
-      runId,
-      agentKey: agent.key,
-      actionKey: req.actionKey ?? `agent:${agent.key}`,
-      riskLevel,
-      reason: volition?.critique ?? intent.reason,
-      payload: { intent: intent.intent, tier, tools: toolsUsed },
-      requestedBy: actor.userId,
-      correlationId: actor.correlationId,
-    })
-  }
+  const runId = requireKernelWriteReceipt(runReceipt, 'run create')
 
   try {
+    let approvalId: string | null = null
+    if (needsApproval) {
+      approvalId = await requestApproval({
+        organizationId: actor.organizationId,
+        runId,
+        agentKey: agent.key,
+        actionKey: req.actionKey ?? `agent:${agent.key}`,
+        riskLevel,
+        reason: volition?.critique ?? intent.reason,
+        payload: { intent: intent.intent, tier, tools: toolsUsed },
+        requestedBy: actor.userId,
+        correlationId: actor.correlationId,
+      })
+    }
+
     const gateway = createLovableAiGatewayProvider(apiKey)
     const model = gateway(routed.model)
     const skill = agentSkillDirective(agent.key)
@@ -341,16 +342,8 @@ export async function dispatch(actor: Actor, req: KernelDispatchInput): Promise<
     // Exclude raw inputs and clinical exchanges from reusable learning memory.
     const learningInput = !intent.clinicalRisk ? safety.redactedInput : undefined
 
-    // 9. Persist run success + evaluation + budget settlement + audit + memory (if allowed)
+    // 9. Run existing settlement work before recording durable success.
     await Promise.all([
-      sb.from('air_runs').update({
-        status: 'success',
-        output,
-        prompt_tokens: usage?.inputTokens ?? null,
-        completion_tokens: usage?.outputTokens ?? null,
-        total_tokens: totalTokens,
-        latency_ms: latency,
-      }).eq('id', runId),
       recordEvaluation({
         organizationId: actor.organizationId,
         runId,
@@ -383,6 +376,16 @@ export async function dispatch(actor: Actor, req: KernelDispatchInput): Promise<
         : Promise.resolve(),
     ])
 
+    const successReceipt = await sb.from('air_runs').update({
+      status: 'success',
+      output,
+      prompt_tokens: usage?.inputTokens ?? null,
+      completion_tokens: usage?.outputTokens ?? null,
+      total_tokens: totalTokens,
+      latency_ms: latency,
+    }).eq('id', runId).eq('organization_id', actor.organizationId).eq('status', 'pending').select('id').single()
+    requireKernelWriteReceipt(successReceipt, 'run success', runId)
+
     return {
       runId,
       output,
@@ -406,8 +409,14 @@ export async function dispatch(actor: Actor, req: KernelDispatchInput): Promise<
 
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err)
-    await Promise.all([
-      sb.from('air_runs').update({ status: 'error', error_message: msg, latency_ms: Date.now() - t0 }).eq('id', runId),
+    // A cleanup failure must not conceal the original dispatch error.
+    const cleanup = await Promise.allSettled([
+      (async () => {
+        const failureReceipt = await sb.from('air_runs')
+          .update({ status: 'error', error_message: msg, latency_ms: Date.now() - t0 })
+          .eq('id', runId).eq('organization_id', actor.organizationId).eq('status', 'pending').select('id').single()
+        requireKernelWriteReceipt(failureReceipt, 'run failure', runId)
+      })(),
       recordEvaluation({
         organizationId: actor.organizationId,
         runId,
@@ -417,6 +426,9 @@ export async function dispatch(actor: Actor, req: KernelDispatchInput): Promise<
       }),
       auditKernelCall(actor, call, false, { deniedReason: msg }),
     ])
+    if (cleanup.some((result) => result.status === 'rejected')) {
+      console.error('[Kernel] failed dispatch cleanup not confirmed', { runId })
+    }
     const wrappedError = new Error(msg) as Error & { cause?: unknown }
     wrappedError.cause = err
     throw wrappedError
