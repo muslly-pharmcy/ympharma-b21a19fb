@@ -46,12 +46,15 @@ const INPUT_SCHEMAS = {
   search_products: z
     .object({
       query: searchText.optional(),
+      publicOnly: z.boolean().optional(),
       code: z.string().trim().min(1).max(80).optional(),
       supplier: z.string().trim().min(1).max(120).optional(),
       limit: boundedLimit(15, 50),
     })
     .strict()
-    .refine((value) => Boolean(value.query || value.code || value.supplier), {
+    .refine((value) => value.publicOnly
+      ? Boolean(value.query && !value.code && !value.supplier)
+      : Boolean(value.query || value.code || value.supplier), {
       message: 'query, code, or supplier is required',
     }),
   store_query: z.object({ productId: id }).strict(),
