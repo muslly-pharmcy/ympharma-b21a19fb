@@ -215,6 +215,18 @@ function ProductDetailPage() {
               )}
             </div>
 
+            <ProductAiGuide
+              key={productId}
+              productId={productId}
+              canMatch={
+                (Array.isArray(product.active_ingredients)
+                  ? product.active_ingredients.length > 0
+                  : typeof product.active_ingredients === 'string' && product.active_ingredients.trim().length > 0)
+                && Boolean(product.strength && product.dosage_form)
+              }
+              showReviewNotice={product.requires_prescription === true}
+            />
+
             <div className="rounded-2xl bg-primary/5 p-4">
               <p className="text-sm font-bold text-primary">اسأل عن السعر والتوفر</p>
               <p className="mt-2 text-xs leading-5 text-gray-600">يُؤكَّد سعر البيع الفعلي وتوفر الصنف مع الصيدلية عند مراجعة الطلب.</p>
@@ -280,11 +292,6 @@ function ProductDetailPage() {
               displayName={product.name_ar ?? product.name_en ?? 'المنتج'}
             />
 
-            <ProductAiGuide
-              productId={productId}
-              canMatch={Boolean(product.active_ingredients && product.strength && product.dosage_form)}
-              showReviewNotice={product.requires_prescription === true}
-            />
 
             <div className="grid grid-cols-1 gap-2 pt-2 sm:grid-cols-3">
               <Policy icon={Truck} title="موعد التوصيل" desc="يُؤكد حسب المنطقة والتوفر" />
