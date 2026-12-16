@@ -2,9 +2,11 @@ import { Link } from '@tanstack/react-router'
 import { Phone, Mail, MapPin, MessageCircle, Clock } from 'lucide-react'
 import { PHARMACY } from '@/shared/branding'
 import { GlassLogo } from '@/shared/components/GlassLogo'
+import { useAuth } from '@/context/AuthContext'
 
 export function Footer() {
   const year = new Date().getFullYear()
+  const { isAuthenticated } = useAuth()
   return (
     <footer className="mt-16 border-t border-gray-200/60 bg-white/70 backdrop-blur">
       <div className="max-w-[1920px] mx-auto px-4 md:px-8 py-10 grid gap-8 md:grid-cols-4">
@@ -26,7 +28,8 @@ export function Footer() {
             <li><Link to="/about" className="hover:text-primary">من نحن</Link></li>
             <li><Link to="/contact" className="hover:text-primary">تواصل معنا</Link></li>
             <li><Link to="/shop" search={{ page: 1 }} className="hover:text-primary">المتجر</Link></li>
-            <li><Link to="/medical-directory" className="hover:text-primary">الدليل الطبي</Link></li>
+            <li><Link to="/women-care" className="hover:text-primary">عناية المرأة</Link></li>
+            {isAuthenticated && <li><Link to="/medical-directory" className="hover:text-primary">الدليل الطبي</Link></li>}
             <li><Link to="/guides" className="hover:text-primary">الأدلة الدوائية</Link></li>
             <li><Link to="/tools" className="hover:text-primary">الأدوات الطبية</Link></li>
             <li><Link to="/delivery/aden" className="hover:text-primary">توصيل الأدوية في عدن</Link></li>

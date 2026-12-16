@@ -1,6 +1,6 @@
 import { Link, useRouterState } from '@tanstack/react-router'
 import { useQuery } from '@tanstack/react-query'
-import { Home, Store, ShoppingCart, FileImage, User } from 'lucide-react'
+import { Home, Store, ShoppingCart, FileImage, User, Sparkles } from 'lucide-react'
 import { listCart } from '@/lib/cart.functions'
 import { useAuth } from '@/context/AuthContext'
 
@@ -9,8 +9,15 @@ const ITEMS = [
   { to: '/shop', label: 'المتجر', icon: Store },
   { to: '/cart', label: 'السلة', icon: ShoppingCart },
   { to: '/request', label: 'طلب دواء', icon: FileImage },
-  { to: '/patient-profile', label: 'حسابي', icon: User },
 ] as const
+
+const ACCOUNT_ITEM = { to: '/patient-profile', label: 'حسابي', icon: User } as const
+const GUEST_ITEM = { to: '/women-care', label: 'عناية المرأة', icon: Sparkles } as const
+
+/** Guests never get an account tab: it would only lead to a sign-in screen. */
+export function bottomNavItems(isAuthenticated: boolean) {
+  return [...ITEMS, isAuthenticated ? ACCOUNT_ITEM : GUEST_ITEM] as const
+}
 
 /**
  * Customer-only mobile bottom nav. No admin, analytics or dispensing tabs —
@@ -46,7 +53,7 @@ export function BottomNav() {
       aria-label="التنقل الرئيسي"
     >
       <ul className="grid grid-cols-5">
-        {ITEMS.map(({ to, label, icon: Icon }) => {
+        {bottomNavItems(isAuthenticated).map(({ to, label, icon: Icon }) => {
           const active = to === '/' ? path === '/' : path.startsWith(to)
           return (
             <li key={to}>

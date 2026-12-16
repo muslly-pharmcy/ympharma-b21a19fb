@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
-import { WifiOff, ShoppingCart, Receipt, Home, RefreshCw } from 'lucide-react'
+import { WifiOff, Home, RefreshCw } from 'lucide-react'
 import almoslyLogo from '@/assets/almosly-logo-optimized.webp'
 
 export const Route = createFileRoute('/offline')({
@@ -39,30 +39,12 @@ function OfflinePage() {
             أنت الآن دون اتصال
           </h1>
           <p className="text-sm text-gray-600 md:text-base">
-            لا تقلق — يمكنك الاستمرار في استخدام أجزاء من التطبيق باستخدام
-            آخر بيانات محفوظة على جهازك. سنعيد المزامنة تلقائيًا عند عودة الإنترنت.
+            تصفح المتجر والاستفسار عبر واتساب والطلبات تحتاج اتصالًا بالإنترنت.
+            أعد المحاولة عند عودة الاتصال.
           </p>
         </div>
 
         <div className="grid gap-3 rounded-2xl border border-primary/20 bg-white/80 p-4 backdrop-blur md:grid-cols-2">
-          <OfflineTile
-            to="/cart"
-            icon={<ShoppingCart className="h-5 w-5" />}
-            title="سلة التسوق"
-            hint="عرض وتعديل المنتجات المضافة"
-          />
-          <OfflineTile
-            to="/orders"
-            icon={<Receipt className="h-5 w-5" />}
-            title="طلباتي السابقة"
-            hint="آخر حالة تم تحميلها"
-          />
-          <OfflineTile
-            to="/store"
-            icon={<ShoppingCart className="h-5 w-5" />}
-            title="متجر الأدوية"
-            hint="تصفح آخر المنتجات المخزنة"
-          />
           <OfflineTile
             to="/"
             icon={<Home className="h-5 w-5" />}
@@ -83,8 +65,7 @@ function OfflinePage() {
         </button>
 
         <p className="text-xs text-gray-500">
-          الميزات التي تحتاج تحديثًا فوريًا (تأكيد طلب جديد، دفع، رفع إيصال) ستعمل
-          فور عودة الإنترنت.
+          لا تُحفظ بيانات الحساب أو الطلبات أو المعلومات الصحية على الجهاز للعمل دون اتصال.
         </p>
       </div>
     </div>

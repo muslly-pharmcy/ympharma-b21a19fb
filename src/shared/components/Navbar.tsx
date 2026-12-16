@@ -8,8 +8,9 @@ import { listCart } from '@/lib/cart.functions'
 import { isCurrentUserAdmin } from '@/lib/admin-orders.functions'
 import almoslyLogo from '@/assets/almosly-logo-optimized.webp'
 import { GlassLogo } from '@/shared/components/GlassLogo'
+import { SectionsMenu } from '@/shared/components/SectionsMenu'
 import {
-  Sun, Moon, Bell, MessageSquare, LogOut, LogIn,
+  Sun, Moon, Bell, MessageSquare, LogOut,
   Stethoscope, Search, ShoppingCart, Store, ClipboardList, Gauge,
 } from 'lucide-react'
 import { useState } from 'react'
@@ -72,6 +73,7 @@ export default function Navbar() {
 
 
         <div className="hidden md:flex items-center gap-1 lg:gap-2">
+          {isAuthenticated && (
           <Link
             to="/medical-directory"
             className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-sm text-gray-700 hover:bg-primary/5 hover:text-primary transition-colors"
@@ -79,6 +81,7 @@ export default function Navbar() {
             <Stethoscope className="w-4 h-4" />
             <span>الدليل الطبي</span>
           </Link>
+          )}
           <Link
             to="/shop" search={{ page: 1 }}
             className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-sm text-gray-700 hover:bg-primary/5 hover:text-primary transition-colors"
@@ -86,6 +89,7 @@ export default function Navbar() {
             <Store className="w-4 h-4" />
             <span>المتجر</span>
           </Link>
+          {isAuthenticated && (
           <Link
             to="/catalog"
             search={{ page: 1 }}
@@ -94,6 +98,7 @@ export default function Navbar() {
             <Search className="w-4 h-4" />
             <span>الكتالوج</span>
           </Link>
+          )}
         </div>
 
         <div className="flex items-center gap-2">
@@ -169,13 +174,7 @@ export default function Navbar() {
               </div>
             </>
           ) : (
-            <Link
-              to="/auth"
-              className="flex items-center gap-2 px-4 py-2 rounded-xl bg-primary text-white text-sm font-medium hover:bg-primary/90"
-            >
-              <LogIn className="w-4 h-4" />
-              <span>تسجيل الدخول</span>
-            </Link>
+            <SectionsMenu />
           )}
         </div>
       </div>
