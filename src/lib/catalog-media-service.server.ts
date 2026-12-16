@@ -5,6 +5,8 @@ import {
   PRODUCT_IMAGE_BUCKET,
   PRODUCT_IMAGE_MAX_BYTES,
   PRODUCT_IMAGE_MIME_TYPES,
+  AI_ILLUSTRATION_PREFIX,
+  isIllustrativeCatalogMedia,
   validateProductImage,
 } from './catalog-media-policy'
 
@@ -47,16 +49,21 @@ async function authorizeUpload(context: CatalogMediaContext, productId: string) 
   return { ...authorization, canReview }
 }
 
-type ImageInput = { productId: string; storagePath: string; bucket?: string; kind: 'primary' | 'gallery' | 'thumbnail'; altText?: string | null }
+type ImageInput = { productId: string; storagePath: string; bucket?: string; kind: 'primary' | 'gallery' | 'thumbnail'; altText?: string | null; origin?: 'ai_illustration' }
 async function insertMedia(context: CatalogMediaContext, data: ImageInput, canReview: boolean, file?: Blob) {
-  const status = canReview ? 'approved' as const : 'pending' as const
+  const metadata = {
+    ...(data.altText ? { alt_text: data.altText } : {}),
+    ...(data.origin === 'ai_illustration' ? { media_origin: 'ai_illustration' } : {}),
+  }
+  const approve = canReview && !isIllustrativeCatalogMedia({ storage_path: data.storagePath, metadata })
+  const status = approve ? 'approved' as const : 'pending' as const
   const { data: inserted, error } = await context.supabase.from('catalog_product_media').insert({
     product_id: data.productId, storage_bucket: data.bucket ?? PRODUCT_IMAGE_BUCKET,
     storage_path: data.storagePath, kind: data.kind, status,
     uploaded_by: context.userId,
-    reviewed_by: canReview ? context.userId : null,
-    reviewed_at: canReview ? new Date().toISOString() : null,
-    metadata: data.altText ? { alt_text: data.altText } : {},
+    reviewed_by: approve ? context.userId : null,
+    reviewed_at: approve ? new Date().toISOString() : null,
+    metadata,
     ...(file ? { bytes: file.size, mime: file.type } : {}),
   }).select('id').single()
   if (error || !inserted) throw new Error(error?.message ?? 'لم يتم تسجيل الصورة')
@@ -65,6 +72,9 @@ async function insertMedia(context: CatalogMediaContext, data: ImageInput, canRe
 
 export async function registerCatalogImage(context: CatalogMediaContext, data: ImageInput) {
   assertCatalogMediaReference(data.productId, data.bucket ?? PRODUCT_IMAGE_BUCKET, data.storagePath)
+  if (isIllustrativeCatalogMedia({ storage_path: data.storagePath })) {
+    throw new Error('لا يُعاد تسجيل الرسم المولّد كصورة العبوة الأصلية')
+  }
   const { canReview } = await authorizeUpload(context, data.productId)
   const object = await validateStoredCatalogImage(data.bucket ?? PRODUCT_IMAGE_BUCKET, data.storagePath)
   return insertMedia(context, data, canReview, object)
@@ -87,11 +97,12 @@ async function validateStoredCatalogImage(bucketName: string, storagePath: strin
 
 export async function approveCatalogImage(context: CatalogMediaContext, mediaId: string) {
   const { data: media, error } = await context.supabase.from('catalog_product_media')
-    .select('id, product_id, storage_bucket, storage_path, status').eq('id', mediaId).maybeSingle()
+    .select('id, product_id, storage_bucket, storage_path, status, metadata').eq('id', mediaId).maybeSingle()
   if (error) throw new Error(error.message)
   if (!media) throw new Error('الصورة غير موجودة')
   const { product } = await authorizeCatalogProduct(context, media.product_id, true)
   if (!await canReviewCatalogImages(context, product.organization_id!)) throw new Error('لا تملك صلاحية اعتماد صور المنتجات')
+  if (isIllustrativeCatalogMedia(media)) throw new Error('الرسم المولّد ليس صورة عبوة قابلة للاعتماد')
   if (media.status !== 'pending') throw new Error('الصورة ليست بانتظار المراجعة')
   assertCatalogMediaReference(media.product_id, media.storage_bucket, media.storage_path)
   await validateStoredCatalogImage(media.storage_bucket, media.storage_path)
@@ -110,7 +121,7 @@ function storageStatus(error: unknown): number {
 }
 
 export async function uploadCatalogImage(context: CatalogMediaContext, input: {
-  productId: string; kind: ImageInput['kind']; altText?: string | null; file: Blob
+  productId: string; kind: ImageInput['kind']; altText?: string | null; file: Blob; origin?: 'ai_illustration'
 }) {
   const { canReview } = await authorizeUpload(context, input.productId)
   const format = await validateProductImage(input.file)
@@ -127,7 +138,8 @@ export async function uploadCatalogImage(context: CatalogMediaContext, input: {
     bucketError = reread.error
   }
   if (bucketError || !bucket || bucket.public) throw new Error('حاوية صور المنتجات الخاصة غير جاهزة')
-  const storagePath = `${input.productId}/${crypto.randomUUID()}.${format.extension}`
+  const prefix = input.origin === 'ai_illustration' ? AI_ILLUSTRATION_PREFIX : ''
+  const storagePath = `${input.productId}/${prefix}${crypto.randomUUID()}.${format.extension}`
   assertCatalogMediaReference(input.productId, PRODUCT_IMAGE_BUCKET, storagePath)
   const { error: uploadError } = await storage.from(PRODUCT_IMAGE_BUCKET).upload(storagePath, input.file, {
     upsert: false, contentType: format.mime, cacheControl: '900',

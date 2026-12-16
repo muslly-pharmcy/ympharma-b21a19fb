@@ -147,7 +147,7 @@ export const generateProductImages = createServerFn({ method: 'POST' })
 
         const image = new Blob([Uint8Array.from(bytes).buffer], { type: 'image/png' })
         const uploaded = await uploadCatalogImage(context, {
-          productId: p.id, file: image, kind: 'primary', altText: 'تصور توضيحي مولّد بالذكاء الاصطناعي للمنتج',
+          productId: p.id, file: image, kind: 'thumbnail', origin: 'ai_illustration', altText: 'تصور توضيحي مولّد بالذكاء الاصطناعي للمنتج',
         })
         results.push({ productId: p.id, ok: true, status: uploaded.status })
       } catch (e) {
