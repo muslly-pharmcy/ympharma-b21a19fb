@@ -1,58 +1,72 @@
 import { useQuery } from '@tanstack/react-query'
 import { useServerFn } from '@tanstack/react-start'
-import { Sparkles, Loader2 } from 'lucide-react'
+import { BookOpen, Loader2 } from 'lucide-react'
 import { getProductAiGuide } from '@/lib/ai/gemini-product-descriptions.functions'
 
 const SECTIONS = [
-  { key: 'indications', label: 'دواعي الاستخدام' },
-  { key: 'dosage', label: 'الجرعة وطريقة الاستعمال' },
+  { key: 'indications', label: 'الاستخدامات الواردة في المرجع' },
+  { key: 'dosage', label: 'الجرعة وطريقة الاستعمال الواردتان في المرجع' },
+  { key: 'interactions', label: 'التداخلات والتحذيرات المذكورة في المرجع' },
   { key: 'ingredients', label: 'المكوّنات' },
-  { key: 'benefits', label: 'الفوائد' },
   { key: 'precautions', label: 'تحذيرات واحتياطات' },
 ] as const
 
-export function ProductAiGuide({ productId }: { productId: string }) {
+interface Props {
+  productId: string
+  canMatch: boolean
+  showReviewNotice: boolean
+}
+
+export function ProductAiGuide({ productId, canMatch, showReviewNotice }: Props) {
   const fn = useServerFn(getProductAiGuide)
   const { data, isLoading } = useQuery({
-    queryKey: ['storefront', 'product', productId, 'ai-guide'],
+    queryKey: ['storefront', 'product', productId, 'reviewed-medication-guide'],
     queryFn: () => fn({ data: { productId } }),
-    staleTime: 60 * 60_000,
+    enabled: canMatch,
+    staleTime: 10 * 60_000,
   })
 
   if (isLoading) {
     return (
-      <div className="flex items-center gap-2 rounded-2xl bg-gray-50 p-4 text-sm text-gray-500">
-        <Loader2 className="h-4 w-4 animate-spin" /> جارٍ تحضير الدليل الدوائي…
+      <p role="status" className="flex items-center gap-2 rounded-2xl bg-muted p-4 text-sm text-muted-foreground">
+        <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> جارٍ التحقق من توفر نشرة مطابقة…
+      </p>
+    )
+  }
+  if (!data) {
+    if (!showReviewNotice) return null
+    return (
+      <div className="rounded-2xl border border-border bg-muted p-4 text-sm text-muted-foreground">
+        لا توجد نشرة مطابقة راجعها الصيدلي لهذا الصنف بعد. اسأل الصيدلي عن الجرعة وطريقة الاستخدام والتداخلات قبل الاستعمال.
       </div>
     )
   }
-  if (!data) return null
 
   return (
-    <div className="space-y-3 rounded-2xl border border-primary/15 bg-primary/5 p-4">
+    <section className="space-y-3 rounded-2xl border border-primary/15 bg-primary/5 p-4">
       <h2 className="flex items-center gap-2 text-sm font-bold text-primary">
-        <Sparkles className="h-4 w-4" /> الدليل الدوائي
+        <BookOpen className="h-4 w-4" aria-hidden="true" /> دليل الدواء المراجع
       </h2>
-      {data.summary && (
-        <p className="text-sm leading-6 text-gray-700">{data.summary}</p>
-      )}
+      <p className="text-sm leading-6 text-foreground">{data.summary}</p>
       {SECTIONS.map(({ key, label }) => {
         const items = data[key]
-        if (!items || items.length === 0) return null
+        if (!items.length) return null
         return (
           <div key={key}>
-            <h3 className="text-xs font-semibold text-gray-900">{label}</h3>
-            <ul className="mt-1 list-disc space-y-1 pr-5 text-sm leading-6 text-gray-700">
-              {items.map((it, i) => (
-                <li key={i}>{it}</li>
-              ))}
+            <h3 className="text-xs font-semibold text-foreground">{label}</h3>
+            <ul className="mt-1 list-disc space-y-1 ps-5 text-sm leading-6 text-muted-foreground">
+              {items.map((item, i) => <li key={i}>{item}</li>)}
             </ul>
           </div>
         )
       })}
-      <p className="text-[11px] text-gray-500">
-        هذه المعلومات إرشادية ولا تُغني عن استشارة الطبيب أو الصيدلي.
+      {data.interactions.length === 0 && (
+        <p className="text-xs text-muted-foreground">عدم عرض تداخلات هنا لا يعني عدم وجودها. اسأل الصيدلي عن أدويتك الأخرى.</p>
+      )}
+      <p className="text-xs leading-6 text-muted-foreground">
+        هذه معلومات من النشرة، وليست جرعة شخصية. آخر مراجعة: <time dateTime={data.reviewedOn} dir="ltr">{data.reviewedOn}</time>.{' '}
+        <a className="font-semibold text-primary underline" href={data.sourceUrl} target="_blank" rel="noopener noreferrer">اقرأ المرجع</a>.
       </p>
-    </div>
+    </section>
   )
 }

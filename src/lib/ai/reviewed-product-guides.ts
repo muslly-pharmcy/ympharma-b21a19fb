@@ -1,0 +1,6 @@
+import type { ReviewedGuide } from './product-guide-policy'
+
+// Add a record only after a pharmacist verifies the actual product, label
+// version, formulation, strength, administration route and Arabic copy.
+// Do not populate this from model output, public metadata or product names.
+export const REVIEWED_PRODUCT_GUIDES: readonly ReviewedGuide[] = []

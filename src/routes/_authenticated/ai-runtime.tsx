@@ -1,7 +1,8 @@
 import { createFileRoute, useRouter } from '@tanstack/react-router'
 import { useQuery, useMutation } from '@tanstack/react-query'
 import { useServerFn } from '@tanstack/react-start'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
+import { agentSkill, proposeSkillRevision, proposalAfterConsecutiveFailures } from '@/lib/ai/runtime/agent-skill-catalog'
 import { invokeAgent, listAgents, listRuns } from '@/lib/ai.functions'
 
 export const Route = createFileRoute('/_authenticated/ai-runtime')({
@@ -24,6 +25,9 @@ function AiRuntimePage() {
   const [selected, setSelected] = useState<string>('')
   const [input, setInput] = useState('')
   const [productQuery, setProductQuery] = useState('')
+  const [skillProposal, setSkillProposal] = useState<ReturnType<typeof proposeSkillRevision>>(null)
+
+  const recentFailures = useRef(new Map<string, number>())
 
   const currentKey = selected || agents[0]?.key || ''
   const current = agents.find((a) => a.key === currentKey)
@@ -37,7 +41,14 @@ function AiRuntimePage() {
       }
       return invoke({ data: { agentKey: currentKey, input, toolInputs } })
     },
+    onError: () => {
+      const count = (recentFailures.current.get(currentKey) ?? 0) + 1
+      recentFailures.current.set(currentKey, count)
+      const suggestion = proposalAfterConsecutiveFailures(currentKey, count)
+      if (suggestion) setSkillProposal(suggestion)
+    },
     onSuccess: () => {
+      recentFailures.current.delete(currentKey)
       runsQ.refetch()
       router.invalidate()
     },
@@ -61,7 +72,7 @@ function AiRuntimePage() {
             <span className="text-sm text-slate-300">الوكيل</span>
             <select
               value={currentKey}
-              onChange={(e) => setSelected(e.target.value)}
+              onChange={(e) => { setSelected(e.target.value); setSkillProposal(null) }}
               className="w-full rounded-lg bg-slate-800/70 border border-white/10 px-3 py-2"
             >
               {agents.map((a) => (
@@ -75,6 +86,33 @@ function AiRuntimePage() {
               </p>
             )}
           </label>
+
+          {agentSkill(currentKey) && (
+            <section className="space-y-2 rounded-xl border border-white/10 p-3" aria-label="مهارة الوكيل">
+              <p className="text-sm">{agentSkill(currentKey)?.purpose}</p>
+              <label className="block text-xs text-slate-300">
+                إنشاء مسودة تطوير للمهارة
+                <select
+                  value=""
+                  onChange={(e) => setSkillProposal(proposeSkillRevision(currentKey, e.target.value))}
+                  className="mt-1 w-full rounded-lg border border-white/10 bg-slate-800/70 px-3 py-2"
+                >
+                  <option value="" disabled>اختر المشكلة التي تكررت</option>
+                  <option value="missing_source">غياب مصدر</option>
+                  <option value="unknown_outcome">نتيجة غير محسومة</option>
+                  <option value="access_denied">رفض صلاحية</option>
+                  <option value="field_mismatch">اختلاف حقول</option>
+                </select>
+              </label>
+              {skillProposal && skillProposal.profileId === agentSkill(currentKey)?.id && (
+                <div role="status" className="space-y-1 text-xs text-slate-300">
+                  <p>مسودة للمراجعة فقط. لم تُثبت ولم تتغير صلاحيات الوكيل.</p>
+                  <p>{skillProposal.rule}</p>
+                  <ul className="list-disc ps-4">{skillProposal.tests.map((check) => <li key={check}>{check}</li>)}</ul>
+                </div>
+              )}
+            </section>
+          )}
 
           {usesProductSearch && (
             <label className="block space-y-2">
