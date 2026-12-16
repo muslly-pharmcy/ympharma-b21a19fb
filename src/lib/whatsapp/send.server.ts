@@ -18,6 +18,7 @@ const DEFAULT_PHONE_NUMBER_ID = '1261889173677539'
 export interface WhatsAppSendResult {
   ok: boolean
   messageId?: string
+  outcome?: 'accepted_by_provider' | 'rejected' | 'unknown'
   to?: string
   error?: string
   code?: string
@@ -67,43 +68,49 @@ async function post(body: Record<string, unknown>): Promise<WhatsAppSendResult> 
   }
   const url = `https://graph.facebook.com/${GRAPH_VERSION}/${cfg.phoneNumberId}/messages`
 
-  for (let attempt = 0; attempt < 2; attempt += 1) {
-    const controller = new AbortController()
-    const timer = setTimeout(() => controller.abort(), TIMEOUT_MS)
-    try {
-      const res = await fetch(url, {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${cfg.token}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(body),
-        signal: controller.signal,
-      })
-      const json: unknown = await res.json().catch(() => ({}))
-      if (res.ok) {
-        const id = (json as { messages?: Array<{ id?: string }> })?.messages?.[0]?.id
-        return { ok: true, messageId: id, to: String(body['to'] ?? '') }
-      }
-      const classified = classify(res.status, json)
-      // Retry once on transient upstream/rate errors only.
-      if (attempt === 0 && (res.status >= 500 || res.status === 429)) continue
-      console.error('[whatsapp:send] failed', { status: res.status, code: classified.code })
-      return { ok: false, ...classified }
-    } catch (e) {
-      const aborted = e instanceof Error && e.name === 'AbortError'
-      if (attempt === 0) continue
-      console.error('[whatsapp:send] network error', { aborted })
-      return {
-        ok: false,
-        error: aborted ? 'انتهت مهلة الاتصال بخدمة واتساب.' : 'تعذر الاتصال بخدمة واتساب.',
-        code: aborted ? 'timeout' : 'network',
-      }
-    } finally {
-      clearTimeout(timer)
+  // A POST may have reached Meta even when no response was received. Do not retry
+  // here; an operator/reconciler must check the event before an authorized retry.
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS)
+  try {
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${cfg.token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(body),
+      signal: controller.signal,
+    })
+    const json: unknown = await res.json().catch(() => null)
+    if (res.ok) {
+      const id = (json as { messages?: Array<{ id?: unknown }> } | null)?.messages?.[0]?.id
+      if (typeof id !== 'string' || !id.trim()) return unknownOutcome()
+      return { ok: true, messageId: id, to: String(body['to'] ?? ''), outcome: 'accepted_by_provider' }
     }
+    if (res.status >= 500 || res.status === 408) {
+      console.error('[whatsapp:send] provider outcome unknown', { status: res.status })
+      return unknownOutcome()
+    }
+    const classified = classify(res.status, json)
+    console.error('[whatsapp:send] rejected', { status: res.status, code: classified.code })
+    return { ok: false, ...classified, outcome: 'rejected' }
+  } catch (error) {
+    const aborted = error instanceof Error && error.name === 'AbortError'
+    console.error('[whatsapp:send] provider outcome unknown', { aborted })
+    return unknownOutcome()
+  } finally {
+    clearTimeout(timer)
   }
-  return { ok: false, error: 'تعذر إرسال الرسالة.', code: 'unknown' }
+}
+
+function unknownOutcome(): WhatsAppSendResult {
+  return {
+    ok: false,
+    error: 'لم يتأكد قبول الرسالة. راجع سجل واتساب قبل إعادة المحاولة حتى لا تتكرر.',
+    code: 'outcome_unknown',
+    outcome: 'unknown',
+  }
 }
 
 /** Send a free-form text message (valid inside the 24h customer service window). */
