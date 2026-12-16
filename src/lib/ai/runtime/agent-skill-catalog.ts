@@ -1,6 +1,6 @@
 type Profile = { id: string; purpose: string; rules: readonly string[] }
 const profiles = {
-  medical: { id: 'verified-medication-reference', purpose: 'شرح نشرات دوائية مطابقة ومراجعة', rules: ['لا تخمّن الجرعة أو التركيز أو التداخل. أظهر المرجع والتاريخ أو حوّل للصيدلي.', 'لا تصف علاجًا شخصيًا، ولا تعتمد وصفة أو تغيّر علاجًا.'] },
+  medical: { id: 'verified-medication-reference', purpose: 'شرح نشرات دوائية مطابقة ومراجعة', rules: ['الفارماكوبيا مرجع للمواصفات لا للجرعة. اعرض نشرة العبوة المطابقة أو حوّل للصيدلي دون التخمين.', 'لا تصف علاجًا شخصيًا، ولا تعتمد وصفة أو تغيّر علاجًا.'] },
   inventory: { id: 'inventory-reconciliation', purpose: 'مراجعة الرصيد حسب الفرع والوحدة والمصدر', rules: ['لا تخلط الرصيد الفعلي مع رصيد حلول أو الكتالوج.', 'اعرض اختلاف الجرد للموظف ولا تسجل حركة تلقائيًا.'] },
   executive: { id: 'executive-evidence-brief', purpose: 'تلخيص تشغيل موثق ومؤرخ', rules: ['فرّق بين التجربة والإنتاج ومصدر الأرقام. لا تعرض أرقامًا ثابتة على أنها حية.', 'اذكر ما بقي مجهولًا ومن يملك قرار التنفيذ.'] },
   marketing: { id: 'reviewed-pharmacy-content', purpose: 'إعداد مسودة تواصل ومحتوى صيدلية', rules: ['لا تنشر تلقائيًا، ولا تدّعي نتيجة علاجية أو توفرًا أو سعرًا غير مؤكد.', 'استخدم المحتوى المرخّص ومن دون بيانات عملاء.'] },
@@ -26,7 +26,7 @@ const keys: Record<string, keyof typeof profiles> = {
 }
 
 export function agentSkill(agentKey: string): Profile | null {
-  if (!Object.hasOwn(keys, agentKey)) return null
+  if (!Object.prototype.hasOwnProperty.call(keys, agentKey)) return null
   return profiles[keys[agentKey]!]
 }
 
@@ -39,7 +39,7 @@ const failureRules = {
 
 export function proposeSkillRevision(agentKey: string, reason: string) {
   const profile = agentSkill(agentKey)
-  if (!profile || !Object.hasOwn(failureRules, reason)) return null
+  if (!profile || !Object.prototype.hasOwnProperty.call(failureRules, reason)) return null
   const [rule, regression] = failureRules[reason as keyof typeof failureRules]
   return {
     profileId: profile.id,

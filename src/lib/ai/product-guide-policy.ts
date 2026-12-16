@@ -7,6 +7,13 @@ export interface PublicGuideProduct {
   dosage_form: string | null
 }
 
+export interface CompendialReference {
+  standard: 'WHO_PH_INT' | 'USP_NF'
+  edition: string
+  monograph: string
+  url: string
+}
+
 export interface ReviewedGuide {
   productId: string
   ingredient: string
@@ -15,6 +22,7 @@ export interface ReviewedGuide {
   reviewedBy: string
   reviewedOn: string
   sourceUrl: string
+  compendialReference?: CompendialReference
   summary: string
   dosage: readonly string[]
   interactions: readonly string[]
@@ -48,6 +56,22 @@ function allowedReference(raw: string): boolean {
   }
 }
 
+function reviewedCompendialReference(ref: CompendialReference | undefined) {
+  if (!ref?.edition.trim() || !ref.monograph.trim()) return null
+  try {
+    const url = new URL(ref.url)
+    if (url.protocol !== 'https:' || url.username || url.password || url.port) return null
+    const who = ref.standard === 'WHO_PH_INT' &&
+      ((url.hostname === 'digicollections.net' && url.pathname.startsWith('/phint/')) ||
+        (url.hostname === 'www.who.int' && url.pathname.includes('/international-pharmacopoeia')))
+    const usp = ref.standard === 'USP_NF' && url.hostname === 'doi.usp.org' && url.pathname.startsWith('/USPNF/')
+    if (!who && !usp) return null
+    return { standard: ref.standard, edition: ref.edition, monograph: ref.monograph, url: url.href }
+  } catch {
+    return null
+  }
+}
+
 export function resolveReviewedGuide(product: PublicGuideProduct, records: readonly ReviewedGuide[]) {
   if (product.is_public !== true || product.status !== 'approved') return null
   const ingredient = normalizeIngredient(product.active_ingredients)
@@ -73,5 +97,6 @@ export function resolveReviewedGuide(product: PublicGuideProduct, records: reado
     ingredients: [...(row.ingredients ?? [])],
     reviewedOn: row.reviewedOn,
     sourceUrl: row.sourceUrl,
+    compendialReference: reviewedCompendialReference(row.compendialReference),
   }
 }

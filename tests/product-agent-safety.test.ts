@@ -23,3 +23,13 @@ test('repeated execution failure yields only a review draft', () => {
   assert.equal(proposal.canDeploy, false)
   assert.deepEqual(proposal.addedCapabilities, [])
 })
+
+test('pharmacopoeia is shown separately and never substitutes for the clinical label', () => {
+  const reference = { standard: 'WHO_PH_INT' as const, edition: 'fixture', monograph: 'test monograph', url: 'https://digicollections.net/phint/en/fixture' }
+  const ready = resolveReviewedGuide(product, [{ ...review, compendialReference: reference }])
+  assert.equal(ready?.compendialReference?.standard, 'WHO_PH_INT')
+  assert.equal(ready?.sourceUrl, review.sourceUrl)
+  assert.equal(resolveReviewedGuide(product, [{ ...review, sourceUrl: reference.url, compendialReference: reference }]), null)
+  const wrong = { ...reference, url: 'https://digicollections.net/unrelated/monograph' }
+  assert.equal(resolveReviewedGuide(product, [{ ...review, compendialReference: wrong }])?.compendialReference, null)
+})
