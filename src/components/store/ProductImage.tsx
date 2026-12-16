@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Pill } from 'lucide-react'
+import { Image as ImageIcon, Pill } from 'lucide-react'
 import {
   bucketGradient,
   buildSrcSet,
@@ -17,6 +17,11 @@ interface ProductImageProps {
   priority?: boolean
   /** Responsive sizes hint; defaults tuned for the 2-up mobile product grid. */
   sizes?: string
+  /**
+   * Show only the product's own approved photo. Without one, render a neutral
+   * placeholder instead of a stock photo that could pass for another product.
+   */
+  approvedOnly?: boolean
 }
 
 /**
@@ -31,13 +36,27 @@ export function ProductImage({
   rounded = 'rounded-3xl',
   priority = false,
   sizes = '(max-width: 640px) 45vw, (max-width: 1024px) 30vw, 240px',
+  approvedOnly = false,
 }: ProductImageProps) {
+  const approved = /^https?:\/\//i.test(product.primary_image_url ?? '') ? product.primary_image_url : null
   const resolved = useMemo(() => resolveProductImage(product), [product])
   const src = useMemo(() => lowBandwidthSrc(resolved), [resolved])
   const srcSet = useMemo(() => buildSrcSet(resolved), [resolved])
   const bucket = useMemo(() => resolveBucket(product), [product])
   const [loaded, setLoaded] = useState(false)
   const [failed, setFailed] = useState(false)
+
+  if (approvedOnly && (!approved || failed)) {
+    return (
+      <div
+        data-testid="neutral-product-image"
+        className={`flex flex-col items-center justify-center gap-2 bg-slate-100 p-4 text-center text-slate-600 dark:bg-slate-800 dark:text-slate-300 ${rounded} ${className}`}
+      >
+        <ImageIcon aria-hidden="true" className="h-8 w-8 opacity-60" />
+        <span className="text-[11px] font-medium">لا توجد صورة معتمدة بعد</span>
+      </div>
+    )
+  }
 
   return (
     <div

@@ -6,6 +6,7 @@ import {
   MAX_INQUIRY_NAMES,
   VERIFIED_BRANCH_INBOXES,
 } from '../src/lib/guest-inquiry'
+import { arrangeShopSections } from '../src/lib/shop-sections'
 import { publicCatalogSearchTerms } from '../src/lib/public-catalog-search'
 import { PHARMACY } from '../src/shared/branding'
 
@@ -50,24 +51,48 @@ describe('guest path surfaces', () => {
     expect(women).toContain('مراجعة صيدلي')
     expect(women).not.toMatch(/ر\.ي|ريال|YER|\$\d|مضمون|guaranteed|\/checkout|\/product\//i)
   })
-  it('the store links to women’s care and falls back to asking about availability', () => {
+  it('the store links to women’s care and never claims availability', () => {
     expect(shop).toContain('to="/women-care"')
-    expect(shop).toContain('اسأل عن التوفر')
     expect(shop).not.toMatch(/متوفر الآن|in stock/i)
   })
   it('lets a guest ask about one product from the store without the cart, price or checkout', () => {
     expect(shop).toContain('guestInquiryUrl([product.name_ar])')
-    expect(shop).toContain('product.requires_prescription === false && (')
+    expect(shop).toContain('needsPrescription ? (')
     expect(shop).not.toMatch(/\/checkout|sbdma|unit_price|selling_price/)
   })
   it('asks about price and availability on store cards, which show no numeric price', () => {
     const card = shop.slice(shop.indexOf('function ProductCard('), shop.indexOf('function Pagination('))
-    expect(card).toContain('اسألي عن السعر والتوفر على واتساب')
-    expect(card).toContain("aria-label={'اسألي عن السعر والتوفر: ' + product.name_ar + ' على واتساب'}")
-    expect(card).not.toContain('اسألي عن التوفر على واتساب')
+    const label = 'اسأل عن السعر والتوفر عبر واتساب'
+    // One clear button: the wording appears once, with no repeated price or availability badges.
+    expect(card.split(label).length - 1).toBe(1)
+    expect(card).toContain("aria-label={'اسأل عن السعر والتوفر: ' + product.name_ar + ' عبر واتساب'}")
+    expect(card).not.toMatch(/اسألي|اسأل عن السعر\n|اسأل عن التوفر\n/)
+    expect(card.match(/<a\b/g)?.length).toBe(1)
+    expect(card).toContain('approvedOnly')
     // No price field, official reference price or cost is read on the card, and the draft stays names-only.
     expect(card).not.toMatch(/price|cost|insurance|ر\.ي|YER|toLocaleString|\$\{?product\.(?!id|name_ar|name_en|brand|strength|requires_prescription)/i)
     expect(buildGuestInquiryText(['بانادول'])).toBe('مرحبًا، أستفسر عن توفر الأصناف التالية:\n- بانادول')
+  })
+})
+
+describe('store sections', () => {
+  const cat = (slug: string) => ({ slug })
+  it('shows the owner’s eight sections in order and keeps women’s care separate', () => {
+    const shuffled = ['general', 'pain-fever', 'womens-care', 'vitamins', 'first-aid', 'cold-flu', 'mother-baby', 'digestive', 'skin-care', 'hygiene'].map(cat)
+    const { ordered, womenCare } = arrangeShopSections(shuffled)
+    expect(ordered.map((c) => c.slug)).toEqual(['cold-flu', 'digestive', 'first-aid', 'skin-care', 'vitamins', 'hygiene', 'mother-baby', 'pain-fever'])
+    expect(womenCare?.slug).toBe('womens-care')
+  })
+  it('puts the «كل الأقسام» filter first', () => {
+    const shop = read('src/routes/shop.tsx')
+    const nav = shop.slice(shop.indexOf('aria-label="أقسام المتجر"'))
+    expect(nav.indexOf('كل الأقسام')).toBeGreaterThan(-1)
+    expect(nav.indexOf('كل الأقسام')).toBeLessThan(nav.indexOf('sections.ordered.map'))
+  })
+  it('never substitutes a stock photo when a product has no approved image', () => {
+    const image = read('src/components/store/ProductImage.tsx')
+    expect(image).toContain('if (approvedOnly && (!approved || failed))')
+    expect(image.indexOf('if (approvedOnly')).toBeLessThan(image.indexOf('<img'))
   })
 })
 

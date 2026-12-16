@@ -1,12 +1,13 @@
 import { ProductImage } from '@/components/store/ProductImage'
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Search, ShoppingCart, Lock, PackageSearch } from 'lucide-react'
+import { Search, Lock, MessageCircle, PackageSearch } from 'lucide-react'
 import { z } from 'zod'
 import { listProducts, listCategories } from '@/lib/catalog.functions'
 import { PRODUCT_IMAGE_REFRESH_MS } from '@/lib/public-query-cache'
 import { guestInquiryUrl } from '@/lib/guest-inquiry'
+import { arrangeShopSections } from '@/lib/shop-sections'
 import type { CatalogProduct } from '@/domain/catalog/schemas'
 import {
   EmptyState as SharedEmptyState,
@@ -80,6 +81,7 @@ function ShopPage() {
     initialData: initial.categories,
   })
 
+  const sections = arrangeShopSections(categories)
   const products = data?.items ?? []
   const total = data?.total ?? 0
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE))
@@ -100,13 +102,6 @@ function ShopPage() {
           </p>
         </header>
 
-        <Link
-          to="/women-care"
-          className="inline-flex w-fit items-center gap-2 rounded-xl border border-primary/25 bg-white px-4 py-2 text-sm font-bold text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-        >
-          قسم العناية للنساء — بشرة وشعر وعناية شخصية
-        </Link>
-
         <form
           onSubmit={(e) => {
             e.preventDefault()
@@ -125,18 +120,6 @@ function ShopPage() {
               className="w-full rounded-xl border border-gray-200 bg-gray-50 py-2 pr-9 pl-3 text-sm outline-none focus:border-primary focus:bg-white"
             />
           </div>
-          <select
-            value={search.cat ?? ''}
-            onChange={(e) => setSearch({ cat: e.target.value || undefined, page: 1 })}
-            className="rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 text-sm outline-none focus:border-primary"
-          >
-            <option value="">جميع الفئات</option>
-            {categories.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name_ar}
-              </option>
-            ))}
-          </select>
           <button
             type="submit"
             className="rounded-xl bg-primary px-5 py-2 text-sm font-medium text-white shadow-sm hover:opacity-90"
@@ -144,6 +127,40 @@ function ShopPage() {
             بحث
           </button>
         </form>
+
+        <nav aria-label="أقسام المتجر" className="space-y-3">
+          <ul className="flex flex-wrap gap-2">
+            <li>
+              <SectionChip active={!search.cat} onSelect={() => setSearch({ cat: undefined, page: 1 })}>
+                كل الأقسام
+              </SectionChip>
+            </li>
+            {sections.ordered.map((c) => (
+              <li key={c.id}>
+                <SectionChip active={search.cat === c.id} onSelect={() => setSearch({ cat: c.id, page: 1 })}>
+                  {c.name_ar}
+                </SectionChip>
+              </li>
+            ))}
+          </ul>
+          <div className="flex flex-wrap items-center gap-2 border-t border-primary/15 pt-3">
+            <span className="text-xs font-semibold text-gray-600 dark:text-slate-300">قسم مستقل:</span>
+            {sections.womenCare && (
+              <SectionChip
+                active={search.cat === sections.womenCare.id}
+                onSelect={() => setSearch({ cat: sections.womenCare?.id, page: 1 })}
+              >
+                {sections.womenCare.name_ar}
+              </SectionChip>
+            )}
+            <Link
+              to="/women-care"
+              className="inline-flex min-h-11 items-center rounded-full px-3 text-sm font-bold text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+            >
+              صفحة عناية المرأة
+            </Link>
+          </div>
+        </nav>
 
         {isError || data?.unavailable ? (
           <ErrorState
@@ -196,61 +213,79 @@ function ShopPage() {
   )
 }
 
-function ProductCard({ product }: { product: CatalogProduct }) {
+function SectionChip({
+  active,
+  onSelect,
+  children,
+}: {
+  active: boolean
+  onSelect: () => void
+  children: ReactNode
+}) {
   return (
-    <article className="group flex flex-col rounded-2xl border border-gray-200 bg-white p-4 shadow-sm transition hover:border-primary/40 hover:shadow-md">
-    <Link
-      to="/product/$productId"
-      params={{ productId: product.id }}
-      className="flex flex-1 flex-col rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+    <button
+      type="button"
+      aria-pressed={active}
+      onClick={onSelect}
+      className={
+        'inline-flex min-h-11 items-center rounded-full border px-4 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ' +
+        (active
+          ? 'border-primary bg-primary text-white'
+          : 'border-primary/25 bg-white text-gray-900 hover:border-primary/60 dark:border-white/15 dark:bg-slate-900 dark:text-slate-100')
+      }
     >
-      <ProductImage
-        product={product}
-        alt={product.name_ar ?? 'منتج'}
-        rounded="rounded-xl"
-        className="mb-3 aspect-square w-full"
-      />
-      <h2 className="line-clamp-2 text-sm font-semibold text-gray-900">
-        {product.name_ar}
-      </h2>
-      {product.name_en && (
-        <p dir="ltr" lang="en" className="mt-0.5 line-clamp-1 text-right text-xs text-gray-600">
-          {product.name_en}
-        </p>
-      )}
-      <p className="mt-1 line-clamp-1 text-xs text-gray-500">
-        {[product.brand, product.strength].filter(Boolean).join(' · ') || '—'}
-      </p>
-      <div className="mt-3 flex items-center justify-between">
-        <span className="text-base font-bold text-primary">
-          اسأل عن السعر
-        </span>
-        {product.requires_prescription !== false ? (
-          <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] text-amber-700">
-            <Lock className="h-3 w-3" /> بوصفة
-          </span>
-        ) : (
-          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] text-emerald-700">
-            <ShoppingCart className="h-3 w-3" /> اسأل عن التوفر
-          </span>
-        )}
-      </div>
-    </Link>
-      {product.requires_prescription === false && (
-        <a
-          href={guestInquiryUrl([product.name_ar])}
-          target="_blank"
-          rel="noopener noreferrer"
-          aria-label={'اسألي عن السعر والتوفر: ' + product.name_ar + ' على واتساب'}
-          className="mt-3 inline-flex min-h-11 items-center justify-center rounded-xl bg-emerald-700 px-3 text-sm font-bold text-white hover:bg-emerald-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-        >
-          اسألي عن السعر والتوفر على واتساب
-        </a>
-      )}
-    </article>
+      {children}
+    </button>
   )
 }
 
+function ProductCard({ product }: { product: CatalogProduct }) {
+  const needsPrescription = product.requires_prescription !== false
+  return (
+    <article className="group flex flex-col overflow-hidden rounded-2xl border border-gray-200 bg-white text-gray-900 shadow-sm dark:border-white/10 dark:bg-slate-900 dark:text-slate-100 transition hover:border-primary/40 hover:shadow-md">
+      <Link
+        to="/product/$productId"
+        params={{ productId: product.id }}
+        className="flex flex-1 flex-col p-3 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary"
+      >
+        <ProductImage
+          product={product}
+          alt={product.name_ar ?? 'منتج'}
+          rounded="rounded-xl"
+          className="mb-3 aspect-[4/3] w-full sm:aspect-square"
+          approvedOnly
+        />
+        <h2 className="line-clamp-2 text-sm font-bold leading-6">{product.name_ar}</h2>
+        {product.name_en && (
+          <p dir="ltr" lang="en" className="mt-0.5 line-clamp-1 text-right text-xs text-gray-600 dark:text-slate-300">
+            {product.name_en}
+          </p>
+        )}
+        <p className="mt-1 line-clamp-1 text-xs text-gray-600 dark:text-slate-300">
+          {[product.brand, product.strength].filter(Boolean).join(' · ') || '—'}
+        </p>
+      </Link>
+      <div className="px-3 pb-3">
+        {needsPrescription ? (
+          <p className="inline-flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl bg-amber-50 px-3 text-sm font-semibold text-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
+            <Lock aria-hidden="true" className="h-4 w-4" /> يحتاج وصفة طبية
+          </p>
+        ) : (
+          <a
+            href={guestInquiryUrl([product.name_ar])}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={'اسأل عن السعر والتوفر: ' + product.name_ar + ' عبر واتساب'}
+            className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-emerald-700 px-3 text-center text-sm font-bold text-white hover:bg-emerald-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+          >
+            <MessageCircle aria-hidden="true" className="h-4 w-4 shrink-0" />
+            اسأل عن السعر والتوفر عبر واتساب
+          </a>
+        )}
+      </div>
+    </article>
+  )
+}
 
 function Pagination({
   page,
