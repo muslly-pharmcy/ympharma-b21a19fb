@@ -1,8 +1,8 @@
 import { ProductImage } from '@/components/store/ProductImage'
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Search, PackageSearch } from 'lucide-react'
+import { Search, PackageSearch, X, BookOpen, MessageCircle } from 'lucide-react'
 import { z } from 'zod'
 import { listProducts, listCategories } from '@/lib/catalog.functions'
 import { PRODUCT_IMAGE_REFRESH_MS } from '@/lib/public-query-cache'
@@ -56,6 +56,7 @@ function ShopPage() {
   const initial = Route.useLoaderData()
   const navigate = useNavigate()
   const [q, setQ] = useState(search.q ?? '')
+  useEffect(() => setQ(search.q ?? ''), [search.q])
 
   const { data, isFetching, isError, refetch, isRefetching } = useQuery({
     queryKey: ['storefront', 'products', search],
@@ -106,11 +107,11 @@ function ShopPage() {
         <form
           onSubmit={(e) => {
             e.preventDefault()
-            setSearch({ q: q || undefined, page: 1 })
+            setSearch({ q: q.trim() || undefined, page: 1 })
           }}
           className="flex flex-col gap-3 rounded-2xl border border-gray-200 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-slate-900 sm:flex-row"
         >
-          <div className="relative flex-1">
+          <div className="relative min-w-0 flex-1">
             <Search className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
             <input
               value={q}
@@ -118,8 +119,13 @@ function ShopPage() {
               type="search"
               aria-label="ابحث في الكتالوج بالعربية أو الإنجليزية"
               placeholder="ابحث بالعربية أو English: الاسم، الماركة، أو الباركود…"
-              className="w-full rounded-xl border border-gray-200 bg-gray-50 py-2 pr-9 pl-3 text-sm text-gray-900 outline-none placeholder:text-gray-500 focus:border-primary focus:bg-white dark:border-slate-600 dark:bg-slate-950 dark:text-slate-100 dark:placeholder:text-slate-400 dark:focus:bg-slate-950"
+              className="w-full rounded-xl border border-gray-200 bg-gray-50 min-h-11 py-2 pr-9 pl-11 text-sm text-gray-900 outline-none placeholder:text-gray-500 focus:border-primary focus:bg-white dark:border-slate-600 dark:bg-slate-950 dark:text-slate-100 dark:placeholder:text-slate-400 dark:focus:bg-slate-950"
             />
+            {(q || search.q) && (
+              <button type="button" aria-label="مسح البحث" onClick={() => { setQ(''); setSearch({ q: undefined, page: 1 }) }} className="absolute left-1 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-primary">
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
+            )}
           </div>
           <button
             type="submit"
@@ -128,6 +134,11 @@ function ShopPage() {
             بحث
           </button>
         </form>
+
+        <div className="grid gap-2 sm:grid-cols-2">
+          <Link to="/ai-chat" className="flex min-h-12 items-center gap-3 rounded-2xl border border-border bg-card px-4 py-3 font-semibold text-primary"><BookOpen className="h-5 w-5 shrink-0" aria-hidden="true" /> دليل الأدوية المراجع</Link>
+          <Link to="/contact" className="flex min-h-12 items-center gap-3 rounded-2xl border border-border bg-card px-4 py-3 font-semibold text-primary"><MessageCircle className="h-5 w-5 shrink-0" aria-hidden="true" /> تواصل مع الصيدلي</Link>
+        </div>
 
         <nav aria-label="أقسام المتجر" className="space-y-3">
           <ul className="flex flex-wrap gap-2">
@@ -197,7 +208,7 @@ function ShopPage() {
           />
         ) : (
           <>
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 xl:grid-cols-4">
               {products.map((p) => (
                 <ProductCard key={p.id} product={p} sectionSlug={sectionSlugs.get(p.category_id ?? '') ?? null} />
               ))}
@@ -243,11 +254,11 @@ function SectionChip({
 function ProductCard({ product, sectionSlug }: { product: CatalogProduct; sectionSlug: string | null }) {
   const needsPrescription = product.requires_prescription !== false
   return (
-    <article className="group flex flex-col overflow-hidden rounded-2xl border border-gray-200 bg-white text-gray-900 shadow-sm dark:border-white/10 dark:bg-slate-900 dark:text-slate-100 transition hover:border-primary/40 hover:shadow-md">
+    <article className="group flex min-w-0 flex-col overflow-hidden rounded-2xl border border-gray-200 bg-white text-gray-900 shadow-sm dark:border-white/10 dark:bg-slate-900 dark:text-slate-100 transition hover:border-primary/40 hover:shadow-md">
       <Link
         to="/product/$productId"
         params={{ productId: product.id }}
-        className="flex flex-1 flex-col p-3 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary"
+        className="flex min-w-0 flex-1 flex-col p-2 sm:p-3 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary"
       >
         <ProductImage
           product={product}
@@ -267,7 +278,7 @@ function ProductCard({ product, sectionSlug }: { product: CatalogProduct; sectio
           {[product.brand, product.strength].filter(Boolean).join(' · ') || '—'}
         </p>
       </Link>
-      <div className="space-y-2 px-3 pb-3">
+      <div className="space-y-2 px-2 pb-2 sm:px-3 sm:pb-3">
         {needsPrescription && (
           <p className="rounded-lg bg-amber-50 px-3 py-2 text-center text-xs font-semibold text-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
             يحتاج وصفة طبية؛ الاستفسار لا يُنشئ طلبًا
