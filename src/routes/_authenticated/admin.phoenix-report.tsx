@@ -138,7 +138,7 @@ function PhoenixReport() {
       const missing = r.status.filter((x) => !x.exists)
       return { status: missing.length === 0 ? 'pass' : 'warn' }
     })
-    await run('fefo', fns.fefo, (r) => ({ status: r.rpcExists ? 'pass' : 'fail' }))
+    await run('fefo', fns.fefo, () => ({ status: 'warn' }))
     await run('ai', fns.ai, (r) => ({
       status: r.dispatchOk ? 'pass' : r.agentExists ? 'warn' : 'fail',
     }))

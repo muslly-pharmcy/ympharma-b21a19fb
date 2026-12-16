@@ -34,4 +34,11 @@ describe('inquiry-only checkout', () => {
     expect(source).not.toContain('sbdma_official_price')
     expect(source).toContain('السعر والتوفر بالاستفسار')
   })
+  it('does not use a stock-writing function as an admin health check', () => {
+    for (const path of ['titanos', 'phoenix']) {
+      const source = readFileSync(new URL('../src/lib/admin/' + path + '.functions.ts', import.meta.url), 'utf8')
+      expect(source).not.toMatch(/\.rpc\s*\(\s*['"]checkout_cart_fefo/)
+      expect(source).toContain("status: 'not_tested'")
+    }
+  })
 })

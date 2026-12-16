@@ -35,6 +35,17 @@ export function mediaAlt(metadata: unknown): string | null {
   return typeof metadata.alt_text === 'string' ? metadata.alt_text.slice(0, 200) : null
 }
 
+export const AI_ILLUSTRATION_PREFIX = 'ai-illustration-'
+
+export function isIllustrativeCatalogMedia(media: { storage_path: string; metadata?: unknown }): boolean {
+  const filename = media.storage_path.slice(media.storage_path.lastIndexOf('/') + 1)
+  if (filename.startsWith(AI_ILLUSTRATION_PREFIX)) return true
+  const data = media.metadata
+  if (data && typeof data === 'object' && 'media_origin' in data && data.media_origin === 'ai_illustration') return true
+  const alt = mediaAlt(data)
+  return Boolean(alt && /مولّد بالذكاء الاصطناعي|مولد بالذكاء الاصطناعي|ai[- ]generated illustration/i.test(alt))
+}
+
 export interface MediaSigner {
   from(bucket: string): {
     createSignedUrl(path: string, ttl: number): PromiseLike<{
@@ -50,7 +61,7 @@ export async function signCatalogMedia(
   media: CatalogMediaReference,
   allowPending = false,
 ): Promise<string | null> {
-  if (media.product_id !== productId || (!allowPending && media.status !== 'approved')) return null
+  if (media.product_id !== productId || (!allowPending && (media.status !== 'approved' || isIllustrativeCatalogMedia(media)))) return null
   try {
     assertCatalogMediaReference(productId, media.storage_bucket, media.storage_path)
   } catch {

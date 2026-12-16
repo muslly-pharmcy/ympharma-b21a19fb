@@ -259,24 +259,14 @@ export const phoenixProbeStorage = createServerFn({ method: 'GET' })
     return { status, listError: error?.message ?? null }
   })
 
-// ---------- Phase 6: FEFO RPC ----------
+// ---------- Checkout capability: never invoke a stock-writing procedure as a probe ----------
 export const phoenixProbeFefo = createServerFn({ method: 'GET' })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     await assertAdmin(context.userId)
-    const { supabaseAdmin } = await import('@/integrations/supabase/client.server')
-    const { error } = await supabaseAdmin.rpc('checkout_cart_fefo', {
-      p_customer_address: '__phoenix__',
-      p_customer_name: '__phoenix__',
-      p_customer_phone: '__phoenix__',
-      p_payment_method_code: '__phoenix_no_such__',
-      p_shipping_zone_id: '00000000-0000-0000-0000-000000000000',
-    })
-    const msg = error?.message ?? ''
-    const rpcMissing = /function .*checkout_cart_fefo.* does not exist/i.test(msg)
     return {
-      rpcExists: !rpcMissing,
-      probeMessage: msg || '(unexpected success)',
+      status: 'not_tested' as const,
+      message: 'لا يُشغّل فحص النظام عملية البيع أو خصم المخزون. اختبار المسار التشغيلي في بيئة معزولة فقط.',
     }
   })
 

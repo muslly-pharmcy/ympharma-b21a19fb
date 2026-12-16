@@ -2,7 +2,7 @@ import { useId, useState } from 'react'
 import { Link } from '@tanstack/react-router'
 import { useQuery } from '@tanstack/react-query'
 import { useServerFn } from '@tanstack/react-start'
-import { BookOpen, Loader2 } from 'lucide-react'
+import { BookOpen, Loader2, RefreshCw } from 'lucide-react'
 import { getProductAiGuide } from '@/lib/ai/gemini-product-descriptions.functions'
 
 const TOPICS = [
@@ -10,6 +10,7 @@ const TOPICS = [
   { key: 'dosage', label: 'الجرعة وطريقة الاستعمال' },
   { key: 'interactions', label: 'التداخلات الدوائية' },
   { key: 'precautions', label: 'التحذيرات والاحتياطات' },
+  { key: 'ingredients', label: 'المكوّنات' },
 ] as const
 
 type Topic = typeof TOPICS[number]['key']
@@ -24,14 +25,12 @@ export function ProductAiGuide({ productId, canMatch, showReviewNotice }: Props)
   const region = useId()
   const [topic, setTopic] = useState<Topic>('indications')
   const fn = useServerFn(getProductAiGuide)
-  const { data, isLoading, isError } = useQuery({
+  const { data, isLoading, isError, isFetching, refetch } = useQuery({
     queryKey: ['storefront', 'product', productId, 'reviewed-medication-guide'],
     queryFn: () => fn({ data: { productId } }),
     enabled: canMatch,
     staleTime: 10 * 60_000,
   })
-
-  if (!showReviewNotice && !data && (!canMatch || !isLoading)) return null
 
   const items = data?.[topic] ?? []
   const emptyText = topic === 'interactions'
@@ -61,10 +60,17 @@ export function ProductAiGuide({ productId, canMatch, showReviewNotice }: Props)
         ))}
       </div>
       <div id={region + '-answer'} aria-live="polite" className="space-y-2 rounded-xl border border-border bg-background p-3 text-sm leading-7">
-        {isLoading ? (
+        {!canMatch ? (
+          <p>لم تكتمل بيانات مطابقة نشرة هذا الصنف، أو أنه ليس مستحضرًا دوائيًا. لا نعرض جرعات أو تداخلات غير موثقة.</p>
+        ) : isLoading ? (
           <p role="status" className="flex items-center gap-2 text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> أتحقق من الدليل المراجع…</p>
         ) : isError ? (
-          <p>تعذّر فتح الدليل الآن. اسأل الصيدلي ولا تعتمد على التخمين.</p>
+          <>
+            <p>تعذّر فتح الدليل الآن. لا يعني ذلك عدم وجود نشرة أو تداخلات.</p>
+            <button type="button" disabled={isFetching} onClick={() => void refetch()} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-border px-3 font-semibold text-primary disabled:opacity-50">
+              <RefreshCw className="h-4 w-4" aria-hidden="true" /> إعادة المحاولة
+            </button>
+          </>
         ) : !data ? (
           <p>لا توجد نشرة مطابقة راجعها الصيدلي لهذا الصنف بعد. لا نعرض جرعات أو تداخلات غير موثقة.</p>
         ) : (
@@ -88,6 +94,7 @@ export function ProductAiGuide({ productId, canMatch, showReviewNotice }: Props)
           </>
         )}
       </div>
+      {showReviewNotice && !data && <p className="text-xs leading-6 text-muted-foreground">راجع الصيدلي قبل استعمال هذا الدواء.</p>}
       <Link to="/contact" className="inline-flex min-h-11 items-center font-semibold text-primary underline">تواصل مع الصيدلي</Link>
     </section>
   )

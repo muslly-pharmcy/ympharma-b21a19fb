@@ -43,7 +43,7 @@ function usageSummary(p: StoreProduct): string {
   const form = p.dosage_form ?? ''
   const strength = p.strength ?? ''
   if (form || strength) return `${form} ${strength}`.trim()
-  return 'استشر الصيدلي لمعرفة الجرعة المناسبة'
+  return 'اسأل الصيدلية عن تفاصيل الصنف'
 }
 
 export function ProductCard({ product, index = 0, featured = false }: ProductCardProps) {
@@ -112,8 +112,9 @@ export function ProductCard({ product, index = 0, featured = false }: ProductCar
           {usageSummary(product)}
         </p>
 
-        {reviewOnly && !isAuthenticated ? (
-          <div className="mt-auto pt-2">
+        {reviewOnly ? (
+          <div className="mt-auto space-y-2 pt-2">
+            <p className="rounded-lg bg-amber-50 px-2 py-2 text-xs font-semibold text-amber-800 dark:bg-amber-950/40 dark:text-amber-200">يتطلب مراجعة وصفة طبية</p>
             <ProductInquiryLink productName={name} />
           </div>
         ) : (
