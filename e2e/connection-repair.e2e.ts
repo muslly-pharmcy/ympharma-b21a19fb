@@ -52,6 +52,8 @@ test('approved storefront identity keeps the public guide and checkout inquiry e
   await page.setViewportSize({ width: 375, height: 812 })
   await page.goto('/')
   await expect(page.getByRole('heading', { name: 'صحتك تبدأ من المصلي' })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'صحتك تبدأ من المصلي' })).toHaveClass(/musally-hero-signature/)
+  await expect(page.locator('.musally-hero-lockup img')).toBeVisible()
   const logo = page.getByRole('navigation').first().getByRole('img', { name: 'المصلي للرعاية الصحية' })
   await expect(logo).toBeVisible()
   expect(await logo.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true)

@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
 import { AmbientBackdrop } from '@/shared/components/AmbientBackdrop'
 import heroVisual from '@/assets/musally-home-hero-2026.webp'
+import { WEBSITE_BRAND } from '@/shared/branding'
 
 const spring = { type: 'spring', stiffness: 260, damping: 20 } as const
 
@@ -13,18 +14,23 @@ export function GlassHero({ search }: { search: ReactNode }) {
   const tap = reduce ? undefined : { scale: 0.96 }
 
   return (
-    <section aria-labelledby="storefront-hero-title" className="musally-hero relative isolate overflow-hidden rounded-[2rem] border">
-      <AmbientBackdrop />
+    <section aria-labelledby="storefront-hero-title" className="musally-hero musally-hero-signature relative isolate overflow-hidden rounded-[2rem] border">
+      <AmbientBackdrop className="musally-hero-motion" />
 
       <motion.div
-        className="relative grid items-center gap-5 p-4 sm:p-6 md:grid-cols-2 md:gap-8 md:p-8 lg:p-10"
+        className="relative grid items-center gap-6 p-5 sm:p-7 md:grid-cols-[1.05fr_minmax(0,1fr)] md:gap-8 lg:p-10"
         initial={false}
         animate={{ opacity: 1, y: 0 }}
         transition={{ type: 'spring', stiffness: 110, damping: 20 }}
       >
-        <div className="order-2 min-w-0 text-start md:order-1">
-            <p className="musally-kicker text-sm font-bold">صيدلية المصلي · عدن</p>
-            <h1 id="storefront-hero-title" className="musally-display mt-2 text-4xl font-bold leading-[1.15] sm:text-5xl lg:text-6xl">
+        <div className="min-w-0 text-start">
+            <div className="flex flex-wrap items-center gap-3 sm:gap-4">
+              <div className="musally-hero-lockup">
+                <img src={WEBSITE_BRAND.logo} alt="" width={208} height={153} className="h-full w-full object-contain" />
+              </div>
+              <p className="musally-kicker text-sm font-bold">صيدلية المصلي · عدن</p>
+            </div>
+            <h1 id="storefront-hero-title" className="musally-display musally-signature-title mt-4 font-bold leading-[1.1]">
               صحتك تبدأ من المصلي
             </h1>
             <p className="musally-copy mt-3 max-w-xl text-base leading-relaxed">
@@ -62,14 +68,14 @@ export function GlassHero({ search }: { search: ReactNode }) {
               </motion.div>
             </div>
         </div>
-        <figure className="musally-hero-art order-1 overflow-hidden rounded-3xl md:order-2">
+        <figure className="musally-hero-art musally-signature-art overflow-hidden rounded-3xl">
           <img
             src={heroVisual}
             alt=""
             width={768}
             height={768}
             fetchPriority="high"
-            className="aspect-[4/3] w-full object-cover md:aspect-square"
+            className="aspect-[16/10] w-full object-cover md:aspect-square"
           />
         </figure>
       </motion.div>
