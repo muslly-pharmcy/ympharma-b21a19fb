@@ -187,6 +187,32 @@ export async function dispatch(actor: Actor, req: KernelDispatchInput): Promise<
     prefer: tier === 'vision' ? undefined : agent.model ?? undefined,
   })
 
+  // Resolve clinical evidence before running tools, invoking a model, or writing memory.
+  let clientRecord: ClientRecord | null = null
+  if (req.clientId) {
+    try {
+      clientRecord = await loadClientRecord(actor.organizationId, req.clientId)
+    } catch (err) {
+      console.warn('[Kernel] ego-memory unavailable:', (err as Error).message)
+    }
+  }
+  const egoBlock = clientRecord ? renderClientRecordBlock(clientRecord) : ''
+
+  // 7b. Clinical RAG grounding — evidence before generation, never after.
+  const grounding = intent.clinicalRisk
+    ? await groundClinically({
+        record: clientRecord,
+        drugNames: extractDrugMentions(safety.redactedInput ?? req.input, clientRecord),
+      })
+    : { ran: false, providerId: null, warnings: [], highestSeverity: null, confidence: 'unverified' as const, block: '' }
+
+
+  if (intent.clinicalRisk && (!grounding.ran || grounding.confidence !== 'verified' || !grounding.providerId || !grounding.warnings.some((warning) => typeof warning.source === 'string' && warning.source.trim().length > 0))) {
+    const reason = 'لا يتوفر دليل دوائي موثوق ومطابق لهذه المسألة. راجع النشرة المعتمدة أو الصيدلي؛ لا يمكن توليد توصية علاجية غير موثقة.'
+    await auditKernelCall(actor, call, false, { policyKey: 'clinical_evidence_required', deniedReason: 'Missing verified clinical evidence' })
+    throw new Error(reason)
+  }
+
   // 6. Tool context (only allowed + capability-checked + policied)
   const toolsUsed: string[] = []
   const toolChunks: string[] = []
@@ -219,23 +245,6 @@ export async function dispatch(actor: Actor, req: KernelDispatchInput): Promise<
 
   // 7. Memory context — agent memory + Ego Memory client record.
   const memBlock = caps.can_learn ? await buildContextBlock(actor.organizationId, agent.key) : ''
-  let clientRecord: ClientRecord | null = null
-  if (req.clientId) {
-    try {
-      clientRecord = await loadClientRecord(actor.organizationId, req.clientId)
-    } catch (err) {
-      console.warn('[Kernel] ego-memory unavailable:', (err as Error).message)
-    }
-  }
-  const egoBlock = clientRecord ? renderClientRecordBlock(clientRecord) : ''
-
-  // 7b. Clinical RAG grounding — evidence before generation, never after.
-  const grounding = intent.clinicalRisk
-    ? await groundClinically({
-        record: clientRecord,
-        drugNames: extractDrugMentions(safety.redactedInput ?? req.input, clientRecord),
-      })
-    : { ran: false, providerId: null, warnings: [], highestSeverity: null, confidence: 'unverified' as const, block: '' }
 
   const contextBlock = [memBlock, egoBlock, grounding.block, toolChunks.join('\n\n')]
     .filter(Boolean)
