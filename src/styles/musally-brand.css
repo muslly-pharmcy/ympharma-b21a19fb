@@ -225,3 +225,21 @@ a.musally-category {
   .musally-glass-menu { transition: none; }
 }
 
+
+/* Wordmark accent: distinct brand color without changing headline type or adding motion. */
+.musally-symbol-caption-accent {
+  color: #006b5c;
+}
+.musally-symbol-caption::after {
+  content: "";
+  display: block;
+  width: 34%;
+  height: 3px;
+  margin: 0.2em auto 0;
+  border-radius: 100%;
+  background: linear-gradient(90deg, transparent, #007767 30%, #008777 70%, transparent);
+}
+@media (forced-colors: active) {
+  .musally-symbol-caption-accent { color: CanvasText; }
+  .musally-symbol-caption::after { background: CanvasText; }
+}

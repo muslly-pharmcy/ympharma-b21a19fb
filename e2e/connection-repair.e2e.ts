@@ -61,6 +61,7 @@ test('approved storefront identity keeps the public guide and checkout inquiry e
   const caption = page.locator('.musally-symbol-panel figcaption')
   const title = page.getByRole('heading', { name: 'صحتك تبدأ من المصلي' })
   await expect(caption).toHaveText('صيدلية المصلي')
+  await expect(caption.locator('.musally-symbol-caption-accent')).toHaveText('المصلي')
   const titleTypography = await title.evaluate((el) => {
     const style = getComputedStyle(el)
     return [style.fontFamily, style.fontSize, style.fontWeight, style.lineHeight]
