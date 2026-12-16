@@ -108,3 +108,15 @@ describe('product image upload validation', () => {
     await expect(validateProductImage(new Blob([new Uint8Array(PRODUCT_IMAGE_MAX_BYTES + 1)], { type: 'image/png' }))).rejects.toThrow()
   })
 })
+
+describe('additional media signing resilience', () => {
+  it.each(['rejected', 'archived', 'unknown'])('does not sign %s media even in an admin preview', async (status) => {
+    const spy = storage()
+    expect(await signCatalogMedia(spy, productId, { ...row, status }, true)).toBeNull()
+    expect(spy.from).not.toHaveBeenCalled()
+  })
+  it('falls back when a storage transport throws instead of returning an error', async () => {
+    const spy = { from: () => ({ createSignedUrl: async () => { throw new Error('synthetic network outage') } }) }
+    expect(await signCatalogMedia(spy, productId, row)).toBeNull()
+  })
+})
