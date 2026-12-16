@@ -18,9 +18,9 @@ export default defineTool({
   name: "search_catalog",
   title: "Search product catalog",
   description:
-    "Search the Muslly pharmacy product catalog by name, barcode, or active ingredient. Returns up to 20 matches visible to the signed-in user.",
+    "Search the Muslly pharmacy product catalog by product name, barcode, or recorded generic name. Returns approved public products visible to the signed-in user; missing ingredient details remain unknown.",
   inputSchema: {
-    query: z.string().min(1).describe("Search term: product name, barcode, or active ingredient."),
+    query: z.string().min(1).describe("Search term: product name, barcode, or recorded generic name."),
     limit: z.number().int().min(1).max(50).optional().describe("Maximum results to return (default 20)."),
   },
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
@@ -36,8 +36,10 @@ export default defineTool({
     const max = limit ?? 20;
     const { data, error } = await supabase
       .from("catalog_products")
-      .select("id, name_ar, name_en, barcode, active_ingredient, requires_prescription")
-      .or(["name_ar", "name_en", "barcode", "active_ingredient"].map((column) => ilikeContains(column, term)).join(","))
+      .select("id, name_ar, name_en, barcode, generic_name, active_ingredients, requires_prescription")
+      .eq("status", "approved")
+      .eq("is_public", true)
+      .or(["name_ar", "name_en", "barcode", "generic_name"].map((column) => ilikeContains(column, term)).join(","))
       .limit(max);
     if (error) {
       return { content: [{ type: "text", text: error.message }], isError: true };
