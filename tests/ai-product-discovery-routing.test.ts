@@ -31,6 +31,22 @@ describe('in-app agent public product lookup', () => {
       guidance: expect.stringContaining('الصيدلي'),
     })
   })
+  it.each(['2.5', '٢.٥', '٢٫٥'])('preserves decimal strength %s without matching 25, 5, or 2.55', async (strength) => {
+    const fixture = [row, ...['2.5', '٢.٥', '٢٫٥', '25', '5', '2.55', '12.5'].map((label) => ({
+      ...row, id: label, name_ar: 'صنف اختبار ' + label, name_en: null,
+    }))]
+    db.limit.mockResolvedValueOnce({ data: fixture, error: null })
+    const result = await execute({ query: 'صنف اختبار ' + strength, publicOnly: true })
+    const filters = db.or.mock.calls[0]?.[0] as string
+    for (const label of ['2.5', '٢.٥', '٢٫٥']) {
+      expect(filters).toContain('name_ar.ilike."%صنف اختبار ' + label + '%"')
+    }
+    expect(filters).not.toContain('%صنف اختبار 2 5%')
+    expect(filters).not.toContain('%صنف اختبار 25%')
+    expect(result.data).toMatchObject({
+      clinicalVerified: false, matches: ['2.5', '٢.٥', '٢٫٥'].map((id) => ({ id })),
+    })
+  })
   it('keeps explicit XP qualification in the database expression', async () => {
     db.limit.mockResolvedValueOnce({ data: [], error: null })
     await execute({ query: 'Profinal XP 400', publicOnly: true })
