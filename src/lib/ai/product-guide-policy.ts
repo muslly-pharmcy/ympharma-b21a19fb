@@ -21,6 +21,7 @@ export interface ReviewedGuide {
   form: string
   reviewedBy: string
   reviewedOn: string
+  marketEvidence: { market: 'YE'; localLeafletMatched: true; evidenceId: string }
   sourceUrl: string
   compendialReference?: CompendialReference
   summary: string
@@ -33,7 +34,10 @@ export interface ReviewedGuide {
 
 // These are reference sources, not proof of local market equivalence.
 // The reviewer must confirm formulation, route and concentration before adding a record.
-const REVIEW_REFERENCE_HOSTS = new Set(['dailymed.nlm.nih.gov', 'www.fda.gov', 'www.ema.europa.eu', 'www.sfda.gov.sa'])
+const REVIEW_REFERENCE_HOSTS = new Set([
+  'dailymed.nlm.nih.gov', 'www.dailymed.nlm.nih.gov', 'www.fda.gov', 'www.accessdata.fda.gov',
+  'www.ema.europa.eu', 'www.sfda.gov.sa', 'sfda.gov.sa', 'sdi.sfda.gov.sa',
+])
 
 function normalize(value: unknown): string {
   return typeof value === 'string' ? value.normalize('NFKC').trim().replace(/\s+/g, ' ').toLowerCase() : ''
@@ -83,7 +87,8 @@ export function resolveReviewedGuide(product: PublicGuideProduct, records: reado
     record.productId === product.id && normalize(record.ingredient) === ingredient
     && normalize(record.strength) === strength && normalize(record.form) === form
     && Boolean(record.reviewedBy.trim()) && /^\d{4}-\d{2}-\d{2}$/.test(record.reviewedOn)
-    && allowedReference(record.sourceUrl) && Boolean(record.summary.trim()),
+    && record.marketEvidence?.market === 'YE' && record.marketEvidence.localLeafletMatched === true
+    && Boolean(record.marketEvidence.evidenceId?.trim()) && allowedReference(record.sourceUrl) && Boolean(record.summary.trim()),
   )
   // Ambiguous approved entries are held for staff review, not resolved by a model.
   if (matches.length !== 1) return null

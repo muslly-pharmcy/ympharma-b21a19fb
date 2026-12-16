@@ -3,7 +3,7 @@ import { test } from 'vitest'
 import { resolveReviewedGuide } from '../src/lib/ai/product-guide-policy'
 import { agentSkill, proposeSkillRevision, proposalAfterConsecutiveFailures } from '../src/lib/ai/runtime/agent-skill-catalog'
 const product={id:'fixture',is_public:true,status:'approved',requires_prescription:true,active_ingredients:'fixture ingredient',strength:'strength-a',dosage_form:'form-a'}
-const review={productId:'fixture',ingredient:'fixture ingredient',strength:'strength-a',form:'form-a',reviewedBy:'staff-fixture',reviewedOn:'2026-12-10',sourceUrl:'https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=fixture',summary:'ملخص مرجعي تجريبي',dosage:['وصف إرشادي تجريبي'],interactions:['تحذير تجريبي']}
+const review={productId:'fixture',ingredient:'fixture ingredient',strength:'strength-a',form:'form-a',reviewedBy:'staff-fixture',reviewedOn:'2026-12-10',marketEvidence:{market:'YE' as const,localLeafletMatched:true as const,evidenceId:'fixture-local-leaflet'},sourceUrl:'https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=fixture',summary:'ملخص مرجعي تجريبي',dosage:['وصف إرشادي تجريبي'],interactions:['تحذير تجريبي']}
 test('legacy generated metadata and missing review do not produce guidance',()=>{const unsafe={...product,metadata:{ai_guide:{summary:'unsourced',dosage:['unsourced']}}};assert.equal(resolveReviewedGuide(unsafe,[]),null)})
 test('exact reviewed product may expose labeled source and review date',()=>assert.equal(resolveReviewedGuide(product,[review])?.reviewedOn,'2026-12-10'))
 test('different strength, form, ingredient, or product id fail closed',()=>{for(const k of ['id','strength','dosage_form','active_ingredients'])assert.equal(resolveReviewedGuide({...product,[k]:'other'},[review]),null)})
@@ -32,4 +32,13 @@ test('pharmacopoeia is shown separately and never substitutes for the clinical l
   assert.equal(resolveReviewedGuide(product, [{ ...review, sourceUrl: reference.url, compendialReference: reference }]), null)
   const wrong = { ...reference, url: 'https://digicollections.net/unrelated/monograph' }
   assert.equal(resolveReviewedGuide(product, [{ ...review, compendialReference: wrong }])?.compendialReference, null)
+})
+
+test('foreign clinical reference requires checked local leaflet equivalence', () => {
+  const sdiguide = { ...review, sourceUrl: 'https://sdi.sfda.gov.sa/Home/Result?drugId=fixture' }
+  assert.equal(resolveReviewedGuide(product, [sdiguide])?.sourceUrl, sdiguide.sourceUrl)
+  const withoutEvidence = { ...sdiguide, marketEvidence: { ...sdiguide.marketEvidence, evidenceId: '' } }
+  assert.equal(resolveReviewedGuide(product, [withoutEvidence]), null)
+  const registry = { ...review, sourceUrl: 'https://ysbda.com/registration/fixture' }
+  assert.equal(resolveReviewedGuide(product, [registry]), null)
 })
