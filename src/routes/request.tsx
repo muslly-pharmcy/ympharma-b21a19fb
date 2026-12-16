@@ -12,7 +12,7 @@ export const Route = createFileRoute('/request')({
       {
         name: 'description',
         content:
-          'أرسل طلب دواء أو حجز استشارة صيدلانية من صيدلية المصلي في عدن. سنعاود التواصل معك خلال دقائق.',
+          'أرسل طلب دواء أو حجز استشارة صيدلانية من صيدلية المصلي في عدن. يُراجع الفريق طلبك قبل تأكيد أي تفاصيل.',
       },
       { property: 'og:title', content: 'اطلب دواء أو استشارة — صيدلية المصلي' },
       { property: 'og:description', content: 'طلب دواء أو استشارة صيدلانية عبر الإنترنت.' },
@@ -46,15 +46,15 @@ function RequestPage() {
           اطلب دواء أو استشارة
         </h1>
         <p className="mt-2 text-sm text-gray-600">
-          املأ النموذج وسيتواصل معك فريق {PHARMACY.nameAr} خلال دقائق عبر واتساب أو الاتصال.
+          املأ النموذج ليُسجَّل طلبك لدى {PHARMACY.nameAr}. بعد المراجعة، قد يتواصل معك الفريق عبر واتساب أو الاتصال؛ لا يوجد وقت رد مضمون.
         </p>
 
         {submitted ? (
           <div className="mt-8 flex flex-col items-center gap-3 rounded-2xl bg-primary/10 p-8 text-center">
             <CheckCircle2 className="h-12 w-12 text-primary" />
-            <h2 className="text-lg font-bold text-primary">تم إرسال طلبك بنجاح</h2>
+            <h2 className="text-lg font-bold text-primary">تم تسجيل طلبك</h2>
             <p className="text-sm text-gray-700">
-              سنعاود التواصل معك على الرقم <b>{form.phone}</b> في أقرب وقت.
+              رقم التواصل الذي أدخلته: <b>{form.phone}</b>. تسجيل الطلب لا يؤكد توفر الدواء أو موعد الرد.
             </p>
             <div className="mt-3 flex gap-2">
               <Link
