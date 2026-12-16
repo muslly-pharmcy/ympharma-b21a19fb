@@ -58,7 +58,17 @@ test('approved storefront identity keeps the public guide and checkout inquiry e
   await expect(smallBrand.locator('img')).toHaveAttribute('src', /musally-glass-lockup-2026/)
   await expect(smallBrand).toHaveCSS('backdrop-filter', /blur\(12px\)/)
   await expect(largeBrand).toHaveAttribute('src', /musally-brand-symbol-2026/)
-  await expect(page.locator('.musally-symbol-panel figcaption')).toHaveText('صيدلية المصلي')
+  const caption = page.locator('.musally-symbol-panel figcaption')
+  const title = page.getByRole('heading', { name: 'صحتك تبدأ من المصلي' })
+  await expect(caption).toHaveText('صيدلية المصلي')
+  const titleTypography = await title.evaluate((el) => {
+    const style = getComputedStyle(el)
+    return [style.fontFamily, style.fontSize, style.fontWeight, style.lineHeight]
+  })
+  expect(await caption.evaluate((el) => {
+    const style = getComputedStyle(el)
+    return [style.fontFamily, style.fontSize, style.fontWeight, style.lineHeight]
+  })).toEqual(titleTypography)
   await expect.poll(() => largeBrand.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true)
   const logo = page.getByRole('navigation').first().getByRole('img', { name: 'المصلي للرعاية الصحية' })
   await expect(logo).toBeVisible()

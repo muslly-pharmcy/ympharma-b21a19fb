@@ -194,10 +194,8 @@ a.musally-category {
 
 .musally-symbol-caption {
   color: #083640;
-  font-family: "Musally Caption Arabic", "IBM Plex Sans Arabic", sans-serif;
-  font-size: clamp(1.65rem, 3.2vw, 2.55rem);
-  font-weight: 700;
-  line-height: 1.23;
+  max-inline-size: 100%;
+  padding-inline: 0.4rem;
   text-align: center;
 }
 
@@ -227,10 +225,3 @@ a.musally-category {
   .musally-glass-menu { transition: none; }
 }
 
-@font-face {
-  font-family: "Musally Caption Arabic";
-  src: url("../assets/fonts/musally-caption/Musally-Caption-Bold.woff") format("woff");
-  font-weight: 700;
-  font-style: normal;
-  font-display: swap;
-}

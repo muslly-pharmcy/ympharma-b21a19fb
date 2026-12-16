@@ -76,7 +76,7 @@ export function GlassHero({ search }: { search: ReactNode }) {
             fetchPriority="high"
             className="musally-symbol-mark"
           />
-          <figcaption className="musally-symbol-caption">صيدلية المصلي</figcaption>
+          <figcaption className="musally-signature-title musally-symbol-caption font-bold leading-[1.1]">صيدلية المصلي</figcaption>
         </figure>
       </motion.div>
     </section>
