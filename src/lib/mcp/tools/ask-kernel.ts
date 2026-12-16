@@ -29,8 +29,14 @@ export default defineTool({
       const { dispatch } = await import("@/lib/ai/runtime/kernel.server");
 
       const actor = await actorFromToken(ctx);
+      const { requirePermission } = await import("@/lib/session.server");
+      requirePermission(actor, "ai.execute");
+      if (client_id) {
+        requirePermission(actor, "patient.read");
+        requirePermission(actor, "prescription.read");
+      }
       const res = await dispatch(actor, {
-        agentKey: agent_key ?? "pharmacist",
+        agentKey: agent_key ?? "pharmacy_assistant",
         input: question,
         clientId: client_id,
         fromAgent: "mcp",
