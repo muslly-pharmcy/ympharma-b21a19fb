@@ -99,6 +99,13 @@ function ShopPage() {
           </p>
         </header>
 
+        <Link
+          to="/women-care"
+          className="inline-flex w-fit items-center gap-2 rounded-xl border border-primary/25 bg-white px-4 py-2 text-sm font-bold text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+        >
+          قسم العناية للنساء — بشرة وشعر وعناية شخصية
+        </Link>
+
         <form
           onSubmit={(e) => {
             e.preventDefault()
@@ -111,7 +118,9 @@ function ShopPage() {
             <input
               value={q}
               onChange={(e) => setQ(e.target.value)}
-              placeholder="ابحث بالاسم، الماركة، أو الباركود…"
+              type="search"
+              aria-label="ابحث في الكتالوج بالعربية أو الإنجليزية"
+              placeholder="ابحث بالعربية أو English: الاسم، الماركة، أو الباركود…"
               className="w-full rounded-xl border border-gray-200 bg-gray-50 py-2 pr-9 pl-3 text-sm outline-none focus:border-primary focus:bg-white"
             />
           </div>
@@ -202,6 +211,11 @@ function ProductCard({ product }: { product: CatalogProduct }) {
       <h2 className="line-clamp-2 text-sm font-semibold text-gray-900">
         {product.name_ar}
       </h2>
+      {product.name_en && (
+        <p dir="ltr" lang="en" className="mt-0.5 line-clamp-1 text-right text-xs text-gray-600">
+          {product.name_en}
+        </p>
+      )}
       <p className="mt-1 line-clamp-1 text-xs text-gray-500">
         {[product.brand, product.strength].filter(Boolean).join(' · ') || '—'}
       </p>
@@ -215,7 +229,7 @@ function ProductCard({ product }: { product: CatalogProduct }) {
           </span>
         ) : (
           <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] text-emerald-700">
-            <ShoppingCart className="h-3 w-3" /> يُؤكّد التوفر
+            <ShoppingCart className="h-3 w-3" /> اسأل عن التوفر
           </span>
         )}
       </div>

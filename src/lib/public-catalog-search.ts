@@ -9,5 +9,8 @@ export function publicCatalogSearchTerms(input: string): string[] {
     String(d.charCodeAt(0) - (d.charCodeAt(0) >= 0x06f0 ? 0x06f0 : 0x0660)),
   )
   const plain = ascii.replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي')
-  return [...new Set([clean, ascii, plain, plain.replace(/ي$/g, 'ى')])]
+  // Word-final ة/ه are commonly interchanged when typing product names.
+  const taa = plain.replace(/ه(?=\s|$)/g, 'ة')
+  const haa = plain.replace(/ة(?=\s|$)/g, 'ه')
+  return [...new Set([clean, ascii, plain, plain.replace(/ي$/g, 'ى'), taa, haa])]
 }

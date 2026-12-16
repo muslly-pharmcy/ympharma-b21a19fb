@@ -6,7 +6,8 @@ import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
 import { getBillingPeriodStart, type BillingEntryType, type BillingPeriod } from './billing-display'
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware'
-import { getActor, requireRole, type Actor } from './session.server'
+import { getActor } from './session.server'
+import { requireModulePatientAdmin } from './module-patient-access.server'
 
 const sel = (s: string): string => s
 
@@ -57,10 +58,6 @@ export interface ModulePatient {
   bloodType: string | null
   allergies: string[]
   chronicDiseases: string[]
-}
-
-export function requireModulePatientAdmin(actor: Actor) {
-  requireRole(actor, ['admin', 'owner'])
 }
 
 export const listModulePatients = createServerFn({ method: 'GET' })

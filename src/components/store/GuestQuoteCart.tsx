@@ -1,19 +1,15 @@
 import { Link } from '@tanstack/react-router'
 import { useQueries } from '@tanstack/react-query'
 import { ShoppingCart, Minus, Plus, Trash2 } from 'lucide-react'
-import { useState } from 'react'
 import { getProduct } from '@/lib/catalog.functions'
 import { changeGuestLine, clearGuestLines } from '@/lib/guest-cart-store'
-import { ADEN_DELIVERY_DISTRICTS } from '@/lib/aden-delivery'
 import { useGuestCart } from '@/lib/use-guest-cart'
-import { PHARMACY_WHATSAPP_NUMBER } from '@/lib/whatsapp/order-message'
+import { GUEST_INQUIRY_CONTACT, guestInquiryUrl } from '@/lib/guest-inquiry'
 
-const AREAS: readonly string[] = ADEN_DELIVERY_DISTRICTS.map(({ name }) => name)
 const counterClass = 'rounded-lg border px-3 py-2 disabled:opacity-40'
 
 export function GuestQuoteCart({ signedIn = false }: { signedIn?: boolean }) {
   const list = useGuestCart()
-  const [zone, setZone] = useState('')
   const products = useQueries({
     queries: list.map(({ productId }) => ({
       queryKey: ['storefront', 'product', productId] as const,
@@ -27,16 +23,9 @@ export function GuestQuoteCart({ signedIn = false }: { signedIn?: boolean }) {
     products.every(
       (p) => p.isSuccess && p.data?.product?.requires_prescription === false,
     )
-  const areaLabel = AREAS.includes(zone) ? zone : ''
-  const quoteText =
-    'مرحبًا، أريد تأكيد الأسعار والتوفر ورسوم التوصيل' +
-    (areaLabel ? ' إلى منطقة ' + areaLabel : '') +
-    '.'
-  const contact =
-    'https://wa.me/' +
-    PHARMACY_WHATSAPP_NUMBER +
-    '?text=' +
-    encodeURIComponent(quoteText)
+  const contact = guestInquiryUrl(
+    verified ? products.map((p) => p.data?.product?.name_ar) : [],
+  )
 
   return (
     <section
@@ -135,43 +124,28 @@ export function GuestQuoteCart({ signedIn = false }: { signedIn?: boolean }) {
             })}
           </ul>
           <div className="space-y-2 rounded-xl border p-4">
-            <label
-              htmlFor="guest-delivery-area"
-              className="block text-sm font-semibold"
-            >
-              منطقة التوصيل في عدن
-            </label>
-            <select
-              id="guest-delivery-area"
-              value={zone}
-              onChange={(e) => setZone(e.target.value)}
-              className="w-full rounded-lg border bg-background p-2"
-            >
-              <option value="">اختر المنطقة</option>
-              {AREAS.map((area) => (
-                <option key={area} value={area}>
-                  {area}
-                </option>
-              ))}
-            </select>
+            <h2 className="text-sm font-semibold">استفسار الزائر عبر واتساب</h2>
             <p className="text-sm text-muted-foreground">
-              الصيدلية تؤكد سعر البيع والتوفر ورسوم التوصيل قبل اعتماد الطلب.
+              الصيدلية تؤكد سعر البيع والتوفر ورسوم التوصيل في المحادثة قبل اعتماد أي
+              طلب. اسألي عن التوفر؛ لا نعرض توفرًا غير مؤكد.
             </p>
             {verified ? (
               <a
                 href={contact}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-block rounded-lg bg-primary px-4 py-2 font-semibold text-primary-foreground"
+                className="inline-block rounded-lg bg-primary px-4 py-3 font-semibold text-primary-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
               >
-                اطلب تأكيد السعر والتوفر
+                اسأل الصيدلية عن التوفر عبر واتساب
               </a>
             ) : (
               <p className="text-sm">راجع الأصناف قبل فتح طلب التأكيد.</p>
             )}
             <p className="text-xs text-muted-foreground">
-              يفتح الزر واتساب برسالة استفسار عامة، دون إرسال أسماء الأصناف أو
-              إنشاء طلب تلقائي. لا ترسل بيانات الوصفة هنا.
+              يفتح الزر {GUEST_INQUIRY_CONTACT.labelAr} بمسودة تحتوي أسماء
+              الأصناف فقط. لا تُرسل الرسالة تلقائيًا ولا يُنشأ طلب. لا يوجد حاليًا
+              رقم مؤكد لكل فرع، لذلك لا نحدد فرعًا. لا تضع بيانات الوصفة أو الهاتف
+              أو العنوان في المسودة.
             </p>
           </div>
           <button

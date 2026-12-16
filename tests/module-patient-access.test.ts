@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Actor } from '@/lib/session.server'
-import { requireModulePatientAdmin } from '@/lib/modules.functions'
+import { requireModulePatientAdmin } from '@/lib/module-patient-access.server'
 
 const actor = (orgRole: string): Actor => ({
   userId: 'user-a', organizationId: 'org-a', branchId: null,
