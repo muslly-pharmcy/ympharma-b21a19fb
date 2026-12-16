@@ -38,7 +38,7 @@ export function mediaAlt(metadata: unknown): string | null {
 export const AI_ILLUSTRATION_PREFIX = 'ai-illustration-'
 
 export function isIllustrativeCatalogMedia(media: { storage_path: string; metadata?: unknown }): boolean {
-  const filename = media.storage_path.split('/').at(-1) ?? ''
+  const filename = media.storage_path.slice(media.storage_path.lastIndexOf('/') + 1)
   if (filename.startsWith(AI_ILLUSTRATION_PREFIX)) return true
   const data = media.metadata
   if (data && typeof data === 'object' && 'media_origin' in data && data.media_origin === 'ai_illustration') return true
