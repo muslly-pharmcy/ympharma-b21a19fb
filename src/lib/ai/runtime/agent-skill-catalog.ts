@@ -58,3 +58,8 @@ export function agentSkillDirective(agentKey: string): string | null {
   if (!profile) return null
   return ['سياسة مهارة داخل التطبيق، لا تمنح صلاحيات جديدة.', profile.purpose, ...profile.rules].join('\n')
 }
+
+export function proposalAfterConsecutiveFailures(agentKey: string, count: number) {
+  if (!Number.isSafeInteger(count) || count < 2) return null
+  return proposeSkillRevision(agentKey, 'unknown_outcome')
+}

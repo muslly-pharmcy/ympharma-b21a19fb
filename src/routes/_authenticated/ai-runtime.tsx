@@ -1,8 +1,8 @@
 import { createFileRoute, useRouter } from '@tanstack/react-router'
 import { useQuery, useMutation } from '@tanstack/react-query'
 import { useServerFn } from '@tanstack/react-start'
-import { useState } from 'react'
-import { agentSkill, proposeSkillRevision } from '@/lib/ai/runtime/agent-skill-catalog'
+import { useRef, useState } from 'react'
+import { agentSkill, proposeSkillRevision, proposalAfterConsecutiveFailures } from '@/lib/ai/runtime/agent-skill-catalog'
 import { invokeAgent, listAgents, listRuns } from '@/lib/ai.functions'
 
 export const Route = createFileRoute('/_authenticated/ai-runtime')({
@@ -27,6 +27,8 @@ function AiRuntimePage() {
   const [productQuery, setProductQuery] = useState('')
   const [skillProposal, setSkillProposal] = useState<ReturnType<typeof proposeSkillRevision>>(null)
 
+  const recentFailures = useRef(new Map<string, number>())
+
   const currentKey = selected || agents[0]?.key || ''
   const current = agents.find((a) => a.key === currentKey)
   const usesProductSearch = current?.allowed_tools.includes('search_products')
@@ -39,7 +41,14 @@ function AiRuntimePage() {
       }
       return invoke({ data: { agentKey: currentKey, input, toolInputs } })
     },
+    onError: () => {
+      const count = (recentFailures.current.get(currentKey) ?? 0) + 1
+      recentFailures.current.set(currentKey, count)
+      const suggestion = proposalAfterConsecutiveFailures(currentKey, count)
+      if (suggestion) setSkillProposal(suggestion)
+    },
     onSuccess: () => {
+      recentFailures.current.delete(currentKey)
       runsQ.refetch()
       router.invalidate()
     },
@@ -95,7 +104,7 @@ function AiRuntimePage() {
                   <option value="field_mismatch">اختلاف حقول</option>
                 </select>
               </label>
-              {skillProposal && (
+              {skillProposal && skillProposal.profileId === agentSkill(currentKey)?.id && (
                 <div role="status" className="space-y-1 text-xs text-slate-300">
                   <p>مسودة للمراجعة فقط. لم تُثبت ولم تتغير صلاحيات الوكيل.</p>
                   <p>{skillProposal.rule}</p>
