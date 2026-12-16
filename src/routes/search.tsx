@@ -30,7 +30,7 @@ export const Route = createFileRoute('/search')({
 
 const SERVICES: Array<{ label: string; desc: string; to: string; keywords: string[] }> = [
   { label: 'مسح الوصفة الطبية', desc: 'التقط صورة وسنقرأها تلقائياً', to: '/vision-lab', keywords: ['وصفة', 'مسح', 'صور', 'prescription'] },
-  { label: 'استشارة صيدلانية', desc: 'تحدث مع مساعد الذكاء الصناعي', to: '/ai-chat', keywords: ['استشارة', 'سؤال', 'صيدلي', 'chat'] },
+  { label: 'استشارة صيدلانية', desc: 'ابحث عن دليل الصنف أو تواصل مع الصيدلية', to: '/ai-chat', keywords: ['استشارة', 'سؤال', 'صيدلي', 'chat'] },
   { label: 'طلب توصيل دواء', desc: 'نموذج طلب دواء إلى منزلك', to: '/request', keywords: ['توصيل', 'طلب', 'دواء', 'delivery'] },
   { label: 'من نحن', desc: 'تعرف على صيدلية المصلي', to: '/about', keywords: ['عن', 'نحن', 'صيدلية', 'about'] },
   { label: 'تواصل معنا', desc: 'الهاتف والعنوان وساعات العمل', to: '/contact', keywords: ['تواصل', 'هاتف', 'عنوان', 'contact'] },
