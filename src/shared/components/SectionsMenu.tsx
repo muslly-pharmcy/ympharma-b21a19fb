@@ -4,6 +4,7 @@ import { Link, useRouterState } from '@tanstack/react-router'
 import { Download, Share, X } from 'lucide-react'
 import almoslyLogo from '@/assets/almosly-logo-optimized.webp'
 import { GlassLogo } from '@/shared/components/GlassLogo'
+import { GlassMenuGlyph } from '@/shared/components/GlassMenuGlyph'
 import {
   PUBLIC_SECTION_GROUPS,
   PUBLIC_SECTION_TILES,
@@ -85,10 +86,9 @@ export function SectionsMenu() {
           type="button"
           aria-label={t.trigger}
           title={t.trigger}
-          className="inline-flex h-11 w-11 shrink-0 flex-col items-start justify-center gap-[5px] rounded-full border border-white/25 bg-slate-900/75 ps-[13px] text-white shadow-lg shadow-slate-900/20 backdrop-blur-md transition-colors hover:bg-slate-900/90 focus-visible:outline-hidden focus-visible:ring-3 focus-visible:ring-gold focus-visible:ring-offset-2 dark:border-white/40 dark:bg-slate-950/85 dark:hover:bg-slate-950"
+          className="musally-glass-menu h-11 w-11 shrink-0 rounded-full"
         >
-          <span aria-hidden className="block h-[3px] w-[18px] rounded-full bg-current" />
-          <span aria-hidden className="block h-[3px] w-[11px] rounded-full bg-current" />
+          <GlassMenuGlyph />
         </button>
       </Dialog.Trigger>
       <Dialog.Portal>

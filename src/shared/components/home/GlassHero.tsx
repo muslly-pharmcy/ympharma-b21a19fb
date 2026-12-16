@@ -2,7 +2,6 @@ import { Link } from '@tanstack/react-router'
 import type { ReactNode } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
 import { AmbientBackdrop } from '@/shared/components/AmbientBackdrop'
-import heroVisual from '@/assets/musally-home-hero-2026.webp'
 import { WEBSITE_BRAND } from '@/shared/branding'
 
 const spring = { type: 'spring', stiffness: 260, damping: 20 } as const
@@ -26,7 +25,7 @@ export function GlassHero({ search }: { search: ReactNode }) {
         <div className="min-w-0 text-start">
             <div className="flex flex-wrap items-center gap-3 sm:gap-4">
               <div className="musally-hero-lockup">
-                <img src={WEBSITE_BRAND.logo} alt="" width={208} height={153} className="h-full w-full object-contain" />
+                <img src={WEBSITE_BRAND.glassLockup} alt="" width={559} height={379} className="h-full w-full object-contain" />
               </div>
               <p className="musally-kicker text-sm font-bold">صيدلية المصلي · عدن</p>
             </div>
@@ -68,15 +67,18 @@ export function GlassHero({ search }: { search: ReactNode }) {
               </motion.div>
             </div>
         </div>
-        <figure className="musally-hero-art musally-signature-art overflow-hidden rounded-3xl">
+        <figure className="musally-hero-art musally-signature-art musally-symbol-panel aspect-[16/10] md:aspect-square">
           <img
-            src={heroVisual}
+            src={WEBSITE_BRAND.symbol}
             alt=""
-            width={768}
-            height={768}
+            width={422}
+            height={199}
             fetchPriority="high"
-            className="aspect-[16/10] w-full object-cover md:aspect-square"
+            className="musally-symbol-mark"
           />
+          <figcaption className="musally-signature-title musally-symbol-caption font-bold leading-[1.1]">
+            صيدلية{' '}<span className="musally-symbol-caption-accent">المصلي</span>
+          </figcaption>
         </figure>
       </motion.div>
     </section>

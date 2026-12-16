@@ -121,7 +121,11 @@ a.musally-category {
   block-size: clamp(3.6rem, 7.6vw, 5.6rem);
   padding: 0.28rem 0.5rem;
   border-radius: 0.85rem;
-  background: #fff;
+  isolation: isolate;
+  border: 1px solid rgb(215 255 242 / 55%);
+  background: linear-gradient(135deg, rgb(225 255 247 / 86%), rgb(132 211 194 / 60%));
+  backdrop-filter: blur(12px) saturate(135%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 45%), 0 8px 20px rgb(0 24 32 / 20%);
 }
 .musally-signature-title {
   max-inline-size: 16ch;
@@ -155,3 +159,87 @@ a.musally-category {
 }
 
 .musally-search-icon { color: var(--musally-accent); }
+
+.musally-symbol-panel {
+  isolation: isolate;
+  position: relative;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  grid-template-columns: minmax(0, 1fr);
+  gap: clamp(0.5rem, 1.2vw, 1rem);
+  overflow: hidden;
+  border-radius: clamp(1.25rem, 2.5vw, 2rem);
+  background:
+    radial-gradient(ellipse at 46% 45%, rgb(248 255 252 / 95%) 0%, transparent 67%),
+    linear-gradient(145deg, #e4f7f0 0%, #bae8da 66%, #83cabd 100%);
+}
+.musally-symbol-panel::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inline-size: 87%;
+  aspect-ratio: 1.14;
+  border-radius: 50%;
+  border: 1px solid rgb(255 255 255 / 69%);
+  box-shadow: 0 0 0 0.65rem rgb(247 255 252 / 19%), inset 0 0 24px rgb(255 255 255 / 31%);
+  transform: rotate(-17deg);
+}
+.musally-symbol-mark {
+  display: block;
+  inline-size: min(70%, 25rem);
+  block-size: auto;
+  filter: drop-shadow(0 0.8rem 1.2rem rgb(5 59 62 / 24%));
+}
+
+.musally-symbol-caption {
+  color: #083640;
+  max-inline-size: 100%;
+  padding-inline: 0.4rem;
+  text-align: center;
+}
+
+/* Shared frosted menu trigger; menu contents and interaction stay untouched. */
+.musally-glass-menu {
+  display: inline-grid;
+  place-items: center;
+  padding: 0;
+  color: #f5fffd;
+  border: 1px solid rgb(234 255 252 / 50%);
+  border-radius: 50%;
+  background: radial-gradient(circle at 28% 22%, rgb(255 255 255 / 21%), transparent 48%),
+    linear-gradient(143deg, rgb(41 72 77 / 90%), rgb(6 25 34 / 93%));
+  box-shadow: inset 0 1px 2px rgb(255 255 255 / 16%), 0 7px 22px rgb(4 28 37 / 30%);
+  backdrop-filter: blur(13px) saturate(130%);
+  transition: box-shadow 160ms ease, border-color 160ms ease;
+}
+.musally-glass-menu:hover {
+  border-color: #8ce9d2;
+  box-shadow: inset 0 1px 2px rgb(255 255 255 / 22%), 0 7px 23px rgb(3 38 43 / 36%);
+}
+.musally-glass-menu:focus-visible {
+  outline: 2px solid var(--musally-accent, #007a68);
+  outline-offset: 3px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .musally-glass-menu { transition: none; }
+}
+
+
+/* Wordmark accent: distinct brand color without changing headline type or adding motion. */
+.musally-symbol-caption-accent {
+  color: #006b5c;
+}
+.musally-symbol-caption::after {
+  content: "";
+  display: block;
+  width: 34%;
+  height: 3px;
+  margin: 0.2em auto 0;
+  border-radius: 100%;
+  background: linear-gradient(90deg, transparent, #007767 30%, #008777 70%, transparent);
+}
+@media (forced-colors: active) {
+  .musally-symbol-caption-accent { color: CanvasText; }
+  .musally-symbol-caption::after { background: CanvasText; }
+}
