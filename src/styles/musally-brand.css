@@ -94,3 +94,64 @@ a.musally-category {
   outline: 2px solid var(--musally-accent);
   outline-offset: 3px;
 }
+
+/* Strong contrast and genuine logo placement at the top of the storefront. */
+.musally-hero-signature {
+  --musally-ink: #f0fff9;
+  --musally-copy: #c9e7de;
+  --musally-accent: #78f1cb;
+  --musally-border: #416f71;
+  --musally-chrome: #123e44;
+  --musally-soft: #1e5357;
+  --musally-teal: #7cf0c8;
+  --musally-on-action: #07363a;
+  background: radial-gradient(ellipse at 8% 90%, #14796d 0%, transparent 57%),
+    linear-gradient(128deg, #0c5860 0%, #07333f 53%, #082a36 100%);
+  box-shadow: 0 22px 60px rgb(5 43 56 / 18%);
+}
+.musally-hero-signature :is(.musally-search, .musally-action:not(.musally-action-primary)) {
+  color: var(--musally-ink);
+}
+.musally-hero-signature .musally-search::placeholder { color: var(--musally-copy); }
+.musally-hero-signature .musally-action-primary:hover { background: #b8ffe6; }
+.musally-hero-signature .musally-hero-motion { opacity: 0.72; }
+.musally-hero-signature .musally-hero-motion .gradient-glow { opacity: 0.35; }
+.musally-hero-lockup {
+  inline-size: clamp(5.4rem, 11vw, 8rem);
+  block-size: clamp(3.6rem, 7.6vw, 5.6rem);
+  padding: 0.28rem 0.5rem;
+  border-radius: 0.85rem;
+  background: #fff;
+}
+.musally-signature-title {
+  max-inline-size: 16ch;
+  font-size: clamp(2.25rem, 5.1vw, 4.5rem);
+  text-wrap: balance;
+}
+.musally-signature-art {
+  border: 1px solid rgb(190 255 231 / 60%);
+  box-shadow: 0 0 0 0.35rem rgb(123 245 208 / 14%), 0 16px 40px rgb(0 23 32 / 35%);
+}
+a.musally-category {
+  position: relative;
+  gap: 0.75rem;
+  min-block-size: 4.35rem;
+  background: linear-gradient(130deg, var(--musally-chrome), var(--musally-soft));
+  font-size: clamp(0.875rem, 1.25vw, 1.05rem);
+}
+.musally-tile-icon {
+  display: grid;
+  place-items: center;
+  inline-size: 2.3rem;
+  block-size: 2.3rem;
+  flex: none;
+  border-radius: 0.8rem;
+  background: var(--musally-soft);
+  border: 1px solid var(--musally-border);
+}
+@media (max-width: 380px) {
+  .musally-header-row { gap: 0.2rem; }
+  a.musally-category { padding-inline: 0.55rem; gap: 0.45rem; }
+}
+
+.musally-search-icon { color: var(--musally-accent); }

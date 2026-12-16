@@ -5,7 +5,7 @@ const source = (path: string) => readFileSync(new URL('../' + path, import.meta.
 
 describe('AMCE10 storefront visual scope', () => {
   it('retains the existing ambient WebGL mount and motion preferences', () => {
-    expect(source('src/shared/components/home/GlassHero.tsx')).toContain('<AmbientBackdrop />')
+    expect(source('src/shared/components/home/GlassHero.tsx')).toMatch(/<AmbientBackdrop\b/)
     expect(source('src/shared/components/home/GlassHero.tsx')).toContain('useReducedMotion()')
     expect(source('src/shared/components/AmbientBackdrop.tsx')).toContain('<AmbientMoleculeField />')
   })

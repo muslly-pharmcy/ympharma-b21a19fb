@@ -55,22 +55,22 @@ export default function Navbar() {
 
   return (
     <nav className="fixed top-0 right-0 left-0 z-50 h-16 musally-chrome border-b backdrop-blur-xl">
-      <div className="h-full px-3 md:px-6 flex items-center justify-between gap-2 max-w-[1920px] mx-auto">
-        <Link to="/" className="flex min-w-0 items-center gap-2 md:gap-3 shrink">
+      <div className="musally-header-row mx-auto flex h-full max-w-[1920px] items-center justify-between gap-2 px-2 sm:px-3 md:px-5">
+        <Link to="/" className="flex shrink-0 items-center gap-2 md:gap-3">
           <img
             src={WEBSITE_BRAND.logo}
             alt={WEBSITE_BRAND.nameAr}
             width={208}
             height={153}
-            className="musally-wordmark h-10 w-[3.4rem] shrink-0 object-contain md:h-12 md:w-[4.5rem]"
+            className="musally-wordmark h-11 w-[3.8rem] shrink-0 object-contain sm:h-14 sm:w-[4.8rem]"
           />
-          <span className="musally-display hidden truncate text-sm font-bold min-[1100px]:block">صيدلية المصلي</span>
+          <span className="musally-display hidden truncate text-sm font-bold min-[1520px]:block">صيدلية المصلي</span>
         </Link>
 
 
 
 
-        <div className="hidden md:flex items-center gap-1 lg:gap-2">
+        <div className={`hidden items-center gap-1 lg:gap-2 ${isAuthenticated ? 'xl:flex' : 'md:flex'}`}>
           <Link to="/" className="musally-nav-link">الرئيسية</Link>
           <Link to="/women-care" className="musally-nav-link">العناية الشخصية</Link>
           <Link to="/ai-chat" className="musally-nav-link">دليل الأدوية</Link>
@@ -102,7 +102,7 @@ export default function Navbar() {
           )}
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex min-w-0 items-center gap-0.5 sm:gap-1 md:gap-2">
           <button
             onClick={toggleTheme}
             className="p-2.5 rounded-xl hover:bg-gray-100 transition-colors"
@@ -120,14 +120,14 @@ export default function Navbar() {
                 <span className="absolute -top-1 -right-1 w-4 h-4 bg-gold text-white text-[10px] rounded-full flex items-center justify-center font-bold">AI</span>
               </Link>
               {isAdmin && (
-                <>
+                <div className="hidden items-center gap-1 sm:flex">
                   <Link to="/admin-orders" className="p-2.5 rounded-xl hover:bg-gray-100 transition-colors" title="إدارة الطلبات">
                     <ClipboardList className="w-5 h-5 text-gold" />
                   </Link>
                   <Link to="/control-tower" className="p-2.5 rounded-xl hover:bg-gray-100 transition-colors" title="الإدارة المركزية">
                     <Gauge className="w-5 h-5 text-gold" />
                   </Link>
-                </>
+                </div>
               )}
 
             </>
@@ -152,10 +152,11 @@ export default function Navbar() {
               <div className="relative">
                 <button
                   onClick={() => setShowProfile(!showProfile)}
-                  className="flex items-center gap-2 p-1.5 pr-3 rounded-xl hover:bg-gray-100 transition-colors"
+                  aria-label="قائمة الحساب"
+                  className="flex shrink-0 items-center gap-2 rounded-xl p-1 hover:bg-gray-100 transition-colors"
                 >
                   <img src={avatar} alt={displayName} className="w-9 h-9 shrink-0 rounded-full object-cover ring-2 ring-primary/20 bg-white" />
-                  <span className="hidden md:block truncate max-w-[140px] text-sm font-medium text-gray-700">{displayName}</span>
+                  <span className="hidden min-[1520px]:block truncate max-w-[130px] text-sm font-medium text-gray-700">{displayName}</span>
 
                 </button>
 
@@ -165,6 +166,17 @@ export default function Navbar() {
                       <p className="font-semibold text-gray-900">{displayName}</p>
                       <p className="text-xs text-gray-500">{user?.email}</p>
                     </div>
+                    <div className="grid gap-1 px-3 py-2 xl:hidden">
+                      <Link to="/shop" search={{ page: 1 }} className="rounded-lg px-2 py-2 text-sm font-semibold text-gray-800">المتجر</Link>
+                      <Link to="/medical-directory" className="rounded-lg px-2 py-2 text-sm font-semibold text-gray-800">الدليل الطبي</Link>
+                      <Link to="/catalog" search={{ page: 1 }} className="rounded-lg px-2 py-2 text-sm font-semibold text-gray-800">الكتالوج</Link>
+                    </div>
+                    {isAdmin && (
+                      <div className="grid gap-1 px-3 py-2 sm:hidden">
+                        <Link to="/admin-orders" className="rounded-lg px-2 py-2 text-sm font-semibold text-gray-800">إدارة الطلبات</Link>
+                        <Link to="/control-tower" className="rounded-lg px-2 py-2 text-sm font-semibold text-gray-800">الإدارة المركزية</Link>
+                      </div>
+                    )}
                     <button
                       onClick={handleSignOut}
                       className="w-full flex items-center gap-2 px-4 py-2.5 text-red-600 hover:bg-red-50 transition-colors text-right"

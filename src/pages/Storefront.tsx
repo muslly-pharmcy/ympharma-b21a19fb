@@ -85,13 +85,16 @@ export default function Storefront() {
           <GlassHero search={<HeroSearch search={rawSearch} onSearchChange={setRawSearch} resultCount={data?.total ?? products.length} />} />
           <nav aria-label="الأقسام المختارة" className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
             <Link to="/shop" search={{ q: 'بشرة', page: 1 }} className="musally-category press-scale">
-              <Droplets aria-hidden="true" className="h-6 w-6 shrink-0" /> العناية بالبشرة
+              <span className="musally-tile-icon" aria-hidden="true"><Droplets className="h-5 w-5" /></span>
+              <span>العناية بالبشرة</span>
             </Link>
             <Link to="/shop" search={{ q: 'شعر', page: 1 }} className="musally-category press-scale">
-              <Leaf aria-hidden="true" className="h-6 w-6 shrink-0" /> العناية بالشعر
+              <span className="musally-tile-icon" aria-hidden="true"><Leaf className="h-5 w-5" /></span>
+              <span>العناية بالشعر</span>
             </Link>
             <Link to="/ai-chat" className="musally-category press-scale col-span-2 sm:col-span-1">
-              <BookOpen aria-hidden="true" className="h-6 w-6 shrink-0" /> دليل الأدوية
+              <span className="musally-tile-icon" aria-hidden="true"><BookOpen className="h-5 w-5" /></span>
+              <span>دليل الأدوية</span>
             </Link>
           </nav>
         </div>

@@ -133,7 +133,7 @@ export function HeroSearch({ search, onSearchChange, resultCount }: {
     className="relative mt-5 max-w-2xl"
   >
     <div className="absolute inset-0 -z-10 translate-y-2 rounded-2xl bg-primary/20 blur-xl" />
-    <Search className="pointer-events-none absolute end-4 top-4 h-5 w-5 text-primary" />
+    <Search className="musally-search-icon pointer-events-none absolute end-4 top-4 h-5 w-5" />
     <input
       value={search}
       onChange={(e) => onSearchChange(e.target.value)}
