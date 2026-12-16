@@ -28,14 +28,27 @@ export default defineTool({
       const { groundClinically } = await import("@/lib/ai/runtime/clinical-rag.server");
 
       const actor = await actorFromToken(ctx);
+      const { requirePermission } = await import("@/lib/session.server");
+      requirePermission(actor, "ai.execute");
+      if (patient_id) {
+        requirePermission(actor, "patient.read");
+        requirePermission(actor, "prescription.read");
+      }
       const record = patient_id ? await loadClientRecord(actor.organizationId, patient_id) : null;
       const grounding = await groundClinically({ record, drugNames: drugs });
+
+      if (!grounding.ran || grounding.confidence !== "verified" || !grounding.providerId) {
+        return {
+          content: [{ type: "text" as const, text: "Clinical evidence unavailable. Consult a licensed pharmacist; safety has not been established." }],
+          isError: true,
+        };
+      }
 
       const text = grounding.warnings.length
         ? grounding.warnings
             .map((w) => `[${w.severity}/${w.category}] ${w.message} (${w.source})`)
             .join("\n")
-        : "No warnings returned by the clinical engine. Advisory only — confirm with a pharmacist.";
+        : "No warnings returned by the provider for the supplied data. This does not establish safety; confirm with a pharmacist.";
 
       return {
         content: [{ type: "text" as const, text }],
