@@ -4,39 +4,15 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware'
 import type { Database } from '@/integrations/supabase/types'
 
-type PublicSchema = Database['public']
-type DeployedRoleContract = {
-  public: Omit<PublicSchema, 'Functions'> & {
-    Functions: Omit<PublicSchema['Functions'], 'has_role'> & {
-      has_role: {
-        Args: { user_id: string; required_role: PublicSchema['Enums']['app_role'] }
-        Returns: boolean
-      }
-    }
-  }
-}
-
-async function checkAdmin(supabase: SupabaseClient<Database>, userId: string): Promise<boolean> {
-  // The deployed backend and older preview schemas use different named arguments.
-  const deployed = supabase as unknown as SupabaseClient<DeployedRoleContract>
-  let result = await deployed.rpc('has_role', { user_id: userId, required_role: 'admin' })
-  // Retry only if PostgREST cannot resolve the signature, never after denial.
-  if (result.error?.code === 'PGRST202') {
-    result = await supabase.rpc('has_role', { _user_id: userId, _role: 'admin' })
-  }
-  if (result.error || typeof result.data !== 'boolean') {
-    throw new Error('تعذر التحقق من الصلاحيات الآن')
-  }
-  return result.data
-}
+import { checkAppRole } from './app-role-check.server'
 
 async function assertAdmin(supabase: SupabaseClient<Database>, userId: string): Promise<void> {
-  if (!(await checkAdmin(supabase, userId))) throw new Error('صلاحيات الأدمن مطلوبة')
+  if (!(await checkAppRole(supabase, userId, 'admin'))) throw new Error('صلاحيات الأدمن مطلوبة')
 }
 
 export const isCurrentUserAdmin = createServerFn({ method: 'GET' })
   .middleware([requireSupabaseAuth])
-  .handler(({ context }): Promise<boolean> => checkAdmin(context.supabase, context.userId))
+  .handler(({ context }): Promise<boolean> => checkAppRole(context.supabase, context.userId, 'admin'))
 
 export interface AdminOrderRow {
   id: string
