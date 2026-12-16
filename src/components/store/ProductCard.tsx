@@ -43,7 +43,7 @@ function usageSummary(p: StoreProduct): string {
   const form = p.dosage_form ?? ''
   const strength = p.strength ?? ''
   if (form || strength) return `${form} ${strength}`.trim()
-  return 'استشر الصيدلي لمعرفة الجرعة المناسبة'
+  return 'اسأل الصيدلية عن تفاصيل الصنف'
 }
 
 export function ProductCard({ product, index = 0, featured = false }: ProductCardProps) {

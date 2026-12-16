@@ -62,6 +62,7 @@ export const listProducts = createServerFn({ method: 'GET' })
       .eq('is_public', true)
       .eq('status', 'approved')
       .order('updated_at', { ascending: false })
+      .order('id', { ascending: true })
       .range(from, to)
 
     if (data.categoryId) q = q.eq('category_id', data.categoryId)

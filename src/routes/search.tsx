@@ -1,5 +1,4 @@
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
-import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Search, Package, Pill } from 'lucide-react'
 import { PHARMACY } from '@/shared/branding'
@@ -8,7 +7,12 @@ import { z } from 'zod'
 import { listProducts } from '@/lib/catalog.functions'
 import { PRODUCT_IMAGE_REFRESH_MS } from '@/lib/public-query-cache'
 
-const searchSchema = z.object({ q: z.string().optional() })
+const PAGE_SIZE = 24
+
+const searchSchema = z.object({
+  q: z.string().max(200).optional().catch(undefined),
+  page: z.coerce.number().int().min(1).max(10_000).optional().catch(undefined),
+})
 
 export const Route = createFileRoute('/search')({
   validateSearch: (raw) => searchSchema.parse(raw),
@@ -37,16 +41,15 @@ const SERVICES: Array<{ label: string; desc: string; to: string; keywords: strin
 ]
 
 function SearchPage() {
-  const { q: initial } = Route.useSearch()
+  const { q: initial, page = 1 } = Route.useSearch()
   const navigate = useNavigate()
-  const [q, setQ] = useState(initial ?? '')
   const query = (initial ?? '').trim()
 
   const { data, isFetching, isError, refetch } = useQuery({
-    queryKey: ['search-products', query],
+    queryKey: ['search-products', query, page],
     queryFn: () =>
       listProducts({
-        data: { search: query, page: 1, pageSize: 24, publicOnly: true },
+        data: { search: query, page, pageSize: PAGE_SIZE, publicOnly: true },
       }),
     enabled: query.length >= 2,
     staleTime: 30_000,
@@ -54,6 +57,8 @@ function SearchPage() {
   })
 
   const products = data?.items ?? []
+  const total = data?.total ?? 0
+  const pages = Math.min(10_000, Math.max(1, Math.ceil(total / PAGE_SIZE)))
   const services = query.length
     ? SERVICES.filter((s) =>
         [s.label, s.desc, ...s.keywords].some((k) =>
@@ -67,18 +72,24 @@ function SearchPage() {
       <h1 className="mb-4 text-2xl font-black text-gray-900 md:text-3xl">البحث في الموقع</h1>
 
       <form
+        key={query}
+        role="search"
         className="flex items-center gap-2 rounded-2xl border border-primary/20 bg-white p-2 shadow-sm"
         onSubmit={(e) => {
           e.preventDefault()
-          navigate({ to: '/search', search: { q: q.trim() || undefined } })
+          const submitted = String(new FormData(e.currentTarget).get('q') ?? '').trim()
+          void navigate({ to: '/search', search: { q: submitted || undefined, page: undefined } })
         }}
       >
-        <Search className="mx-2 h-5 w-5 text-primary" />
+        <Search aria-hidden="true" className="mx-2 h-5 w-5 text-primary" />
         <input
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
+          defaultValue={query}
+          name="q"
+          type="search"
+          maxLength={200}
+          aria-label="ابحث في منتجات وخدمات صيدلية المصلي"
           placeholder="ابحث عن دواء، خدمة، منتج..."
-          className="flex-1 bg-transparent px-2 py-2 text-sm outline-none"
+          className="flex-1 bg-transparent px-2 py-2 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
         />
         <button
           type="submit"
@@ -120,16 +131,23 @@ function SearchPage() {
       <section className="mt-10">
         <h2 className="mb-3 flex items-center gap-2 text-lg font-bold text-gray-900">
           <Pill className="h-5 w-5 text-primary" />
-          الأدوية والمنتجات {query && `(${products.length})`}
+          الأدوية والمنتجات {!isError && data && !data.unavailable && `(${total})`}
         </h2>
         {query.length < 2 ? (
           <p className="text-sm text-gray-500">اكتب اسم دواء لعرض النتائج.</p>
-        ) : isFetching ? (
+        ) : isFetching && !data ? (
           <p className="text-sm text-gray-500">جاري البحث...</p>
         ) : isError || data?.unavailable ? (
           <div role="status" className="rounded-2xl bg-white/70 p-6 text-center text-sm">
             تعذّر البحث الآن. <button type="button" className="text-primary underline" onClick={() => void refetch()}>أعد المحاولة</button>
           </div>
+        ) : page > pages && total > 0 ? (
+          <p className="text-sm text-gray-500">
+            هذه الصفحة غير متاحة.{' '}
+            <Link to="/search" search={{ q: query }} className="text-primary underline">
+              العودة إلى أول صفحة
+            </Link>
+          </p>
         ) : products.length === 0 ? (
           <div className="rounded-2xl bg-white/70 p-6 text-center text-sm text-gray-500">
             لم نجد اسمًا مطابقًا في الكتالوج. جرّب الاسم التجاري أو العلمي، أو
@@ -163,6 +181,21 @@ function SearchPage() {
               </Link>
             ))}
           </div>
+        )}
+        {query.length >= 2 && !isError && !data?.unavailable && pages > 1 && page <= pages && (
+          <nav aria-label="صفحات نتائج البحث" className="mt-6 flex items-center gap-4">
+            {page > 1 && (
+              <Link to="/search" search={{ q: query, page: page - 1 }} className="text-primary underline">
+                الصفحة السابقة
+              </Link>
+            )}
+            <span>صفحة {page} من {pages}</span>
+            {page < pages && (
+              <Link to="/search" search={{ q: query, page: page + 1 }} className="text-primary underline">
+                الصفحة التالية
+              </Link>
+            )}
+          </nav>
         )}
       </section>
     </div>
