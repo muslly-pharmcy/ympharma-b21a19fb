@@ -151,6 +151,7 @@ function SearchPage() {
                   alt={p.name_ar ?? 'منتج'}
                   rounded="rounded-xl"
                   className="h-20 w-20 shrink-0"
+                  approvedOnly
                 />
                 <div className="min-w-0">
                 <p className="font-semibold text-gray-900">{p.name_ar}</p>

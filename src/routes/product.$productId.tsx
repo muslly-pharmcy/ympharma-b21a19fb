@@ -4,7 +4,6 @@ import { useServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
 import {
   ArrowRight,
-  Package,
   ShoppingCart,
   Lock,
   ShieldCheck,
@@ -18,6 +17,7 @@ import { addToCart } from '@/lib/cart.functions'
 import { useAuth } from '@/context/AuthContext'
 import { addGuestLine } from '@/lib/guest-cart-store'
 import { toast } from 'sonner'
+import { ProductImage } from '@/components/store/ProductImage'
 import { ProductAiGuide } from '@/components/store/ProductAiGuide'
 import { PharmacologyPanel } from '@/components/store/PharmacologyPanel'
 
@@ -52,9 +52,8 @@ export const Route = createFileRoute('/product/$productId')({
         .filter(Boolean)
         .join(' · ') +
       ' — اطّلع على بيانات المنتج وعبوته في صيدلية المصلي بعدن؛ يُؤكّد السعر والتوفر عند مراجعة الطلب.'
-    const rawImage = (product as { image_url?: string | null }).image_url
-    const image =
-      typeof rawImage === 'string' && rawImage.startsWith('https://') ? rawImage : null
+    // No share image: the legacy image_url column is not an approved product
+    // photo, and approved media is served through short-lived signed URLs.
 
     const title = `${name} — صيدلية المصلي`
     return {
@@ -65,11 +64,9 @@ export const Route = createFileRoute('/product/$productId')({
         { property: 'og:description', content: description.slice(0, 158) },
         { property: 'og:type', content: 'product' },
         { property: 'og:url', content: url },
-        ...(image ? [{ property: 'og:image', content: image }] : []),
-        { name: 'twitter:card', content: image ? 'summary_large_image' : 'summary' },
+        { name: 'twitter:card', content: 'summary' },
         { name: 'twitter:title', content: title },
         { name: 'twitter:description', content: description.slice(0, 158) },
-        ...(image ? [{ name: 'twitter:image', content: image }] : []),
       ],
       links: [{ rel: 'canonical', href: url }],
       scripts: [
@@ -81,7 +78,6 @@ export const Route = createFileRoute('/product/$productId')({
             name,
             description: description.slice(0, 300),
             ...(product.brand ? { brand: { '@type': 'Brand', name: product.brand } } : {}),
-            ...(image ? { image: [image] } : {}),
             // The regulatory reference price is not a confirmed selling offer.
             // Do not emit price/availability Offer schema until checkout has a real quote.
           }),
@@ -161,17 +157,15 @@ function ProductDetailPage() {
 
         <div className="grid grid-cols-1 gap-8 rounded-3xl border border-gray-200 bg-white p-6 shadow-sm lg:grid-cols-2">
           <div className="space-y-3">
-            <div className="flex aspect-square items-center justify-center rounded-2xl bg-gray-50">
-              {hero ? (
-                <img
-                  src={hero}
-                  alt={images[0]?.alt ?? product.name_ar}
-                  className="h-full w-full rounded-2xl object-contain"
-                />
-              ) : (
-                <Package className="h-24 w-24 text-gray-300" />
-              )}
-            </div>
+            <ProductImage
+              product={{ id: product.id, primary_image_url: hero ?? null }}
+              alt={images[0]?.alt ?? product.name_ar}
+              rounded="rounded-2xl"
+              className="aspect-square w-full"
+              sizes="(max-width: 1024px) 90vw, 520px"
+              priority
+              approvedOnly
+            />
             {images.length > 1 && (
               <div className="grid grid-cols-4 gap-2">
                 {images.slice(0, 8).map((img, i) => (

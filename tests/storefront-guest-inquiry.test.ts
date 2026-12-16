@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { ProductImage } from '../src/components/store/ProductImage'
+import { approvedProductImage } from '../src/lib/store/product-images'
 import {
   buildGuestInquiryText,
   guestInquiryUrl,
@@ -93,6 +97,44 @@ describe('store sections', () => {
     const image = read('src/components/store/ProductImage.tsx')
     expect(image).toContain('if (approvedOnly && (!approved || failed))')
     expect(image.indexOf('if (approvedOnly')).toBeLessThan(image.indexOf('<img'))
+  })
+})
+
+describe('approved-only product photos across the public storefront', () => {
+  const stock = 'https://images.unsplash.com/photo-1584308666744-24d5c474f2ae?w=400'
+  const approved = 'https://media.example.test/catalog-media/prod-1/primary.webp?token=synthetic'
+  const html = (product: Record<string, string | null>) =>
+    renderToStaticMarkup(createElement(ProductImage, { product, alt: 'صنف تجريبي', approvedOnly: true }))
+
+  it('shows the product’s own approved photo', () => {
+    expect(approvedProductImage({ id: 'prod-1', primary_image_url: approved })).toBe(approved)
+    const out = html({ id: 'prod-1', primary_image_url: approved })
+    expect(out).toContain('<img')
+    expect(out).toContain('media.example.test/catalog-media/prod-1/primary.webp')
+    expect(out).not.toContain('neutral-product-image')
+  })
+  it('rejects a legacy stock photo, a category pool photo and a non-https value', () => {
+    for (const product of [
+      { id: 'prod-2', name_ar: 'بانادول أقراص', image_url: stock },
+      { id: 'prod-3', name_ar: 'شراب للسعال', primary_image_url: null },
+      { id: 'prod-4', primary_image_url: 'http://media.example.test/a.webp' },
+      { id: 'prod-5', primary_image_url: 'javascript:alert(1)', image_url: stock },
+    ]) {
+      expect(approvedProductImage(product)).toBeNull()
+      const out = html(product)
+      expect(out).toContain('data-testid="neutral-product-image"')
+      expect(out).not.toMatch(/<img|unsplash/)
+    }
+  })
+  it('uses the approved-only image on store, search, home cards and the product page', () => {
+    for (const path of ['src/routes/shop.tsx', 'src/routes/search.tsx', 'src/components/store/ProductCard.tsx', 'src/routes/product.$productId.tsx']) {
+      const source = read(path)
+      const uses = source.match(/<ProductImage\b[^>]*>/g) ?? []
+      expect(uses.length, path).toBeGreaterThan(0)
+      for (const use of uses) expect(use, path).toContain('approvedOnly')
+    }
+    const detail = read('src/routes/product.$productId.tsx')
+    expect(detail).not.toMatch(/og:image|twitter:image|\.image_url/)
   })
 })
 

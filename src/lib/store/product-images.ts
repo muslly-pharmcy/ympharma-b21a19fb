@@ -238,6 +238,16 @@ export function resolveBucket(p: ImageResolvable): ProductImageBucket {
   return 'general'
 }
 
+/**
+ * The product's own approved photo, or null. Only `primary_image_url` counts:
+ * the server sets it from approved, product-scoped catalog media. The legacy
+ * `image_url` column and the category photo pools are never a product photo.
+ */
+export function approvedProductImage(p: ImageResolvable): string | null {
+  const url = p.primary_image_url?.trim()
+  return url && /^https:\/\//i.test(url) ? url : null
+}
+
 /** Resolve the best available real photo for a product. */
 export function resolveProductImage(p: ImageResolvable): string {
   const direct = p.primary_image_url || p.image_url

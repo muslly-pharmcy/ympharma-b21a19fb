@@ -5,6 +5,7 @@ import {
   buildSrcSet,
   lowBandwidthSrc,
   resolveBucket,
+  approvedProductImage,
   resolveProductImage,
   type ImageResolvable,
 } from '@/lib/store/product-images'
@@ -38,8 +39,11 @@ export function ProductImage({
   sizes = '(max-width: 640px) 45vw, (max-width: 1024px) 30vw, 240px',
   approvedOnly = false,
 }: ProductImageProps) {
-  const approved = /^https?:\/\//i.test(product.primary_image_url ?? '') ? product.primary_image_url : null
-  const resolved = useMemo(() => resolveProductImage(product), [product])
+  const approved = useMemo(() => approvedProductImage(product), [product])
+  const resolved = useMemo(
+    () => (approvedOnly ? (approved ?? '') : resolveProductImage(product)),
+    [approvedOnly, approved, product],
+  )
   const src = useMemo(() => lowBandwidthSrc(resolved), [resolved])
   const srcSet = useMemo(() => buildSrcSet(resolved), [resolved])
   const bucket = useMemo(() => resolveBucket(product), [product])
