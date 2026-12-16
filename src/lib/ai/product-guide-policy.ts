@@ -5,6 +5,8 @@ export interface PublicGuideProduct {
   active_ingredients: unknown
   strength: string | null
   dosage_form: string | null
+  manufacturer: string | null
+  barcode: string | null
 }
 
 export interface CompendialReference {
@@ -19,6 +21,8 @@ export interface ReviewedGuide {
   ingredient: string
   strength: string
   form: string
+  manufacturer: string
+  barcode?: string
   reviewedBy: string
   reviewedOn: string
   marketEvidence: { market: 'YE'; localLeafletMatched: true; evidenceId: string }
@@ -48,6 +52,14 @@ function normalizeIngredient(value: unknown): string {
     return value.map(normalize).join(' | ')
   }
   return normalize(value)
+}
+
+function normalizeBarcode(value: string | null | undefined): string | null {
+  if (!value) return null
+  const code = value.normalize('NFKC').trim()
+    .replace(/[٠-٩]/g, (digit) => String(digit.charCodeAt(0) - 0x660))
+    .replace(/[۰-۹]/g, (digit) => String(digit.charCodeAt(0) - 0x6f0))
+  return /^(?:\d{8}|\d{12}|\d{13}|\d{14})$/.test(code) ? code : null
 }
 
 function allowedReference(raw: string): boolean {
@@ -81,11 +93,16 @@ export function resolveReviewedGuide(product: PublicGuideProduct, records: reado
   const ingredient = normalizeIngredient(product.active_ingredients)
   const strength = normalize(product.strength)
   const form = normalize(product.dosage_form)
-  if (!ingredient || !strength || !form) return null
+  const manufacturer = normalize(product.manufacturer)
+  const productBarcode = normalizeBarcode(product.barcode)
+  if (!ingredient || !strength || !form || !manufacturer || (normalize(product.barcode) && !productBarcode)) return null
 
   const matches = records.filter((record) =>
     record.productId === product.id && normalize(record.ingredient) === ingredient
     && normalize(record.strength) === strength && normalize(record.form) === form
+    && normalize(record.manufacturer) === manufacturer
+    && (!normalize(record.barcode) || normalizeBarcode(record.barcode) !== null)
+    && normalizeBarcode(record.barcode) === productBarcode
     && Boolean(record.reviewedBy.trim()) && /^\d{4}-\d{2}-\d{2}$/.test(record.reviewedOn)
     && record.marketEvidence?.market === 'YE' && record.marketEvidence.localLeafletMatched === true
     && Boolean(record.marketEvidence.evidenceId?.trim()) && allowedReference(record.sourceUrl) && Boolean(record.summary.trim()),
@@ -95,6 +112,7 @@ export function resolveReviewedGuide(product: PublicGuideProduct, records: reado
   const row = matches[0]!
   return {
     summary: row.summary,
+    activeIngredient: row.ingredient.trim(),
     dosage: [...row.dosage],
     interactions: [...row.interactions],
     precautions: [...(row.precautions ?? [])],

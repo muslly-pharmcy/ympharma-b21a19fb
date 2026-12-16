@@ -4,13 +4,15 @@ import { useQuery } from '@tanstack/react-query'
 import { useServerFn } from '@tanstack/react-start'
 import { BookOpen, Loader2, RefreshCw } from 'lucide-react'
 import { getProductAiGuide } from '@/lib/ai/gemini-product-descriptions.functions'
+import { PRODUCT_GUIDE_ANCHOR } from '@/lib/ai/product-guide-anchor'
 
 const TOPICS = [
-  { key: 'indications', label: 'ما هذا الدواء؟' },
-  { key: 'dosage', label: 'الجرعة وطريقة الاستعمال' },
+  { key: 'overview', label: 'ملخّص الصنف' },
+  { key: 'ingredients', label: 'المادة الفعالة' },
+  { key: 'indications', label: 'الاستخدامات' },
   { key: 'interactions', label: 'التداخلات الدوائية' },
+  { key: 'dosage', label: 'الجرعة وطريقة الاستعمال' },
   { key: 'precautions', label: 'التحذيرات والاحتياطات' },
-  { key: 'ingredients', label: 'المكوّنات' },
 ] as const
 
 type Topic = typeof TOPICS[number]['key']
@@ -23,7 +25,7 @@ interface Props {
 
 export function ProductAiGuide({ productId, canMatch, showReviewNotice }: Props) {
   const region = useId()
-  const [topic, setTopic] = useState<Topic>('indications')
+  const [topic, setTopic] = useState<Topic>('overview')
   const fn = useServerFn(getProductAiGuide)
   const { data, isLoading, isError, isFetching, refetch } = useQuery({
     queryKey: ['storefront', 'product', productId, 'reviewed-medication-guide'],
@@ -32,18 +34,18 @@ export function ProductAiGuide({ productId, canMatch, showReviewNotice }: Props)
     staleTime: 10 * 60_000,
   })
 
-  const items = data?.[topic] ?? []
+  const items = topic === 'overview' ? [] : data?.[topic] ?? []
   const emptyText = topic === 'interactions'
     ? 'عدم عرض تداخلات هنا لا يعني عدم وجودها. اعرض قائمة أدويتك على الصيدلي.'
     : 'لا توجد معلومات مراجعة لهذا السؤال في دليل الصنف. اسأل الصيدلي قبل الاستعمال.'
 
   return (
-    <section dir="rtl" aria-labelledby={region + '-heading'} className="space-y-3 rounded-2xl border border-primary/15 bg-primary/5 p-4">
+    <section id={PRODUCT_GUIDE_ANCHOR} tabIndex={-1} dir="rtl" aria-labelledby={region + '-heading'} className="scroll-mt-24 space-y-3 rounded-2xl border border-primary/15 bg-primary/5 p-4">
       <header className="space-y-1">
         <h2 id={region + '-heading'} className="flex items-center gap-2 text-base font-bold text-primary">
           <BookOpen className="h-5 w-5" aria-hidden="true" /> دليل الدواء لهذا الصنف
         </h2>
-        <p className="text-xs leading-6 text-muted-foreground">اختر ما تريد شرحه. يعرض المساعد معلومات من النشرة المطابقة بعد مراجعة الصيدلي، ولا يحدد جرعة شخصية.</p>
+        <p className="text-xs leading-6 text-muted-foreground">المادة الفعالة والاستخدامات والتداخلات، من نشرة مطابقة راجعها الصيدلي. هذا شرح عام وليس توصية علاجية شخصية.</p>
       </header>
       <div className="flex flex-wrap gap-2" role="group" aria-label="اختر موضوع الشرح">
         {TOPICS.map(({ key, label }) => (
@@ -75,10 +77,30 @@ export function ProductAiGuide({ productId, canMatch, showReviewNotice }: Props)
           <p>لا توجد نشرة مطابقة راجعها الصيدلي لهذا الصنف بعد. لا نعرض جرعات أو تداخلات غير موثقة.</p>
         ) : (
           <>
-            {topic === 'indications' && <p>{data.summary}</p>}
-            {items.length > 0 ? (
-              <ul className="list-disc space-y-1 ps-5">{items.map((item, i) => <li key={i}>{item}</li>)}</ul>
-            ) : topic !== 'indications' ? <p>{emptyText}</p> : null}
+            {topic === 'overview' ? (
+              <>
+                <p>{data.summary}</p>
+                <dl className="space-y-3">
+                  <div>
+                    <dt className="font-bold text-foreground">المادة الفعالة</dt>
+                    <dd><bdi>{data.activeIngredient}</bdi></dd>
+                  </div>
+                  <div>
+                    <dt className="font-bold text-foreground">الاستخدامات</dt>
+                    <dd><GuideList items={data.indications} emptyText="لم تُضف استخدامات مراجعة لهذا الصنف بعد." /></dd>
+                  </div>
+                  <div>
+                    <dt className="font-bold text-foreground">التداخلات الدوائية</dt>
+                    <dd><GuideList items={data.interactions} emptyText="عدم عرض تداخلات هنا لا يعني عدم وجودها. اعرض قائمة أدويتك على الصيدلي." /></dd>
+                  </div>
+                </dl>
+              </>
+            ) : (
+              <>
+                {topic === 'ingredients' && <p><bdi>{data.activeIngredient}</bdi></p>}
+                {topic !== 'ingredients' || items.length > 0 ? <GuideList items={items} emptyText={emptyText} /> : null}
+              </>
+            )}
             <p className="text-xs text-muted-foreground">
               آخر مراجعة: <time dateTime={data.reviewedOn} dir="ltr">{data.reviewedOn}</time>.{' '}
               <a href={data.sourceUrl} className="font-semibold text-primary underline" target="_blank" rel="noopener noreferrer">نشرة الاستخدام</a>
@@ -98,4 +120,10 @@ export function ProductAiGuide({ productId, canMatch, showReviewNotice }: Props)
       <Link to="/contact" className="inline-flex min-h-11 items-center font-semibold text-primary underline">تواصل مع الصيدلي</Link>
     </section>
   )
+}
+
+function GuideList({ items, emptyText }: { items: readonly string[]; emptyText: string }) {
+  return items.length > 0 ? (
+    <ul className="list-disc space-y-1 ps-5">{items.map((item, i) => <li key={i}>{item}</li>)}</ul>
+  ) : <p>{emptyText}</p>
 }

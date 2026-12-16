@@ -22,4 +22,16 @@ describe('inline source-bound product guide', () => {
     expect(panel).toContain('عدم عرض تداخلات هنا لا يعني عدم وجودها')
     expect(panel).not.toMatch(/useAI\(|sendMessage\(|textarea/)
   })
+  it('adds the same no-prefetch guide link to the home, shop and search cards', () => {
+    for (const file of ['../src/components/store/ProductCard.tsx', '../src/routes/shop.tsx', '../src/routes/search.tsx']) {
+      expect(read(file)).toContain('<ProductGuideLink ')
+    }
+    const link = read('../src/components/store/ProductGuideLink.tsx')
+    expect(link).toContain('params={{ productId }}')
+    expect(link).toContain('hash={PRODUCT_GUIDE_ANCHOR}')
+    expect(link).not.toMatch(/getProductAiGuide|useQuery|fetch\(/)
+    const guide = read('../src/components/store/ProductAiGuide.tsx')
+    expect(guide).toContain('id={PRODUCT_GUIDE_ANCHOR}')
+    expect(guide).toContain('data.activeIngredient')
+  })
 })

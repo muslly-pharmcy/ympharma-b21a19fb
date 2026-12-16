@@ -1,0 +1,7 @@
+# Product-card medication guide
+
+Home, shop, and search cards link directly to the matching product guide, with no eager guide calls per card. The default view separates the active ingredient, label uses and recorded interactions. Only `resolveReviewedGuide` can return facts. It requires one reviewed record for the exact publicly approved ingredient, strength, form, manufacturer, pack barcode when recorded, and locally verified leaflet. Missing records fail closed; an empty list is not an interaction clearance. No customer free-text, prescription upload or model-generated dosage is used in this guide.
+
+For coverage, begin with confirmed local pack and leaflet. Record formulation, route, strength, variant and leaflet revision; compare with the manufacturer/local leaflet and, when appropriate, an [SFDA reference](https://www.sfda.gov.sa/ar/drugs-list), [DailyMed](https://dailymed.nlm.nih.gov/dailymed/) or [EMA](https://www.ema.europa.eu/en/medicines) reference. Have a pharmacist verify and approve the local equivalence and Arabic copy. The Pharmacopoeia remains a separate quality reference, not a usage or interaction source. Do not create a public review record by matching only a product name. This change does not claim a populated clinical registry.
+
+Run `bunx vitest run tests/inline-product-guide.test.ts tests/product-agent-safety.test.ts` and the mocked Chromium clinical browser suite. To roll back, revert this PR only. No database or inventory changes.
