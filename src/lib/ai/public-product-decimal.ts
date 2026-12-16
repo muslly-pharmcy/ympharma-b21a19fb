@@ -27,7 +27,7 @@ export function decimalPublicProductLookup(query: string) {
     // Reject a longer decimal such as 2.50 or 2.55 returned by a contains filter.
     accepts(names: Array<string | null>) {
       return names.some((name) => {
-        const numbers = asciiDigits(name ?? '').replace(/٫/g, '.').match(/\d+(?:\.\d+)?/g) ?? []
+        const numbers: readonly string[] = asciiDigits(name ?? '').replace(/٫/g, '.').match(/\d+(?:\.\d+)?/g) ?? []
         return strengths.every((strength) => numbers.includes(strength))
       })
     },
