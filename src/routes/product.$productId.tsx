@@ -280,7 +280,11 @@ function ProductDetailPage() {
               displayName={product.name_ar ?? product.name_en ?? 'المنتج'}
             />
 
-            <ProductAiGuide productId={productId} />
+            <ProductAiGuide
+              productId={productId}
+              canMatch={Boolean(product.active_ingredients && product.strength && product.dosage_form)}
+              showReviewNotice={product.requires_prescription === true}
+            />
 
             <div className="grid grid-cols-1 gap-2 pt-2 sm:grid-cols-3">
               <Policy icon={Truck} title="موعد التوصيل" desc="يُؤكد حسب المنطقة والتوفر" />

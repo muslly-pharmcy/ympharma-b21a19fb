@@ -12,6 +12,7 @@
 //      audit to air_kernel_calls
 // The result is model-agnostic, policy-driven, observable, and reversible.
 import { generateText } from 'ai'
+import { agentSkillDirective } from './agent-skill-catalog'
 import type { Actor } from '../../session.server'
 import { createLovableAiGatewayProvider } from '../gateway.server'
 import { getTool, listTools } from '../tools.server'
@@ -312,8 +313,10 @@ export async function dispatch(actor: Actor, req: KernelDispatchInput): Promise<
   try {
     const gateway = createLovableAiGatewayProvider(apiKey)
     const model = gateway(routed.model)
+    const skill = agentSkillDirective(agent.key)
     const messages = [
       { role: 'system' as const, content: prompt.system_prompt },
+      ...(skill ? [{ role: 'system' as const, content: skill }] : []),
       ...(volition ? [{ role: 'system' as const, content: renderVolitionDirective(volition) }] : []),
       ...(contextBlock ? [{ role: 'system' as const, content: `Runtime context:\n\n${contextBlock}` }] : []),
       { role: 'user' as const, content: safety.redactedInput ?? req.input },
@@ -334,6 +337,9 @@ export async function dispatch(actor: Actor, req: KernelDispatchInput): Promise<
     const latency = Date.now() - t0
     const totalTokens = usage?.totalTokens ?? null
     const costCents = totalTokens ? Math.ceil((totalTokens / 1_000_000) * routed.estimatedCostPerMTokenCents) : 0
+
+    // Exclude raw inputs and clinical exchanges from reusable learning memory.
+    const learningInput = !intent.clinicalRisk ? safety.redactedInput : undefined
 
     // 9. Persist run success + evaluation + budget settlement + audit + memory (if allowed)
     await Promise.all([
@@ -356,21 +362,21 @@ export async function dispatch(actor: Actor, req: KernelDispatchInput): Promise<
       auditKernelCall(actor, call, true, {
         decision: { model: routed.model, tools: toolsUsed, tier, intent: intent.intent, risk: riskLevel },
       }),
-      caps.can_learn
+      caps.can_learn && learningInput
         ? remember({
             organizationId: actor.organizationId,
             agentKey: agent.key,
             layer: 'short',
-            content: `Q: ${req.input.slice(0, 200)} | A: ${output.slice(0, 200)}`,
+            content: `Q: ${learningInput.slice(0, 200)} | A: ${output.slice(0, 200)}`,
             importance: 0.6,
           })
         : Promise.resolve(),
-      clientRecord
+      caps.can_learn && clientRecord && learningInput
         ? rememberForClient({
             organizationId: actor.organizationId,
             clientId: clientRecord.clientId,
             agentKey: agent.key,
-            content: `[${intent.intent}] ${req.input.slice(0, 160)} → ${output.slice(0, 200)}`,
+            content: `[${intent.intent}] ${learningInput.slice(0, 160)} → ${output.slice(0, 200)}`,
             importance: intent.clinicalRisk ? 0.85 : 0.6,
             layer: 'long',
           })

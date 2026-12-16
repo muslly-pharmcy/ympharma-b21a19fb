@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict'
+import { test } from 'vitest'
+import { resolveReviewedGuide } from '../src/lib/ai/product-guide-policy'
+import { agentSkill, proposeSkillRevision } from '../src/lib/ai/runtime/agent-skill-catalog'
+const product={id:'fixture',is_public:true,status:'approved',requires_prescription:true,active_ingredients:'fixture ingredient',strength:'strength-a',dosage_form:'form-a'}
+const review={productId:'fixture',ingredient:'fixture ingredient',strength:'strength-a',form:'form-a',reviewedBy:'staff-fixture',reviewedOn:'2026-12-10',sourceUrl:'https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=fixture',summary:'ملخص مرجعي تجريبي',dosage:['وصف إرشادي تجريبي'],interactions:['تحذير تجريبي']}
+test('legacy generated metadata and missing review do not produce guidance',()=>{const unsafe={...product,metadata:{ai_guide:{summary:'unsourced',dosage:['unsourced']}}};assert.equal(resolveReviewedGuide(unsafe,[]),null)})
+test('exact reviewed product may expose labeled source and review date',()=>assert.equal(resolveReviewedGuide(product,[review])?.reviewedOn,'2026-12-10'))
+test('different strength, form, ingredient, or product id fail closed',()=>{for(const k of ['id','strength','dosage_form','active_ingredients'])assert.equal(resolveReviewedGuide({...product,[k]:'other'},[review]),null)})
+test('non-drug products and hidden drafts have no medication panel',()=>{assert.equal(resolveReviewedGuide({...product,active_ingredients:null},[review]),null);assert.equal(resolveReviewedGuide({...product,is_public:false},[review]),null)})
+test('unknown source or missing reviewer fail closed',()=>{assert.equal(resolveReviewedGuide(product,[{...review,sourceUrl:'https://fake.example/label'}]),null);assert.equal(resolveReviewedGuide(product,[{...review,reviewedBy:''}]),null)})
+test('agents get different scoped skills; unknown agents do not acquire a skill',()=>{assert.notEqual(agentSkill('inventory_analyst').id,agentSkill('pharmacy_assistant').id);assert.equal(agentSkill('unknown'),null)})
+test('skill revisions are review-only and versioned, never new authority',()=>{const p=proposeSkillRevision('pharmacy_assistant','missing_source');assert.ok(p);assert.equal(p.status,'draft_review_required');assert.equal(p.canDeploy,false);assert.equal(p.addedCapabilities.length,0);assert.ok(p.tests.length>=2);assert.equal(proposeSkillRevision('pharmacy_assistant','shell_access'),null)})
+
+test('two otherwise approved entries cannot silently select one',()=>assert.equal(resolveReviewedGuide(product,[review,{...review,reviewedBy:'other'}]),null))
