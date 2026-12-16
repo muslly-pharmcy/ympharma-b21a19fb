@@ -67,7 +67,7 @@ export function GlassHero({ search }: { search: ReactNode }) {
               </motion.div>
             </div>
         </div>
-        <figure className="musally-hero-art musally-signature-art musally-symbol-panel aspect-[16/10] md:aspect-square" aria-hidden="true">
+        <figure className="musally-hero-art musally-signature-art musally-symbol-panel aspect-[16/10] md:aspect-square">
           <img
             src={WEBSITE_BRAND.symbol}
             alt=""
@@ -76,6 +76,7 @@ export function GlassHero({ search }: { search: ReactNode }) {
             fetchPriority="high"
             className="musally-symbol-mark"
           />
+          <figcaption className="musally-symbol-caption">صيدلية المصلي</figcaption>
         </figure>
       </motion.div>
     </section>
