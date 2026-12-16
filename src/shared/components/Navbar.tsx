@@ -6,8 +6,7 @@ import { useTheme } from '@/context/ThemeContext'
 import { supabase } from '@/integrations/supabase/client'
 import { listCart } from '@/lib/cart.functions'
 import { isCurrentUserAdmin } from '@/lib/admin-orders.functions'
-import almoslyLogo from '@/assets/almosly-logo-optimized.webp'
-import { GlassLogo } from '@/shared/components/GlassLogo'
+import { WEBSITE_BRAND } from '@/shared/branding'
 import { SectionsMenu } from '@/shared/components/SectionsMenu'
 import {
   Sun, Moon, Bell, MessageSquare, LogOut,
@@ -55,28 +54,30 @@ export default function Navbar() {
   }
 
   return (
-    <nav className="fixed top-0 right-0 left-0 z-50 h-16 glass-panel border-b border-primary/10">
+    <nav className="fixed top-0 right-0 left-0 z-50 h-16 musally-chrome border-b backdrop-blur-xl">
       <div className="h-full px-3 md:px-6 flex items-center justify-between gap-2 max-w-[1920px] mx-auto">
         <Link to="/" className="flex min-w-0 items-center gap-2 md:gap-3 shrink">
-          <GlassLogo
-            src={almoslyLogo}
-            alt="صيدلية المصلي — Almosly Pharmacy"
-            className="h-10 w-10 md:h-12 md:w-12"
+          <img
+            src={WEBSITE_BRAND.logo}
+            alt={WEBSITE_BRAND.nameAr}
+            width={208}
+            height={153}
+            className="musally-wordmark h-10 w-[3.4rem] shrink-0 object-contain md:h-12 md:w-[4.5rem]"
           />
-          <div className="hidden md:block min-w-0 leading-tight">
-            <span className="block truncate text-base font-bold text-gray-900">صيدلية المصلي</span>
-            <p className="truncate text-[11px] text-gray-500">Almosly Pharmacy · عدن</p>
-          </div>
+          <span className="musally-display hidden truncate text-sm font-bold min-[1100px]:block">صيدلية المصلي</span>
         </Link>
 
 
 
 
         <div className="hidden md:flex items-center gap-1 lg:gap-2">
+          <Link to="/" className="musally-nav-link">الرئيسية</Link>
+          <Link to="/women-care" className="musally-nav-link">العناية الشخصية</Link>
+          <Link to="/ai-chat" className="musally-nav-link">دليل الأدوية</Link>
           {isAuthenticated && (
           <Link
             to="/medical-directory"
-            className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-sm text-gray-700 hover:bg-primary/5 hover:text-primary transition-colors"
+            className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-sm text-current hover:bg-primary/5 hover:text-primary transition-colors"
           >
             <Stethoscope className="w-4 h-4" />
             <span>الدليل الطبي</span>
@@ -84,7 +85,7 @@ export default function Navbar() {
           )}
           <Link
             to="/shop" search={{ page: 1 }}
-            className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-sm text-gray-700 hover:bg-primary/5 hover:text-primary transition-colors"
+            className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-sm text-current hover:bg-primary/5 hover:text-primary transition-colors"
           >
             <Store className="w-4 h-4" />
             <span>المتجر</span>
@@ -93,7 +94,7 @@ export default function Navbar() {
           <Link
             to="/catalog"
             search={{ page: 1 }}
-            className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-sm text-gray-700 hover:bg-primary/5 hover:text-primary transition-colors"
+            className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-sm text-current hover:bg-primary/5 hover:text-primary transition-colors"
           >
             <Search className="w-4 h-4" />
             <span>الكتالوج</span>
@@ -106,6 +107,8 @@ export default function Navbar() {
             onClick={toggleTheme}
             className="p-2.5 rounded-xl hover:bg-gray-100 transition-colors"
             title="تبديل الوضع"
+            aria-label="تبديل الوضع"
+            aria-pressed={isDark}
           >
             {isDark ? <Sun className="w-5 h-5 text-gold" /> : <Moon className="w-5 h-5 text-gray-600" />}
           </button>
