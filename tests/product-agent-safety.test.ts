@@ -42,3 +42,27 @@ test('foreign clinical reference requires checked local leaflet equivalence', ()
   const registry = { ...review, sourceUrl: 'https://ysbda.com/registration/fixture' }
   assert.equal(resolveReviewedGuide(product, [registry]), null)
 })
+
+test('blank ingredient components cannot become a valid clinical identity', () => {
+  for (const parts of [[' ', ''], ['fixture ingredient', ' '], ['fixture ingredient', 'fixture ingredient']]) {
+    const forged = { ...review, ingredient: parts.map((part) => part.trim()).join(' | ') }
+    assert.equal(resolveReviewedGuide({ ...product, active_ingredients: parts }, [forged]), null)
+  }
+})
+
+test('impossible or future review dates do not authorize publication', () => {
+  for (const reviewedOn of ['2026-02-30', '2026-13-01', '9999-12-31']) {
+    assert.equal(resolveReviewedGuide(product, [{ ...review, reviewedOn }]), null)
+  }
+})
+
+test('a drug information directory without a product identifier is not a label', () => {
+  for (const sourceUrl of [
+    'https://dailymed.nlm.nih.gov/dailymed/',
+    'https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm',
+    'https://sdi.sfda.gov.sa/Home/Result',
+    'https://www.sfda.gov.sa/en/details_data',
+  ]) {
+    assert.equal(resolveReviewedGuide(product, [{ ...review, sourceUrl }]), null)
+  }
+})

@@ -45,16 +45,38 @@ function normalize(value: unknown): string {
 
 function normalizeIngredient(value: unknown): string {
   if (Array.isArray(value) && value.length > 0 && value.every((item) => typeof item === 'string')) {
-    return value.map(normalize).join(' | ')
+    const parts = value.map(normalize)
+    if (parts.some((part) => !part || part.includes('|')) || new Set(parts).size !== parts.length) return ''
+    return parts.join(' | ')
   }
   return normalize(value)
+}
+
+function validReviewDate(raw: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(raw)) return false
+  const parsed = new Date(raw + 'T00:00:00Z')
+  return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === raw
+    && raw <= new Date().toISOString().slice(0, 10)
 }
 
 function allowedReference(raw: string): boolean {
   try {
     const url = new URL(raw)
-    return url.protocol === 'https:' && !url.username && !url.password && !url.port
-      && REVIEW_REFERENCE_HOSTS.has(url.hostname) && url.pathname.length > 1
+    if (url.protocol !== 'https:' || url.username || url.password || url.port
+      || !REVIEW_REFERENCE_HOSTS.has(url.hostname) || url.pathname.length <= 1) return false
+    const hasIdentifier = (key: string) =>
+      url.searchParams.getAll(key).length === 1 && Boolean(url.searchParams.get(key)?.trim())
+    if (url.hostname === 'dailymed.nlm.nih.gov' || url.hostname === 'www.dailymed.nlm.nih.gov') {
+      return url.pathname.toLowerCase() === '/dailymed/druginfo.cfm' && hasIdentifier('setid')
+    }
+    if (url.hostname === 'sdi.sfda.gov.sa') {
+      return url.pathname.toLowerCase() === '/home/result' && hasIdentifier('drugId')
+    }
+    if (url.hostname === 'sfda.gov.sa' || url.hostname === 'www.sfda.gov.sa') {
+      return /^\/(ar|en)\/details_data$/.test(url.pathname) && hasIdentifier('id')
+    }
+    // FDA/EMA references still require the local pharmacist's label-level check.
+    return true
   } catch {
     return false
   }
@@ -86,7 +108,7 @@ export function resolveReviewedGuide(product: PublicGuideProduct, records: reado
   const matches = records.filter((record) =>
     record.productId === product.id && normalize(record.ingredient) === ingredient
     && normalize(record.strength) === strength && normalize(record.form) === form
-    && Boolean(record.reviewedBy.trim()) && /^\d{4}-\d{2}-\d{2}$/.test(record.reviewedOn)
+    && Boolean(record.reviewedBy.trim()) && validReviewDate(record.reviewedOn)
     && record.marketEvidence?.market === 'YE' && record.marketEvidence.localLeafletMatched === true
     && Boolean(record.marketEvidence.evidenceId?.trim()) && allowedReference(record.sourceUrl) && Boolean(record.summary.trim()),
   )
