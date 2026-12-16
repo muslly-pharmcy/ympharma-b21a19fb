@@ -4,24 +4,39 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware'
 import type { Database } from '@/integrations/supabase/types'
 
+type PublicSchema = Database['public']
+type DeployedRoleContract = {
+  public: Omit<PublicSchema, 'Functions'> & {
+    Functions: Omit<PublicSchema['Functions'], 'has_role'> & {
+      has_role: {
+        Args: { user_id: string; required_role: PublicSchema['Enums']['app_role'] }
+        Returns: boolean
+      }
+    }
+  }
+}
+
+async function checkAdmin(supabase: SupabaseClient<Database>, userId: string): Promise<boolean> {
+  // The deployed backend and older preview schemas use different named arguments.
+  const deployed = supabase as unknown as SupabaseClient<DeployedRoleContract>
+  let result = await deployed.rpc('has_role', { user_id: userId, required_role: 'admin' })
+  // Retry only if PostgREST cannot resolve the signature, never after denial.
+  if (result.error?.code === 'PGRST202') {
+    result = await supabase.rpc('has_role', { _user_id: userId, _role: 'admin' })
+  }
+  if (result.error || typeof result.data !== 'boolean') {
+    throw new Error('تعذر التحقق من الصلاحيات الآن')
+  }
+  return result.data
+}
+
 async function assertAdmin(supabase: SupabaseClient<Database>, userId: string): Promise<void> {
-  const { data, error } = await supabase.rpc('has_role', {
-    _user_id: userId,
-    _role: 'admin',
-  })
-  if (error) throw new Error(error.message)
-  if (!data) throw new Error('صلاحيات الأدمن مطلوبة')
+  if (!(await checkAdmin(supabase, userId))) throw new Error('صلاحيات الأدمن مطلوبة')
 }
 
 export const isCurrentUserAdmin = createServerFn({ method: 'GET' })
   .middleware([requireSupabaseAuth])
-  .handler(async ({ context }): Promise<boolean> => {
-    const { data } = await context.supabase.rpc('has_role', {
-      _user_id: context.userId,
-      _role: 'admin',
-    })
-    return Boolean(data)
-  })
+  .handler(({ context }): Promise<boolean> => checkAdmin(context.supabase, context.userId))
 
 export interface AdminOrderRow {
   id: string

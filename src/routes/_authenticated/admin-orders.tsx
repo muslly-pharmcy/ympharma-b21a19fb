@@ -51,9 +51,10 @@ function AdminOrdersPage() {
   const [filter, setFilter] = useState<string>('all')
   const [view, setView] = useState<'orders' | 'customers'>('orders')
 
-  const { data: isAdmin, isLoading: adminLoading } = useQuery({
+  const adminFn = useServerFn(isCurrentUserAdmin)
+  const { data: isAdmin, isLoading: adminLoading, isError: adminError, refetch: retryAdmin } = useQuery({
     queryKey: ['is-admin'],
-    queryFn: () => isCurrentUserAdmin(),
+    queryFn: () => adminFn(),
   })
 
   const listFn = useServerFn(listAllOrders)
@@ -61,7 +62,7 @@ function AdminOrdersPage() {
     queryKey: ['admin-orders', filter],
     queryFn: () =>
       listFn({ data: filter === 'all' ? {} : { status: filter } }),
-    enabled: !!isAdmin,
+    enabled: isAdmin === true && !adminError,
   })
 
   const updateFn = useServerFn(updateOrderStatus)
@@ -103,7 +104,18 @@ function AdminOrdersPage() {
     )
   }
 
-  if (!isAdmin) {
+  if (adminError) {
+    return (
+      <div className="p-8 max-w-2xl mx-auto text-center" dir="rtl" role="alert">
+        <p>تعذر التحقق من الصلاحيات الآن.</p>
+        <button type="button" className="mt-4 underline" onClick={() => void retryAdmin()}>
+          أعد المحاولة
+        </button>
+      </div>
+    )
+  }
+
+  if (isAdmin !== true) {
     return (
       <div className="p-8 max-w-2xl mx-auto text-center" dir="rtl">
         <ShieldAlert className="w-16 h-16 mx-auto text-red-500 mb-4" />
