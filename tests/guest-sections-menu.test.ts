@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { existsSync, readFileSync } from 'node:fs'
-import { PUBLIC_SECTION_GROUPS } from '../src/lib/public-sections'
+import { PUBLIC_SECTION_GROUPS, PUBLIC_SECTION_TILES } from '../src/lib/public-sections'
 import { resolveInstallMode } from '../src/lib/pwa/install'
 import { bottomNavItems } from '../src/shared/components/BottomNav'
 import { PHARMACY } from '../src/shared/branding'
 
 const read = (path: string) => readFileSync(path, 'utf8')
-const items = PUBLIC_SECTION_GROUPS.flatMap((g) => g.items)
+const items = [...PUBLIC_SECTION_TILES, ...PUBLIC_SECTION_GROUPS.flatMap((g) => g.items)]
 const routes = items.flatMap((i) => (i.kind === 'route' ? [i.to] : []))
 const PRIVATE = /^\/(auth|checkout|orders|patient-profile|admin|control-tower|store|catalog|medical-directory|mission-control)/
 
@@ -21,6 +21,10 @@ describe('guest sections menu', () => {
     const keys = items.map((i) => (i.kind === 'route' ? i.to : i.href))
     expect(new Set(keys).size).toBe(keys.length)
     expect(new Set(items.map((i) => i.ar)).size).toBe(items.length)
+    expect(new Set(items.map((i) => i.en)).size).toBe(items.length)
+    expect(items).toHaveLength(19)
+    expect(PUBLIC_SECTION_TILES.length).toBeGreaterThanOrEqual(4)
+    expect(PUBLIC_SECTION_TILES.length).toBeLessThanOrEqual(6)
   })
   it('links only to existing public routes, never private ones', () => {
     for (const to of routes) {
@@ -60,11 +64,22 @@ describe('guest header and navigation', () => {
   })
   it('is a labelled dialog with an accessible trigger', () => {
     expect(menu).toContain("from '@radix-ui/react-dialog'")
-    expect(menu).toContain('aria-label="أقسام الموقع"')
-    expect(menu).toMatch(/<Dialog\.Title[^>]*>\s*أقسام الموقع/)
+    expect(menu).toContain("trigger: 'أقسام الموقع'")
+    expect(menu).toContain("title: 'أقسام المصلي'")
+    expect(menu).toMatch(/<Dialog\.Title[^>]*>\s*\{t\.title\}/)
+    expect(menu).toContain('aria-label={t.trigger}')
     expect(menu).toContain('<Dialog.Description')
     expect(menu).toMatch(/h-11 w-11[^"]*rounded-full/)
     expect(menu).not.toMatch(/\/auth|\/checkout|\/orders/)
+  })
+  it('shows one language per item and stays a compact, motion-safe panel', () => {
+    expect(menu).toContain('{item[lang]}')
+    expect(menu).toContain('{group[lang]}')
+    expect(menu).not.toMatch(/item\.(ar|en)\b/)
+    expect(menu).toContain('max-h-[78dvh]')
+    expect(menu).toContain('sm:w-[25.5rem]')
+    expect(menu).toContain('motion-safe:animate-')
+    expect(menu).toContain('env(safe-area-inset-bottom)')
   })
   it('gives guests no account tab in the bottom bar', () => {
     const guest = bottomNavItems(false).map((i) => i.to as string)
@@ -152,5 +167,30 @@ describe('offline cache privacy', () => {
     const m = JSON.parse(read('public/manifest.webmanifest')) as Record<string, unknown>
     expect([m['id'], m['start_url'], m['scope'], m['display']]).toEqual(['/', '/', '/', 'standalone'])
     expect(read('src/lib/pwa/register.ts')).toContain("host.startsWith('id-preview--')")
+  })
+})
+
+describe('Arabic typography', () => {
+  const css = read('src/index.css')
+  const dir = 'src/assets/fonts/ibm-plex-sans-arabic/'
+  it('self-hosts IBM Plex Sans Arabic in four weights with swap and an Arabic-only range', () => {
+    const faces = css.match(/@font-face \{[^}]+\}/g) ?? []
+    expect(faces).toHaveLength(4)
+    for (const [weight, name] of [[400, 'Regular'], [500, 'Medium'], [600, 'SemiBold'], [700, 'Bold']] as const) {
+      const face = faces.find((f) => f.includes('font-weight: ' + weight))
+      expect(face, name).toContain('IBMPlexSansArabic-' + name + '.woff2')
+      expect(face).toContain('font-display: swap')
+      expect(face).toContain('unicode-range: U+0600-06FF')
+      expect(existsSync(dir + 'IBMPlexSansArabic-' + name + '.woff2')).toBe(true)
+    }
+  })
+  it('is the first site-wide sans font, with Arabic and system fallbacks', () => {
+    expect(css).toMatch(/--font-sans: "IBM Plex Sans Arabic", ui-sans-serif, system-ui, "Noto Sans Arabic", sans-serif/)
+    expect(css).not.toMatch(/--font-mono/)
+  })
+  it('keeps the licence and source in the repository and loads no remote font', () => {
+    expect(read(dir + 'LICENSE.txt')).toContain('SIL Open Font License')
+    expect(read(dir + 'README.md')).toContain('https://github.com/IBM/plex')
+    expect(css + read('src/routes/__root.tsx')).not.toMatch(/fonts\.googleapis|fonts\.gstatic|@import url/)
   })
 })

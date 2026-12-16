@@ -1,9 +1,14 @@
+import {
+  Baby, BookOpen, Bot, CalendarClock, ClipboardList, FilePlus2, Home, Info, MessageCircle,
+  Phone, Pill, Scale, Search, ShieldCheck, Sparkles, Stethoscope, Store, Truck, Wrench,
+  type LucideIcon,
+} from 'lucide-react'
 import { guestInquiryUrl } from '@/lib/guest-inquiry'
 
 /**
  * Discoverability map of the customer-facing pages a visitor can open without
  * an account. Only guest-accessible routes belong here — never /auth,
- * /checkout, /orders, account pages or staff tools.
+ * /checkout, /orders, account pages or staff tools. Each destination appears once.
  */
 export type PublicSectionPath =
   | '/'
@@ -25,9 +30,14 @@ export type PublicSectionPath =
   | '/about'
   | '/policies'
 
+interface Labels {
+  ar: string
+  en: string
+  icon: LucideIcon
+}
 export type PublicSection =
-  | { kind: 'route'; to: PublicSectionPath; ar: string; en: string }
-  | { kind: 'external'; href: string; ar: string; en: string; noteAr: string }
+  | ({ kind: 'route'; to: PublicSectionPath } & Labels)
+  | ({ kind: 'external'; href: string } & Labels)
 
 export interface PublicSectionGroup {
   id: string
@@ -36,47 +46,46 @@ export interface PublicSectionGroup {
   items: readonly PublicSection[]
 }
 
-const route = (to: PublicSectionPath, ar: string, en: string): PublicSection => ({
+const route = (to: PublicSectionPath, ar: string, en: string, icon: LucideIcon): PublicSection => ({
   kind: 'route',
   to,
   ar,
   en,
+  icon,
 })
+
+/** High-value destinations shown as tiles at the top of the panel. */
+export const PUBLIC_SECTION_TILES: readonly PublicSection[] = [
+  route('/', 'الرئيسية', 'Home', Home),
+  route('/shop', 'المتجر', 'Store', Store),
+  route('/women-care', 'عناية المرأة', 'Women’s care', Sparkles),
+  route('/search', 'بحث عن منتج', 'Search', Search),
+  route('/cart', 'قائمة الاستفسار', 'Inquiry list', ClipboardList),
+  {
+    kind: 'external',
+    // Generic names-only draft to the published number; the visitor sends it herself.
+    href: guestInquiryUrl([]),
+    ar: 'واتساب',
+    en: 'WhatsApp',
+    icon: MessageCircle,
+  },
+]
 
 export const PUBLIC_SECTION_GROUPS: readonly PublicSectionGroup[] = [
   {
-    id: 'shop',
-    ar: 'التسوق',
-    en: 'Shop',
+    id: 'services',
+    ar: 'الخدمات والأدوات',
+    en: 'Services and tools',
     items: [
-      route('/', 'الرئيسية', 'Home'),
-      route('/shop', 'المتجر', 'Store'),
-      route('/women-care', 'عناية المرأة', 'Women’s care'),
-      route('/search', 'البحث عن منتج', 'Product search'),
-      route('/cart', 'قائمة الاستفسار', 'Inquiry list'),
-    ],
-  },
-  {
-    id: 'pharmacist',
-    ar: 'الوصفة والاستشارة',
-    en: 'Prescription and advice',
-    items: [
-      route('/request', 'اطلب دواء أو استشارة', 'Request a medicine or advice'),
-      route('/ai-chat', 'المساعد الذكي', 'Smart assistant'),
-    ],
-  },
-  {
-    id: 'knowledge',
-    ar: 'معلومات وأدوات',
-    en: 'Guides and tools',
-    items: [
-      route('/guides', 'الأدلة الدوائية', 'Medicine guides'),
-      route('/tools', 'الأدوات الطبية', 'Health tools'),
-      route('/tools/pediatric-dose', 'حاسبة جرعات الأطفال', 'Children’s dose calculator'),
-      route('/tools/interactions', 'فاحص التداخلات الدوائية', 'Interaction checker'),
-      route('/tools/symptoms', 'مرشد الأعراض', 'Symptom guide'),
-      route('/tools/schedule', 'مخطط جدول الأدوية', 'Medicine schedule'),
-      route('/tools/bmi', 'حاسبة كتلة الجسم والترطيب', 'BMI and hydration'),
+      route('/request', 'طلب دواء أو استشارة', 'Request or advice', FilePlus2),
+      route('/ai-chat', 'المساعد الذكي', 'Smart assistant', Bot),
+      route('/guides', 'الأدلة الدوائية', 'Medicine guides', BookOpen),
+      route('/tools', 'الأدوات الطبية', 'Health tools', Wrench),
+      route('/tools/pediatric-dose', 'جرعات الأطفال', 'Children’s doses', Baby),
+      route('/tools/interactions', 'التداخلات الدوائية', 'Interactions', Pill),
+      route('/tools/symptoms', 'مرشد الأعراض', 'Symptom guide', Stethoscope),
+      route('/tools/schedule', 'جدول الأدوية', 'Medicine schedule', CalendarClock),
+      route('/tools/bmi', 'كتلة الجسم', 'BMI', Scale),
     ],
   },
   {
@@ -84,18 +93,10 @@ export const PUBLIC_SECTION_GROUPS: readonly PublicSectionGroup[] = [
     ar: 'التوصيل والتواصل',
     en: 'Delivery and contact',
     items: [
-      route('/delivery/aden', 'توصيل الأدوية في عدن', 'Delivery in Aden'),
-      route('/contact', 'تواصل معنا', 'Contact us'),
-      {
-        kind: 'external',
-        // Generic names-only draft to the published number; the visitor sends it herself.
-        href: guestInquiryUrl([]),
-        ar: 'واتساب الصيدلية',
-        en: 'Pharmacy WhatsApp',
-        noteAr: 'يفتح مسودة على رقم الصيدلية المنشور، ولا تُرسل تلقائيًا',
-      },
-      route('/about', 'من نحن', 'About'),
-      route('/policies', 'السياسات والترخيص', 'Policies and licence'),
+      route('/delivery/aden', 'التوصيل في عدن', 'Delivery in Aden', Truck),
+      route('/contact', 'تواصل معنا', 'Contact us', Phone),
+      route('/about', 'من نحن', 'About', Info),
+      route('/policies', 'السياسات والترخيص', 'Policies', ShieldCheck),
     ],
   },
 ]
