@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
-import { Image as ImageIcon, Pill } from 'lucide-react'
+import { Pill } from 'lucide-react'
+import { sectionArt } from '@/lib/store/section-art'
 import {
   bucketGradient,
   buildSrcSet,
@@ -23,6 +24,8 @@ interface ProductImageProps {
    * placeholder instead of a stock photo that could pass for another product.
    */
   approvedOnly?: boolean
+  /** Section of the product, for the illustration shown when it has no approved photo. */
+  sectionSlug?: string | null
 }
 
 /**
@@ -38,6 +41,7 @@ export function ProductImage({
   priority = false,
   sizes = '(max-width: 640px) 45vw, (max-width: 1024px) 30vw, 240px',
   approvedOnly = false,
+  sectionSlug,
 }: ProductImageProps) {
   const approved = useMemo(() => approvedProductImage(product), [product])
   const resolved = useMemo(
@@ -54,10 +58,20 @@ export function ProductImage({
     return (
       <div
         data-testid="neutral-product-image"
-        className={`flex flex-col items-center justify-center gap-2 bg-slate-100 p-4 text-center text-slate-600 dark:bg-slate-800 dark:text-slate-300 ${rounded} ${className}`}
+        className={`@container relative overflow-hidden bg-[#e4f3ee] ${rounded} ${className}`}
       >
-        <ImageIcon aria-hidden="true" className="h-8 w-8 opacity-60" />
-        <span className="text-[11px] font-medium">لا توجد صورة معتمدة بعد</span>
+        <img
+          src={sectionArt(sectionSlug)}
+          alt=""
+          width={480}
+          height={480}
+          loading={priority ? 'eager' : 'lazy'}
+          decoding="async"
+          className="h-full w-full object-cover"
+        />
+        <span className="absolute inset-x-0 bottom-0 hidden bg-slate-900/70 @[9rem]:block px-2 py-1 text-center text-[11px] font-medium leading-4 text-white">
+          صورة توضيحية للقسم، ليست صورة المنتج
+        </span>
       </div>
     )
   }

@@ -82,6 +82,7 @@ function ShopPage() {
   })
 
   const sections = arrangeShopSections(categories)
+  const sectionSlugs = new Map(categories.map((c) => [c.id, c.slug]))
   const products = data?.items ?? []
   const total = data?.total ?? 0
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE))
@@ -198,7 +199,7 @@ function ShopPage() {
           <>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
               {products.map((p) => (
-                <ProductCard key={p.id} product={p} />
+                <ProductCard key={p.id} product={p} sectionSlug={sectionSlugs.get(p.category_id ?? '') ?? null} />
               ))}
             </div>
             <Pagination
@@ -239,7 +240,7 @@ function SectionChip({
   )
 }
 
-function ProductCard({ product }: { product: CatalogProduct }) {
+function ProductCard({ product, sectionSlug }: { product: CatalogProduct; sectionSlug: string | null }) {
   const needsPrescription = product.requires_prescription !== false
   return (
     <article className="group flex flex-col overflow-hidden rounded-2xl border border-gray-200 bg-white text-gray-900 shadow-sm dark:border-white/10 dark:bg-slate-900 dark:text-slate-100 transition hover:border-primary/40 hover:shadow-md">
@@ -254,6 +255,7 @@ function ProductCard({ product }: { product: CatalogProduct }) {
           rounded="rounded-xl"
           className="mb-3 aspect-[4/3] w-full sm:aspect-square"
           approvedOnly
+          sectionSlug={sectionSlug}
         />
         <h2 className="line-clamp-2 text-sm font-bold leading-6">{product.name_ar}</h2>
         {product.name_en && (

@@ -145,7 +145,9 @@ describe('approved-only product photos across the public storefront', () => {
       expect(approvedProductImage(product)).toBeNull()
       const out = html(product)
       expect(out).toContain('data-testid="neutral-product-image"')
-      expect(out).not.toMatch(/<img|unsplash/)
+      // Only the section illustration may appear, labelled as not the product.
+      expect(out).not.toMatch(/unsplash|media\.example\.test|javascript:/)
+      expect(out).toContain('صورة توضيحية للقسم، ليست صورة المنتج')
     }
   })
   it('uses the approved-only image on store, search, home cards and the product page', () => {
