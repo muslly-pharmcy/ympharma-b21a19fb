@@ -65,7 +65,7 @@ function WhatsAppPage() {
         },
       })
       setResult(res)
-      if (res.ok) toast.success('تم إرسال الرسالة')
+      if (res.ok) toast.success('قبل واتساب طلب الإرسال؛ التسليم غير مؤكد')
       else toast.error(res.error ?? 'فشل الإرسال')
     } catch (error) {
       const msg = error instanceof Error ? error.message : 'تعذر الإرسال'
@@ -205,7 +205,7 @@ function WhatsAppPage() {
                 <XCircle className="mt-0.5 h-4 w-4 shrink-0" />
               )}
               <div>
-                <p className="font-semibold">{result.ok ? 'تم الإرسال بنجاح' : 'فشل الإرسال'}</p>
+                <p className="font-semibold">{result.ok ? 'قبل واتساب طلب الإرسال' : result.code === 'outcome_unknown' ? 'نتيجة الإرسال غير مؤكدة' : 'رفض الإرسال'}</p>
                 {result.messageId && (
                   <p className="mt-1 font-mono break-all opacity-80">{result.messageId}</p>
                 )}
