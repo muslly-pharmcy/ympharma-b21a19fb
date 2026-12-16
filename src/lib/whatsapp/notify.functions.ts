@@ -1,3 +1,4 @@
+import { checkAppRole } from '../app-role-check.server'
 import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware'
@@ -7,14 +8,6 @@ const testInput = z.object({
   message: z.string().max(1000).optional().nullable(),
   templateName: z.string().min(1).max(120).optional().nullable(),
 })
-
-async function assertAdmin(
-  supabase: { rpc: (fn: string, args: Record<string, unknown>) => Promise<{ data: unknown }> },
-  userId: string,
-) {
-  const { data } = await supabase.rpc('has_role', { _user_id: userId, _role: 'admin' })
-  if (data !== true) throw new Error('صلاحيات المدير مطلوبة')
-}
 
 export interface WhatsAppTestResult {
   ok: boolean
@@ -31,7 +24,7 @@ export const sendWhatsAppNotification = createServerFn({ method: 'POST' })
   .middleware([requireSupabaseAuth])
   .validator((raw: unknown) => testInput.parse(raw))
   .handler(async ({ data, context }): Promise<WhatsAppTestResult> => {
-    await assertAdmin(context.supabase as never, context.userId)
+    if (!(await checkAppRole(context.supabase, context.userId, 'admin'))) throw new Error('صلاحيات المدير مطلوبة')
     const normalize = (value: string) => value.replace(/\D/g, '')
     const allowedRecipient = process.env['WHATSAPP_TEST_RECIPIENT'] ?? ''
     if (!allowedRecipient || normalize(data.phone) !== normalize(allowedRecipient)) {
@@ -60,7 +53,7 @@ export const sendWhatsAppNotification = createServerFn({ method: 'POST' })
 export const getWhatsAppStatus = createServerFn({ method: 'GET' })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    await assertAdmin(context.supabase as never, context.userId)
+    if (!(await checkAppRole(context.supabase, context.userId, 'admin'))) throw new Error('صلاحيات المدير مطلوبة')
     const phoneNumberId = process.env['WHATSAPP_PHONE_NUMBER_ID'] || '1261889173677539'
     return {
       configured: Boolean(process.env['WHATSAPP_ACCESS_TOKEN'] && phoneNumberId),

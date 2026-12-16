@@ -1,3 +1,4 @@
+import { checkAppRole } from './app-role-check.server'
 /**
  * Optional Windows-only Tesseract OCR preview for invoice images.
  * This does not parse financial values or create stock, draft POs or journals.
@@ -25,11 +26,9 @@ export const analyzeLocalOcrInvoice = createServerFn({ method: 'POST' })
   .handler(async ({ data, context }): Promise<OcrPreview> => {
     // Private object ownership is checked *before* service-role storage reads.
     assertOwnVisionObject(context.userId, 'invoice-uploads', data.storagePath)
-    const [{ data: isAdmin }, { data: isOwner }] = await Promise.all([
-      context.supabase.rpc('has_role', { _user_id: context.userId, _role: 'admin' }),
-      context.supabase.rpc('has_role', { _user_id: context.userId, _role: 'owner' }),
-    ])
-    if (isAdmin !== true && isOwner !== true) {
+    const isAdmin = await checkAppRole(context.supabase, context.userId, 'admin')
+    const isOwner = !isAdmin && await checkAppRole(context.supabase, context.userId, 'owner')
+    if (!isAdmin && !isOwner) {
       throw new Error('صلاحيات المدير مطلوبة لقراءة الفاتورة')
     }
 
