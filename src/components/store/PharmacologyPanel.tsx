@@ -24,7 +24,14 @@ export function PharmacologyPanel({
   displayName,
   availability,
 }: PharmacologyPanelProps) {
-  const entry = classifyProduct(product)
+  // A product name or a skincare keyword alone does not establish a medicine identity.
+  const matched = classifyProduct({
+    active_ingredients: product.active_ingredients,
+    generic_name: product.generic_name,
+  })
+  const entry = matched && !['الجلدية والتجميل', 'التغذية والمكملات'].includes(matched.system)
+    ? matched
+    : null
   const isConfirmedUnavailable = availability === "unavailable"
 
   return (
@@ -77,12 +84,14 @@ export function PharmacologyPanel({
         }`}
       >
         <p className="mb-2 text-sm font-bold text-foreground">
-          {isConfirmedUnavailable ? 'الصنف غير متوفر حالياً' : availability === 'available' ? 'تحتاج كمية خاصة أو بديل مناسب؟' : 'يرجى تأكيد توفر الصنف قبل الطلب'}
+          {isConfirmedUnavailable ? 'الصنف غير متوفر حالياً' : availability === 'available' ? (entry ? 'تحتاج كمية خاصة أو بديل مناسب؟' : 'تحتاج كمية خاصة؟') : 'يرجى تأكيد توفر الصنف قبل الطلب'}
         </p>
         <p className="mb-3 text-[12px] text-muted-foreground">
-          تواصل مباشرة مع صيدلي المصلي لطلب توفير الصنف أو اقتراح بديل دوائي من نفس التصنيف.
+          {entry
+            ? 'تواصل مع صيدلي المصلي لطلب توفير الصنف أو مناقشة البدائل المناسبة.'
+            : 'تواصل مع صيدلية المصلي للاستفسار عن الصنف أو طلب توفيره.'}
         </p>
-        <div className="grid gap-2 sm:grid-cols-2">
+        <div className={entry ? 'grid gap-2 sm:grid-cols-2' : 'grid gap-2'}>
           <a
             href={wa(`مرحباً، أرغب في طلب توفير خاص للصنف: ${displayName}`)}
             target="_blank"
@@ -91,18 +100,18 @@ export function PharmacologyPanel({
           >
             <MessageCircle className="h-4 w-4" /> طلب توفير خاص
           </a>
-          <a
-            href={wa(
-              `مرحباً، أحتاج بديلاً دوائياً مناسباً للصنف: ${displayName}${
-                classifyProduct(product) ? ` (${classifyProduct(product)!.drugClass})` : ''
-              }`,
-            )}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="flex items-center justify-center gap-2 rounded-xl border border-primary/40 bg-white px-4 py-2.5 text-sm font-bold text-primary dark:bg-slate-900/60"
-          >
-            <Repeat2 className="h-4 w-4" /> اقترح بديلاً دوائياً
-          </a>
+          {entry && (
+            <a
+              href={wa(
+                `مرحباً، أحتاج بديلاً دوائياً مناسباً للصنف: ${displayName} (${entry.drugClass})`,
+              )}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center justify-center gap-2 rounded-xl border border-primary/40 bg-white px-4 py-2.5 text-sm font-bold text-primary dark:bg-slate-900/60"
+            >
+              <Repeat2 className="h-4 w-4" /> اقترح بديلاً دوائياً
+            </a>
+          )}
         </div>
       </div>
     </section>
