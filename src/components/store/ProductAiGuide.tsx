@@ -65,8 +65,16 @@ export function ProductAiGuide({ productId, canMatch, showReviewNotice }: Props)
       )}
       <p className="text-xs leading-6 text-muted-foreground">
         هذه معلومات من النشرة، وليست جرعة شخصية. آخر مراجعة: <time dateTime={data.reviewedOn} dir="ltr">{data.reviewedOn}</time>.{' '}
-        <a className="font-semibold text-primary underline" href={data.sourceUrl} target="_blank" rel="noopener noreferrer">اقرأ المرجع</a>.
+        <a className="font-semibold text-primary underline" href={data.sourceUrl} target="_blank" rel="noopener noreferrer">اقرأ نشرة الاستخدام</a>.
       </p>
+      {data.compendialReference && (
+        <p className="text-xs leading-6 text-muted-foreground">
+          مرجع مواصفات المادة، وليس مصدر الجرعة:{' '}
+          <a className="font-semibold text-primary underline" href={data.compendialReference.url} target="_blank" rel="noopener noreferrer">
+            {data.compendialReference.monograph} ({data.compendialReference.edition})
+          </a>
+        </p>
+      )}
     </section>
   )
 }
