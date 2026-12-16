@@ -43,4 +43,4 @@
 
 ## Storefront images (owner, 2026-12-16)
 - [x] Section illustrations shown in place of the grey placeholder (AI-generated, labelled as illustrative).
-- [ ] Per-product images: AI-generated and web-found candidates enter as pending media; a product photo shows publicly only after approval. Waits on a storage place for product images in the approved database.
+- [ ] Per-product images: AI-generated and web-found candidates enter as pending media; a product photo shows publicly only after approval. Storage place created in the approved database (private, 5 MB, JPEG/PNG/WebP); waits on the owner running the image tool signed in and approving results.
