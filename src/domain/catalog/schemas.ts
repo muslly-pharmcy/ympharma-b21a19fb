@@ -7,7 +7,7 @@ import { z } from 'zod'
 
 export const catalogStatusSchema = z.enum([
   'draft',
-  'pending',
+  'pending_review',
   'approved',
   'rejected',
   'archived',
@@ -35,7 +35,7 @@ export const catalogProductSchema = z.object({
   verified_at: z.string().nullable(),
   created_at: z.string(),
   updated_at: z.string(),
-  requires_prescription: z.boolean().default(false),
+  requires_prescription: z.boolean().default(true),
   sbdma_official_price: z.number().nullable().optional(),
 })
 export type CatalogProduct = z.infer<typeof catalogProductSchema>
