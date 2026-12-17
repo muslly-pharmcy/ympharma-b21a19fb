@@ -2,6 +2,7 @@ import { checkAppRole } from '../app-role-check.server'
 import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware'
+import { resolveWhatsAppTestRecipient } from './test-recipient'
 
 const testInput = z.object({
   phone: z.string().min(6).max(30),
@@ -25,10 +26,12 @@ export const sendWhatsAppNotification = createServerFn({ method: 'POST' })
   .validator((raw: unknown) => testInput.parse(raw))
   .handler(async ({ data, context }): Promise<WhatsAppTestResult> => {
     if (!(await checkAppRole(context.supabase, context.userId, 'admin'))) throw new Error('صلاحيات المدير مطلوبة')
-    const normalize = (value: string) => value.replace(/\D/g, '')
-    const allowedRecipient = process.env['WHATSAPP_TEST_RECIPIENT'] ?? ''
-    if (!allowedRecipient || normalize(data.phone) !== normalize(allowedRecipient)) {
-      return { ok: false, error: 'الإرسال التجريبي متاح فقط للرقم المعتمد في إعدادات الخادم', code: 'recipient_not_allowed' }
+    const allowedRecipient = resolveWhatsAppTestRecipient(
+      data.phone,
+      process.env['WHATSAPP_TEST_RECIPIENTS'] ?? process.env['WHATSAPP_TEST_RECIPIENT'] ?? '',
+    )
+    if (!allowedRecipient) {
+      return { ok: false, error: 'الإرسال التجريبي متاح فقط للأرقام المعتمدة في إعدادات الخادم', code: 'recipient_not_allowed' }
     }
     const allowedTemplate = process.env['WHATSAPP_TEST_TEMPLATE_NAME'] ?? ''
     if (data.templateName && (!allowedTemplate || data.templateName !== allowedTemplate)) {
