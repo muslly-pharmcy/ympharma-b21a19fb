@@ -100,3 +100,12 @@ test('the two glass triggers keep their original and distinct menus', async ({ p
   await page.keyboard.press('Escape')
   await expect(quick).toHaveAttribute('aria-expanded', 'false')
 })
+
+test('the narrow catalog makes illustrative images visibly distinguishable from product photos', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 720 })
+  await page.goto('/shop?page=1')
+  const image = page.getByTestId('neutral-product-image').first()
+  await expect(image.getByText('صورة توضيحية', { exact: true })).toBeVisible()
+  await expect(image.getByText('صورة توضيحية للقسم، ليست صورة المنتج', { exact: true })).toHaveClass(/\bsr-only\b/)
+  await expect(image.locator('img')).toHaveAttribute('alt', '')
+})
