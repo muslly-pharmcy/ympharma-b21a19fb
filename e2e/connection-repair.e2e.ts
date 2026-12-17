@@ -166,3 +166,10 @@ test('right-hand quick menu reaches tools and requests as a guest', async ({ pag
   await request.click()
   await expect(page).toHaveURL(/\/request$/)
 })
+
+test('the administration directory does not expose internal tiles to a guest', async ({ page }) => {
+  await page.goto('/admin')
+  await expect(page).toHaveURL(/\/auth\?/)
+  await expect(page.getByRole('heading', { name: 'دليل أدوات الإدارة' })).toHaveCount(0)
+  await expect(page.getByRole('link', { name: /مفتش الأدوية/ })).toHaveCount(0)
+})
