@@ -128,6 +128,7 @@ function RequestPage() {
             <label className="grid gap-1.5 text-sm">
               <span className="font-semibold text-gray-800">
                 تفاصيل إضافية <span className="font-normal text-gray-500">(اختياري)</span>
+                <span className="block text-xs text-gray-600">لا تكتب تشخيصًا أو جرعة أو بيانات مريض أو عنوانًا تفصيليًا هنا.</span>
               </span>
               <textarea
                 rows={4}
@@ -135,7 +136,7 @@ function RequestPage() {
                 value={form.note}
                 onChange={(e) => setForm({ ...form, note: e.target.value })}
                 className="rounded-xl border border-gray-300 bg-white px-3 py-2.5 focus:border-primary focus:outline-none"
-                placeholder="اسم الدواء، الجرعة، الأعراض، عنوان التوصيل..."
+                placeholder="الغرض العام من الاستفسار أو المديرية فقط"
               />
             </label>
 
@@ -167,7 +168,7 @@ function RequestPage() {
       <section className="mt-6 rounded-2xl border border-primary/15 bg-white p-5 text-right">
         <h2 className="text-lg font-bold text-gray-900">كيف يُراجع طلب الدواء؟</h2>
         <ol className="mt-3 list-decimal space-y-2 pr-5 text-sm leading-7 text-gray-700">
-          <li>اكتب اسم الدواء أو الغرض من الاستفسار، وأضف التركيز والشكل الدوائي إن كنت تعرفهما.</li>
+          <li>اكتب الغرض العام من الاستفسار دون إدخال وصفة أو بيانات صحية. يوضح لك الفريق قناة المتابعة المناسبة.</li>
           <li>يتواصل الفريق لمراجعة البيانات والتأكد من توفر الصنف والتفاصيل المطلوبة.</li>
           <li>عند الحاجة إلى وصفة طبية، تُراجع الوصفة قبل الموافقة على صرف الدواء.</li>
           <li>يُؤكّد السعر النهائي وخيارات التسليم قبل استكمال الطلب؛ الإرسال ليس شراءً نهائياً.</li>
