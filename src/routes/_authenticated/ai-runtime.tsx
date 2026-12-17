@@ -6,6 +6,8 @@ import { agentSkill, proposeSkillRevision, proposalAfterConsecutiveFailures } fr
 import { createProjectSkillDraft, skillAreas, skillReasons, type ProjectSkillDraft } from '@/lib/ai/runtime/project-skill-creator'
 import { projectSkillSignalInbox } from '@/lib/ai/runtime/project-skill-signals'
 import { specialistReadiness } from '@/lib/ai/runtime/specialist-readiness'
+import { explicitGuideProductId } from '@/lib/ai/explicit-guide-product-id'
+import { ProductAiGuide } from '@/components/store/ProductAiGuide'
 import { invokeAgent, listAgents, listRuns } from '@/lib/ai.functions'
 
 export const Route = createFileRoute('/_authenticated/ai-runtime')({
@@ -164,6 +166,8 @@ function AiRuntimePage() {
             </fieldset>
           )}
 
+          {agentSkill(currentKey)?.id === 'verified-medication-reference' && <ExplicitMedicationGuide key={currentKey} />}
+
           <label className="block space-y-2">
             <span className="text-sm text-slate-300">السؤال / التعليمات</span>
             <textarea
@@ -284,6 +288,26 @@ function ProjectSkillCreator({ draft, onDraft }: {
           <p>الإصدار الحالي لا يتغير. المسودة موجودة في هذه الصفحة فقط.</p>
         </div>
       )}
+    </section>
+  )
+}
+
+
+function ExplicitMedicationGuide() {
+  const [productLink, setProductLink] = useState('')
+  const [confirmedId, setConfirmedId] = useState<string | null>(null)
+  const validId = explicitGuideProductId(productLink)
+  return (
+    <section aria-label="اختيار عبوة للتحقق من الدليل" className="space-y-2 rounded-xl border border-white/10 p-3">
+      <label className="block text-sm">
+        رابط بطاقة الصنف أو معرّفها
+        <input dir="ltr" value={productLink} maxLength={200} className="mt-1 w-full rounded bg-slate-800 p-2"
+          onChange={(event) => { setProductLink(event.target.value); setConfirmedId(null) }} />
+      </label>
+      <p className="text-xs text-slate-300">اختر بطاقة بعينها بعد مطابقة العبوة. يعرض هذا القسم الدليل المراجع دون توليد جرعة أو بديل.</p>
+      <button type="button" className="rounded border border-white/10 px-3 py-2 disabled:opacity-50"
+        disabled={!validId} onClick={() => setConfirmedId(validId)}>تحقق من الدليل المراجع</button>
+      {confirmedId && <ProductAiGuide key={confirmedId} productId={confirmedId} canMatch showReviewNotice />}
     </section>
   )
 }
