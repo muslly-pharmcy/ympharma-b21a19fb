@@ -2,7 +2,6 @@ import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware'
 import { toPendingReviewProduct } from './excel-review'
-import { isShopSectionSlug } from './product-use-sections'
 
 /**
  * Excel upload is an ingestion step for CATALOG REVIEW ONLY.
@@ -77,7 +76,7 @@ export const bulkImportExcel = createServerFn({ method: 'POST' })
         }
         const categorySlug = row.category_slug?.trim() || null
         const categoryId = categorySlug ? categories.get(categorySlug) ?? null : null
-        if (categorySlug && (!isShopSectionSlug(categorySlug) || !categoryId)) {
+        if (categorySlug && !categoryId) {
           throw new Error('القسم المحدد غير معتمد أو غير نشط؛ اختر قسمًا صالحًا قبل إعادة الصف.')
         }
         const payload = toPendingReviewProduct(
