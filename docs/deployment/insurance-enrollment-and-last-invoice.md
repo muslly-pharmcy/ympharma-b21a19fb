@@ -5,3 +5,9 @@
 - Pharmacy-supplied consent and lawful access are not assumed. Before activation use a minimal approved roster and confirm exact insurer, branch and recipient channel. Keep source and real records off GitHub, public storage and logs. Do not send out messages as part of this test.
 - Verify the source is the actual confirmed dispensing invoice in ISS, not a draft or stale copy. Read only product name, quantity, unit and timestamp; show a historical record, not an active prescription and never clinical or refill instructions. Missing/ambiguous linkage or independent confirmations block release.
 - Release gates: confirm enrollment with synthetic profiles, cross-tenant and dependent separation, refusal of replay/expired activation, revocation and audit, and one separately approved live pilot with withheld medications until end-to-end visibility is independently confirmed.
+
+## Rollout: offer in person only
+- No preactivated accounts or bulk signup. No outreach, emails, SMS, WhatsApp campaigns, or surprise activation. Offer the feature at the regular pharmacy visit; continue service unchanged when declined.
+- Explain the history shown, confirm the member's identity in person without retaining unnecessary proof, and record their voluntary opt-in before issuing an expiring activation proof. Hand it to the member directly. The member creates their own password; staff never see, select or reuse it.
+- Suggested staff wording: «إذا تحب، نفعّل لك حسابًا خاصًا تشوف فيه الأدوية المسجلة في آخر فاتورة. الخدمة اختيارية، وعدم تفعيلها لا يغير خدمتك في الصيدلية.»
+- The staged HMAC proof primitive does not redeem a code or authorize access by itself. Real activation remains disabled until atomic one-time consumption and linkage, consent, rate limits, access checks, and revocation are verified end to end.
