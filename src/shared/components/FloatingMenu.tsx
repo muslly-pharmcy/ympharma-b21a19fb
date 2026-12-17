@@ -1,12 +1,12 @@
-import { useEffect, useId, useState } from 'react'
+import { lazy, Suspense, useEffect, useId, useState } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { MessageCircle, Bot, FileImage, X, Phone, ScanLine, Siren, Stethoscope, ClipboardList } from 'lucide-react'
 import { PHARMACY } from '@/shared/branding'
 import { GlassMenuGlyph } from '@/shared/components/GlassMenuGlyph'
-import { AiHealthBot } from '@/components/store/AiHealthBot'
-import { PrescriptionUploadModal } from '@/components/store/PrescriptionUploadModal'
-import { AiPrescriptionScanner } from '@/components/store/AiPrescriptionScanner'
-import { EmergencyOrderModal } from '@/components/store/EmergencyOrderModal'
+const AiHealthBot = lazy(() => import('@/components/store/AiHealthBot').then((module) => ({ default: module.AiHealthBot })))
+const PrescriptionUploadModal = lazy(() => import('@/components/store/PrescriptionUploadModal').then((module) => ({ default: module.PrescriptionUploadModal })))
+const AiPrescriptionScanner = lazy(() => import('@/components/store/AiPrescriptionScanner').then((module) => ({ default: module.AiPrescriptionScanner })))
+const EmergencyOrderModal = lazy(() => import('@/components/store/EmergencyOrderModal').then((module) => ({ default: module.EmergencyOrderModal })))
 
 
 /**
@@ -163,10 +163,12 @@ export function FloatingMenu() {
         </motion.button>
       </div>
 
-      {botOpen && <AiHealthBot onClose={() => setBotOpen(false)} />}
-      <PrescriptionUploadModal open={rxOpen} onClose={() => setRxOpen(false)} />
-      <AiPrescriptionScanner open={scanOpen} onClose={() => setScanOpen(false)} />
-      <EmergencyOrderModal open={sosOpen} onClose={() => setSosOpen(false)} />
+      <Suspense fallback={<p role="status" dir="rtl" className="fixed bottom-44 right-4 z-50 rounded-xl bg-slate-950 px-4 py-2 text-sm text-white">جارٍ فتح الخدمة…</p>}>
+        {botOpen && <AiHealthBot onClose={() => setBotOpen(false)} />}
+        {rxOpen && <PrescriptionUploadModal open onClose={() => setRxOpen(false)} />}
+        {scanOpen && <AiPrescriptionScanner open onClose={() => setScanOpen(false)} />}
+        {sosOpen && <EmergencyOrderModal open onClose={() => setSosOpen(false)} />}
+      </Suspense>
     </>
   )
 }
