@@ -51,6 +51,8 @@ function InsuranceHomePage() {
         <h2 className="font-semibold mb-3">شركات التأمين</h2>
         {providersQ.isLoading ? (
           <p className="text-gray-500 py-6 text-center">جارٍ التحميل...</p>
+        ) : providersQ.isError ? (
+          <p role="alert" className="py-6 text-center text-amber-800">تعذّر قراءة شركات التأمين.</p>
         ) : !providersQ.data?.providers.length ? (
           <p className="text-gray-500 py-6 text-center">لا توجد شركات مسجّلة بعد.</p>
         ) : (
@@ -73,8 +75,10 @@ function InsuranceHomePage() {
         <h2 className="font-semibold mb-3">الخطط التأمينية</h2>
         {plansQ.isLoading ? (
           <p className="text-gray-500 py-6 text-center">جارٍ التحميل...</p>
+        ) : plansQ.isError ? (
+          <p role="alert" className="py-6 text-center text-amber-800">تعذّر قراءة الخطط التأمينية.</p>
         ) : !plansQ.data?.plans.length ? (
-          <p className="text-gray-500 py-6 text-center">لا توجد خطط مسجّلة بعد.</p>
+          <p className="text-gray-500 py-6 text-center">لا توجد خطط مسجّلة بعد. تُضاف نسب التغطية والتحمّل من الاتفاقية المعتمدة، لا من فاتورة منفردة.</p>
         ) : (
           <table className="w-full text-sm">
             <thead className="bg-gray-50 text-gray-600">
