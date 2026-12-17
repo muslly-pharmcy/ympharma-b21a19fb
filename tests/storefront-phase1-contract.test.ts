@@ -7,7 +7,7 @@ describe('public storefront contract (static regression checks)', () => {
   it('keeps the reviewed medicine guide visible when matching data is incomplete', () => {
     const guide = read('src/components/store/ProductAiGuide.tsx')
     expect(guide).not.toMatch(/if\s*\([^\n]*!showReviewNotice[^\n]*\)\s*return null/)
-    expect(guide).toContain('{!canMatch ? (')
+    expect(guide).toContain(': !canMatch ? (')
     expect(guide).toContain(': isError ? (')
     expect(guide).toContain('refetch()')
     expect(guide).toContain('aria-pressed')
