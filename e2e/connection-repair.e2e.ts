@@ -151,3 +151,18 @@ test('the narrow catalog makes illustrative images visibly distinguishable from 
   await expect(image.getByText('صورة توضيحية للقسم، ليست صورة المنتج', { exact: true })).toHaveClass(/\bsr-only\b/)
   await expect(image.locator('img')).toHaveAttribute('alt', '')
 })
+
+test('right-hand quick menu reaches tools and requests as a guest', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 600 })
+  await page.goto('/')
+  const open = page.getByRole('button', { name: 'فتح قائمة الخدمات السريعة' })
+  const links = page.getByRole('group', { name: 'روابط الخدمات السريعة' })
+  const tools = links.getByRole('link', { name: 'الأدوات الطبية', exact: true })
+  const request = links.getByRole('link', { name: 'طلب دواء أو استشارة', exact: true })
+  await open.click()
+  await tools.click()
+  await expect(page).toHaveURL(/\/tools$/)
+  await open.click()
+  await request.click()
+  await expect(page).toHaveURL(/\/request$/)
+})
