@@ -1,9 +1,10 @@
 import { createFileRoute, useRouter } from '@tanstack/react-router'
 import { useQuery, useMutation } from '@tanstack/react-query'
 import { useServerFn } from '@tanstack/react-start'
-import { useId, useRef, useState } from 'react'
+import { useId, useRef, useState, useSyncExternalStore } from 'react'
 import { agentSkill, proposeSkillRevision, proposalAfterConsecutiveFailures } from '@/lib/ai/runtime/agent-skill-catalog'
 import { createProjectSkillDraft, skillAreas, skillReasons, type ProjectSkillDraft } from '@/lib/ai/runtime/project-skill-creator'
+import { projectSkillSignalInbox } from '@/lib/ai/runtime/project-skill-signals'
 import { invokeAgent, listAgents, listRuns } from '@/lib/ai.functions'
 
 export const Route = createFileRoute('/_authenticated/ai-runtime')({
@@ -223,6 +224,11 @@ function ProjectSkillCreator({ draft, onDraft }: {
   const id = useId()
   const [area, setArea] = useState('medicine')
   const [reason, setReason] = useState('missing_source')
+  const suggestions = useSyncExternalStore(
+    projectSkillSignalInbox.subscribe,
+    projectSkillSignalInbox.getSnapshot,
+    projectSkillSignalInbox.getServerSnapshot,
+  )
   return (
     <section aria-labelledby={id} className="space-y-3 rounded-2xl border border-white/10 bg-white/5 p-5">
       <h2 id={id} className="text-lg font-semibold">Skill Creator | صانع المهارات</h2>
@@ -244,6 +250,16 @@ function ProjectSkillCreator({ draft, onDraft }: {
           جهّز مسودة مهارة
         </button>
       </div>
+      {suggestions.length > 0 && (
+        <ul className="space-y-2" aria-label="إشارات الأعطال المتكررة في هذه الجلسة">
+          {suggestions.map((suggestion) => (
+            <li key={suggestion.draft.key} className="flex flex-wrap items-center gap-3 text-sm">
+              <span>{suggestion.draft.label}: {skillReasons[suggestion.draft.reason].label} ({suggestion.occurrences})</span>
+              <button type="button" className="rounded border border-white/10 px-3 py-1" onClick={() => onDraft(suggestion.draft)}>راجع المسودة</button>
+            </li>
+          ))}
+        </ul>
+      )}
       {draft && (
         <div role="status" className="space-y-2 rounded border border-white/10 p-3 text-sm">
           <p className="font-bold">{draft.label}: {skillReasons[draft.reason].label} | تنتظر المراجعة</p>
