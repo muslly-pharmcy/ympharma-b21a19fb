@@ -24,8 +24,9 @@ CREATE TABLE public.iss_private_dispense_snapshots (
 
 ALTER TABLE public.iss_private_dispense_snapshots ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.iss_private_dispense_snapshots FORCE ROW LEVEL SECURITY;
-REVOKE ALL ON public.iss_private_dispense_snapshots FROM PUBLIC, anon, authenticated;
-GRANT SELECT ON public.iss_private_dispense_snapshots TO authenticated;
+REVOKE ALL ON public.iss_private_dispense_snapshots FROM PUBLIC, anon, authenticated, service_role;
+GRANT SELECT (id, display_name, dispensed_at, historical_items)
+ON public.iss_private_dispense_snapshots TO authenticated;
 
 CREATE POLICY iss_private_dispense_active_branch_staff
 ON public.iss_private_dispense_snapshots
