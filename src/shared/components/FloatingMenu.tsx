@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
-import { MessageCircle, Bot, FileImage, X, Phone, ScanLine, Siren } from 'lucide-react'
+import { MessageCircle, Bot, FileImage, X, Phone, ScanLine, Siren, Stethoscope, ClipboardList } from 'lucide-react'
 import { PHARMACY } from '@/shared/branding'
 import { GlassMenuGlyph } from '@/shared/components/GlassMenuGlyph'
 import { AiHealthBot } from '@/components/store/AiHealthBot'
@@ -47,6 +47,20 @@ export function FloatingMenu() {
       onClick: () => setBotOpen(true),
     },
     {
+      key: 'health-tools',
+      label: 'الأدوات الطبية',
+      Icon: Stethoscope,
+      className: 'bg-teal-700 text-white',
+      href: '/tools',
+    },
+    {
+      key: 'request',
+      label: 'طلب دواء أو استشارة',
+      Icon: ClipboardList,
+      className: 'bg-emerald-800 text-white',
+      href: '/request',
+    },
+    {
       key: 'rx',
       label: 'رفع الوصفة',
       Icon: FileImage,
@@ -82,6 +96,7 @@ export function FloatingMenu() {
         dir="rtl"
         className="fixed bottom-24 right-4 z-40 flex flex-col items-end gap-2 md:bottom-6"
       >
+        <div aria-label="روابط الخدمات السريعة" className="max-h-[calc(100dvh-10rem)] space-y-2 overflow-y-auto overscroll-contain p-1 empty:hidden">
         <AnimatePresence>
           {open &&
             items.map((it, i) => {
@@ -130,6 +145,7 @@ export function FloatingMenu() {
               )
             })}
         </AnimatePresence>
+        </div>
 
         <motion.button
           type="button"
