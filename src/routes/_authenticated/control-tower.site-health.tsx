@@ -1,5 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useState } from 'react'
+import { listUncategorizedCatalogReview } from '@/lib/catalog-classification-review.functions'
 import { useServerFn } from '@tanstack/react-start'
 import { AlertTriangle, CheckCircle2, Loader2, RefreshCw, XCircle } from 'lucide-react'
 import { ControlTowerShell, GlassCard } from '@/components/admin/ControlTowerShell'
@@ -58,6 +60,7 @@ function SiteHealthPage() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: QUERY_KEY }),
   })
 
+  const [showCatalogReview, setShowCatalogReview] = useState(false)
   const latest = runs.data?.[0]
   const problems = latest?.checks.filter((c) => c.status !== 'pass') ?? []
   const groups = Object.keys(CHECK_GROUP_LABELS_AR) as CheckGroup[]
@@ -119,13 +122,19 @@ function SiteHealthPage() {
                   <CheckRow key={c.id} check={c} />
                 ))}
               </ul>
-              <p className="mt-3 text-sm text-slate-400">
-                للإصلاح اكتب للمساعد: «أصلح أعطال فحص الموقع». يقرأ هذا السجل ويعالج كل عطل ويحفظ طريقة علاجه.
-              </p>
+              {problems.some((check) => check.id === 'data:unsorted-products') && (
+                <button type="button" className="mt-3 min-h-11 rounded-lg border border-cyan-300/40 px-3 text-cyan-100"
+                  aria-expanded={showCatalogReview} aria-controls="catalog-classification-review"
+                  onClick={() => setShowCatalogReview((v) => !v)}>
+                  {showCatalogReview ? 'إخفاء قائمة مراجعة الأصناف' : 'راجع دفعة من الأصناف بلا قسم'}
+                </button>
+              )}
             </>
           )}
         </GlassCard>
       )}
+
+      {showCatalogReview && <CatalogClassificationReview />}
 
       {latest &&
         groups.map((group) => {
@@ -169,5 +178,43 @@ function SiteHealthPage() {
         </GlassCard>
       )}
     </ControlTowerShell>
+  )
+}
+
+
+function CatalogClassificationReview() {
+  const [after, setAfter] = useState<string | null>(null)
+  const load = useServerFn(listUncategorizedCatalogReview)
+  const query = useQuery({
+    queryKey: ['site-health', 'catalog-classification-review', after],
+    queryFn: () => load({ data: { after } }),
+    retry: false,
+    staleTime: 0,
+    gcTime: 0,
+  })
+  const page = query.data
+  return (
+    <section id="catalog-classification-review" className="mt-6" aria-label="مراجعة الأصناف بلا قسم">
+      <GlassCard>
+        <h2 className="font-semibold">مراجعة أقسام الكتالوج</h2>
+        <p className="mt-1 text-sm text-slate-300">٥٠ صنفًا في كل دفعة. المقترح للفرز فقط ولا يغيّر قسم الصنف أو اشتراط الوصفة.</p>
+        {query.isPending && <p className="mt-3 text-sm" role="status">جارٍ تحميل الدفعة…</p>}
+        {query.isError && <p className="mt-3 text-sm text-amber-300" role="alert">تعذّرت قراءة الدفعة. تحقّق من صلاحية الكتالوج والمنشأة الحالية.</p>}
+        {query.isSuccess && !page?.items.length && <p className="mt-3 text-sm">لا توجد أصناف في هذه الدفعة ضمن منشأتك.</p>}
+        <ul className="mt-3 grid gap-2">
+          {page?.items.map(({ id, name, requiresPrescription, proposal }) => (
+            <li key={id} className="rounded-lg border border-white/10 p-3 text-sm">
+              <p>{name}</p>
+              <p className="text-slate-300">{proposal.category ? 'مقترح: العناية الشخصية' : 'يحتاج تحققًا من العبوة'}</p>
+              {requiresPrescription && <p className="text-amber-200">اشتراط الوصفة الحالي محفوظ</p>}
+            </li>
+          ))}
+        </ul>
+        <div className="mt-3 flex flex-wrap gap-2">
+          {after && <button type="button" className="min-h-11 rounded border border-white/20 px-3" onClick={() => setAfter(null)}>الدفعة الأولى</button>}
+          {page?.next && <button type="button" className="min-h-11 rounded border border-white/20 px-3" onClick={() => setAfter(page.next)}>الدفعة التالية</button>}
+        </div>
+      </GlassCard>
+    </section>
   )
 }

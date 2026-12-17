@@ -38,6 +38,7 @@ export const bulkImportExcel = createServerFn({ method: 'POST' })
       .from('catalog_categories')
       .select('id, slug')
       .is('organization_id', null)
+      .eq('is_active', true)
     if (categoriesError) throw new Error('تعذر قراءة التصنيفات؛ لم يبدأ الاستيراد.')
     const categories = new Map<string, string>(
       (cats ?? []).map((c: { id: string; slug: string }) => [c.slug, c.id]),
@@ -73,9 +74,11 @@ export const bulkImportExcel = createServerFn({ method: 'POST' })
           errors.push({ store_code: code, error: 'الصنف موجود بهذه المؤسسة؛ التعديل يتطلب مراجعة منفصلة.' })
           continue
         }
-        const categoryId = row.category_slug
-          ? categories.get(row.category_slug) ?? null
-          : null
+        const categorySlug = row.category_slug?.trim() || null
+        const categoryId = categorySlug ? categories.get(categorySlug) ?? null : null
+        if (categorySlug && !categoryId) {
+          throw new Error('القسم المحدد غير معتمد أو غير نشط؛ اختر قسمًا صالحًا قبل إعادة الصف.')
+        }
         const payload = toPendingReviewProduct(
           row, actor.organizationId, actor.userId, categoryId,
         )
