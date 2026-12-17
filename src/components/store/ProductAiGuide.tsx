@@ -50,7 +50,7 @@ export function ProductAiGuide({ productId, canMatch, showReviewNotice }: Props)
         </h2>
         <p className="text-xs leading-6 text-muted-foreground">المادة الفعالة والاستخدامات والتداخلات، من نشرة مطابقة راجعها الصيدلي. هذا شرح عام وليس توصية علاجية شخصية.</p>
       </header>
-      {data && !safetyReview && <div className="flex flex-wrap gap-2" role="group" aria-label="اختر موضوع الشرح">
+      {data && !safetyReview && canMatch && <div className="flex flex-wrap gap-2" role="group" aria-label="اختر موضوع الشرح">
         {TOPICS.map(({ key, label }) => (
           <button
             key={key}
@@ -125,7 +125,7 @@ export function ProductAiGuide({ productId, canMatch, showReviewNotice }: Props)
           </>
         )}
       </div>
-      {showReviewNotice && !data && !safetyReview && <p className="text-xs leading-6 text-muted-foreground">راجع الصيدلي قبل استعمال هذا الدواء.</p>}
+      {showReviewNotice && (!canMatch || !data) && !safetyReview && <p className="text-xs leading-6 text-muted-foreground">راجع الصيدلي قبل استعمال هذا الدواء.</p>}
       <Link to="/contact" className="inline-flex min-h-11 items-center font-semibold text-primary underline">تواصل مع الصيدلي</Link>
     </section>
   )
