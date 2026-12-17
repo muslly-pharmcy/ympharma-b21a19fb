@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { MessageCircle, Bot, FileImage, X, Phone, ScanLine, Siren, Stethoscope, ClipboardList } from 'lucide-react'
 import { PHARMACY } from '@/shared/branding'
@@ -21,6 +21,7 @@ export function FloatingMenu() {
   const [scanOpen, setScanOpen] = useState(false)
   const [sosOpen, setSosOpen] = useState(false)
   const reduce = useReducedMotion()
+  const quickLinksId = useId()
 
   useEffect(() => {
     if (!open) return
@@ -96,7 +97,7 @@ export function FloatingMenu() {
         dir="rtl"
         className="fixed bottom-24 right-4 z-40 flex flex-col items-end gap-2 md:bottom-6"
       >
-        <div aria-label="روابط الخدمات السريعة" className="max-h-[calc(100dvh-10rem)] space-y-2 overflow-y-auto overscroll-contain p-1 empty:hidden">
+        <div id={quickLinksId} role="group" aria-label="روابط الخدمات السريعة" className="max-h-[calc(100dvh-10rem)] space-y-2 overflow-y-auto overscroll-contain p-1 empty:hidden">
         <AnimatePresence>
           {open &&
             items.map((it, i) => {
@@ -151,6 +152,7 @@ export function FloatingMenu() {
           type="button"
           onClick={() => setOpen((v) => !v)}
           aria-expanded={open}
+          aria-controls={quickLinksId}
           aria-label={open ? 'إغلاق قائمة الخدمات' : 'فتح قائمة الخدمات السريعة'}
           whileTap={reduce ? undefined : { scale: 0.92 }}
           className="musally-glass-menu h-14 w-14 rounded-full"
