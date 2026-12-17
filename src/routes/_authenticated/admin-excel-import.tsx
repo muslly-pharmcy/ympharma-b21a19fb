@@ -1,5 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useMutation } from '@tanstack/react-query'
 import { FileUp, Loader2, CheckCircle2, XCircle, Download } from 'lucide-react'
 type XLSXModule = typeof import('xlsx')
@@ -10,6 +10,7 @@ const loadXLSX = async (): Promise<XLSXModule> => {
 }
 import { bulkImportExcel, type ExcelProductRow } from '@/lib/excel-import.functions'
 import { mapExcelRow } from '@/lib/excel-row-mapping'
+import { createExcelImportSelection, validateExcelImportFile } from '@/lib/excel-import-selection'
 import { SHOP_SECTION_LABELS, isShopSectionSlug } from '@/lib/product-use-sections'
 import { SHOP_SECTION_ORDER } from '@/lib/shop-sections'
 
@@ -30,6 +31,8 @@ export const Route = createFileRoute('/_authenticated/admin-excel-import')({
 type Result = Awaited<ReturnType<typeof bulkImportExcel>>
 
 function AdminExcelImport() {
+  const selection = useRef(createExcelImportSelection())
+  const [isParsing, setIsParsing] = useState(false)
   const [rows, setRows] = useState<ExcelProductRow[]>([])
   const [fileName, setFileName] = useState<string | null>(null)
   const [parseError, setParseError] = useState<string | null>(null)
@@ -65,12 +68,18 @@ function AdminExcelImport() {
     )
 
   const onFile = async (file: File) => {
+    const token = selection.current.begin()
+    setRows([])
     setParseError(null)
     setResult(null)
+    importMut.reset()
     setFileName(file.name)
+    setIsParsing(true)
     try {
+      validateExcelImportFile(file)
       const XLSX = await loadXLSX()
       const buf = await file.arrayBuffer()
+      if (!selection.current.isCurrent(token)) return
       const wb = XLSX.read(buf, { type: 'array' })
       const sheet = wb.Sheets[wb.SheetNames[0]]
       const json = XLSX.utils.sheet_to_json<Record<string, unknown>>(sheet, { defval: '' })
@@ -81,10 +90,16 @@ function AdminExcelImport() {
         if (n) mapped.push(n)
         else skipped++
       }
+      if (!selection.current.isCurrent(token)) return
       setRows(mapped)
       if (mapped.length === 0) setParseError(`لم يتم التعرف على أي صف صالح (${skipped} صف مُتجاهل)`)
     } catch (e) {
-      setParseError((e as Error).message)
+      if (selection.current.isCurrent(token)) {
+        setRows([])
+        setParseError(e instanceof Error ? e.message : 'تعذرت قراءة الملف')
+      }
+    } finally {
+      if (selection.current.isCurrent(token)) setIsParsing(false)
     }
   }
 
@@ -136,9 +151,11 @@ function AdminExcelImport() {
             type="file"
             className="hidden"
             accept=".xlsx,.xls,.csv"
+            disabled={importMut.isPending}
             onChange={(e) => {
               const f = e.target.files?.[0]
-              if (f) void onFile(f)
+              if (f && !importMut.isPending) void onFile(f)
+              e.target.value = ''
             }}
           />
         </label>
@@ -150,6 +167,8 @@ function AdminExcelImport() {
         </button>
         {fileName && <span className="text-sm text-gray-500">📄 {fileName}</span>}
       </div>
+
+      {isParsing && <p role="status" className="text-sm text-muted-foreground">جارٍ قراءة الملف…</p>}
 
       {parseError && (
         <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
@@ -163,7 +182,7 @@ function AdminExcelImport() {
         </div>
       )}
 
-      {rows.length > 0 && (
+      {rows.length > 0 && !isParsing && !parseError && (
         <div className="space-y-4">
           <div className="flex items-center justify-between rounded-2xl border border-gray-200 bg-white p-4 shadow-sm">
             <div>
@@ -175,8 +194,8 @@ function AdminExcelImport() {
               </p>
             </div>
             <button
-              disabled={importMut.isPending}
-              onClick={() => importMut.mutate(rows)}
+              disabled={importMut.isPending || isParsing || !!parseError}
+              onClick={() => { if (!isParsing && !parseError) importMut.mutate(rows) }}
               className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-6 py-3 text-sm font-semibold text-white shadow-sm hover:bg-emerald-700 disabled:opacity-50"
             >
               {importMut.isPending ? (
