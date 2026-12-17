@@ -121,7 +121,7 @@ export const listHealthBundles = createServerFn({ method: 'GET' }).handler(async
   const supabase = getPublicSupabase()
   const { data: bundles, error } = await supabase
     .from('store_health_bundles')
-    .select('id, slug, title_ar, description_ar, bundle_price, discount_label, image_url, sort_order')
+    .select('id, slug, title_ar, description_ar')
     .eq('is_active', true)
     .order('sort_order', { ascending: true })
   if (error) return []
@@ -132,7 +132,10 @@ export const listHealthBundles = createServerFn({ method: 'GET' }).handler(async
     .select('id, bundle_id, label_ar, quantity, product_id')
     .in('bundle_id', ids)
   return (bundles ?? []).map((b) => ({
-    ...b,
+    id: b.id,
+    slug: b.slug,
+    title_ar: b.title_ar,
+    description_ar: b.description_ar,
     items: (items ?? []).filter((i) => i.bundle_id === b.id),
   }))
 })
