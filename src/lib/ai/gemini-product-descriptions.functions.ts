@@ -4,9 +4,12 @@ import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware'
 import { resolveReviewedGuide } from './product-guide-policy'
 import { REVIEWED_PRODUCT_GUIDES } from './reviewed-product-guides'
 
+import { guideSafetyReview } from './product-guide-safety-review'
+
 export type ProductAiGuide = NonNullable<ReturnType<typeof resolveReviewedGuide>>
 
 async function readReviewedProductGuide(productId: string, organizationId?: string): Promise<ProductAiGuide | null> {
+  if (guideSafetyReview(productId)) return null
   if (!REVIEWED_PRODUCT_GUIDES.some((record) => record.productId === productId)) return null
   const { supabaseAdmin } = await import('@/integrations/supabase/client.server')
   let query = supabaseAdmin.from('catalog_products')
