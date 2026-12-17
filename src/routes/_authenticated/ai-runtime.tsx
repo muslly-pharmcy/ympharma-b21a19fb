@@ -5,6 +5,7 @@ import { useId, useRef, useState, useSyncExternalStore } from 'react'
 import { agentSkill, proposeSkillRevision, proposalAfterConsecutiveFailures } from '@/lib/ai/runtime/agent-skill-catalog'
 import { createProjectSkillDraft, skillAreas, skillReasons, type ProjectSkillDraft } from '@/lib/ai/runtime/project-skill-creator'
 import { projectSkillSignalInbox } from '@/lib/ai/runtime/project-skill-signals'
+import { specialistReadiness } from '@/lib/ai/runtime/specialist-readiness'
 import { invokeAgent, listAgents, listRuns } from '@/lib/ai.functions'
 
 export const Route = createFileRoute('/_authenticated/ai-runtime')({
@@ -79,6 +80,20 @@ function AiRuntimePage() {
       {agentsQ.isLoading && <p className="text-slate-400">جارٍ تحميل الوكلاء...</p>}
       {agentsQ.isError && <p className="text-red-400">فشل التحميل: {(agentsQ.error as Error).message}</p>}
 
+      {agentsQ.isSuccess && (
+        <section aria-label="جاهزية الوكلاء المتخصصين" className="grid gap-3 md:grid-cols-2">
+          {specialistReadiness(agents).map((role) => (
+            <article key={role.key} className="space-y-2 rounded-xl border border-white/10 p-4 text-sm">
+              <h2 className="font-semibold">{role.name}</h2>
+              <p>{role.registered ? 'مسجّل؛ التشغيل الحي غير مُثبت' : 'تصميم فقط؛ غير مسجّل'}</p>
+              <p>المصدر المطلوب: {role.source}</p>
+              <p>المهارات: {role.skills.join('، ')}</p>
+              {role.missingTools.length > 0 && <p>أدوات غير ظاهرة في السجل: {role.missingTools.join('، ')}</p>}
+              <p className="text-slate-300">{role.openGate}</p>
+            </article>
+          ))}
+        </section>
+      )}
       {agentsQ.isSuccess && <ProjectSkillCreator draft={projectDraft} onDraft={setProjectDraft} />}
 
       <section className="grid lg:grid-cols-2 gap-6">
