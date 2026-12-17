@@ -22,7 +22,7 @@ describe('guest sections menu', () => {
     expect(new Set(keys).size).toBe(keys.length)
     expect(new Set(items.map((i) => i.ar)).size).toBe(items.length)
     expect(new Set(items.map((i) => i.en)).size).toBe(items.length)
-    expect(items).toHaveLength(19)
+    expect(items).toHaveLength(20)
     expect(PUBLIC_SECTION_TILES.length).toBeGreaterThanOrEqual(4)
     expect(PUBLIC_SECTION_TILES.length).toBeLessThanOrEqual(6)
   })
@@ -41,10 +41,12 @@ describe('guest sections menu', () => {
   })
   it('opens a generic WhatsApp draft on the published number with no personal data', () => {
     const wa = items.filter((i) => i.kind === 'external')
-    expect(wa).toHaveLength(1)
-    const url = new URL(wa[0]!.href)
+    expect(wa).toHaveLength(2)
+    expect(wa.map((item) => new URL(item.href).pathname)).toEqual(['/967782878280', '/967773934270'])
     expect(wa[0]!.href.startsWith(PHARMACY.whatsappUrl + '?text=')).toBe(true)
-    expect(url.searchParams.get('text')).toBe('مرحبًا، لدي استفسار عن توفر صنف.')
+    for (const item of wa) {
+      expect(new URL(item.href).searchParams.get('text')).toBe('مرحبًا، لدي استفسار عن توفر صنف.')
+    }
   })
 })
 

@@ -3,7 +3,7 @@ import {
   Phone, Pill, Scale, Search, ShieldCheck, Sparkles, Stethoscope, Store, Truck, Wrench,
   type LucideIcon,
 } from 'lucide-react'
-import { guestInquiryUrl } from '@/lib/guest-inquiry'
+import { buildGuestInquiryText, guestInquiryUrl } from '@/lib/guest-inquiry'
 
 /**
  * Discoverability map of the customer-facing pages a visitor can open without
@@ -95,6 +95,7 @@ export const PUBLIC_SECTION_GROUPS: readonly PublicSectionGroup[] = [
     items: [
       route('/delivery/aden', 'التوصيل في عدن', 'Delivery in Aden', Truck),
       route('/contact', 'تواصل معنا', 'Contact us', Phone),
+      { kind: 'external', href: `https://wa.me/967773934270?text=${encodeURIComponent(buildGuestInquiryText([]))}`, ar: 'واتساب — الرقم الثاني', en: 'WhatsApp — second number', icon: MessageCircle },
       route('/about', 'من نحن', 'About', Info),
       route('/policies', 'السياسات والترخيص', 'Policies', ShieldCheck),
     ],

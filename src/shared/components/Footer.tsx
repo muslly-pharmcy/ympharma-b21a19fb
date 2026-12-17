@@ -42,7 +42,14 @@ export function Footer() {
           <h2 className="font-semibold musally-display mb-3">تواصل معنا</h2>
           <ul className="space-y-2 text-sm musally-copy">
             <li className="flex items-center gap-2"><Phone className="w-4 h-4 text-primary" /><a href={`tel:${PHARMACY.phone}`} dir="ltr">{PHARMACY.phone}</a></li>
-            <li className="flex items-center gap-2"><MessageCircle className="w-4 h-4 text-green-600" /><a href={`https://wa.me/${PHARMACY.whatsapp.replace(/\D/g, '')}`} target="_blank" rel="noreferrer">واتساب</a></li>
+            {PHARMACY.whatsappContacts.map((contact, index) => (
+              <li key={contact.number} className="flex items-center gap-2">
+                <MessageCircle className="w-4 h-4 shrink-0 text-green-600" />
+                <a href={contact.url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-2 focus-visible:ring-2 focus-visible:ring-primary">
+                  <span>واتساب — {index === 0 ? 'الرقم الأول' : 'الرقم الثاني'}</span><span dir="ltr">{contact.display}</span>
+                </a>
+              </li>
+            ))}
             <li className="flex items-center gap-2"><Mail className="w-4 h-4 text-primary" /><a href={`mailto:${PHARMACY.email}`} dir="ltr">{PHARMACY.email}</a></li>
             <li className="flex items-start gap-2"><MapPin className="w-4 h-4 text-primary mt-0.5" /><a href={PHARMACY.mapsUrl} target="_blank" rel="noreferrer">{PHARMACY.addressAr}</a></li>
           </ul>

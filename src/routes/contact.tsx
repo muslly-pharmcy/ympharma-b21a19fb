@@ -10,6 +10,7 @@ export const Route = createFileRoute('/contact')({
       { property: 'og:title', content: `تواصل معنا — ${PHARMACY.nameAr}` },
       { property: 'og:description', content: `اتصل بنا في ${PHARMACY.addressAr}.` },
       { property: 'og:type', content: 'website' },
+      { name: 'twitter:card', content: 'summary' },
       { property: 'og:url', content: 'https://muslly.com/contact' },
     ],
     links: [{ rel: 'canonical', href: 'https://muslly.com/contact' }],
@@ -18,12 +19,11 @@ export const Route = createFileRoute('/contact')({
 })
 
 function ContactPage() {
-  const waLink = `https://wa.me/${PHARMACY.whatsapp.replace(/\D/g, '')}`
   const mapEmbed = `https://www.google.com/maps?q=${encodeURIComponent(PHARMACY.addressEn)}&output=embed`
 
   const cards = [
     { icon: Phone, title: 'الهاتف', value: PHARMACY.phone, href: `tel:${PHARMACY.phone}`, color: 'text-primary' },
-    { icon: MessageCircle, title: 'واتساب', value: 'راسلنا مباشرة', href: waLink, color: 'text-green-600' },
+    ...PHARMACY.whatsappContacts.map((contact, index) => ({ icon: MessageCircle, title: index === 0 ? 'واتساب — الرقم الأول' : 'واتساب — الرقم الثاني', value: contact.display, href: contact.url, color: 'text-green-600' })),
     { icon: Mail, title: 'البريد الإلكتروني', value: PHARMACY.email, href: `mailto:${PHARMACY.email}`, color: 'text-primary' },
     { icon: MapPin, title: 'العنوان', value: PHARMACY.addressAr, href: PHARMACY.mapsUrl, color: 'text-primary' },
   ]
@@ -42,7 +42,7 @@ function ContactPage() {
              className="p-5 rounded-2xl border border-gray-200 bg-white hover:shadow-md hover:border-primary/30 transition text-right">
             <Icon className={`w-8 h-8 mb-3 ${color}`} />
             <div className="text-sm text-gray-500 mb-1">{title}</div>
-            <div className="font-semibold text-gray-900" dir={title === 'الهاتف' || title === 'البريد الإلكتروني' ? 'ltr' : 'rtl'}>{value}</div>
+            <div className="font-semibold text-gray-900" dir={title === 'الهاتف' || title === 'البريد الإلكتروني' || title.startsWith('واتساب') ? 'ltr' : 'rtl'}>{value}</div>
           </a>
         ))}
       </section>

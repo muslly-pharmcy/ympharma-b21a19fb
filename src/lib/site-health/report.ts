@@ -1,4 +1,4 @@
-import { GUEST_INQUIRY_CONTACT } from '@/lib/guest-inquiry'
+import { PHARMACY_WHATSAPP_NUMBERS } from '@/lib/whatsapp/order-message'
 import { PUBLIC_SECTION_GROUPS, PUBLIC_SECTION_TILES } from '@/lib/public-sections'
 
 /**
@@ -113,7 +113,7 @@ export function judgeStorePage(page: FetchedPage): CheckResult[] {
   }
   const buttons = page.body.split(INQUIRY_BUTTON_TEXT).length - 1
   const numbers = new Set(Array.from(page.body.matchAll(/wa\.me\/(\d+)/g), (m) => m[1] ?? ''))
-  const wrongNumbers = [...numbers].filter((n) => n !== GUEST_INQUIRY_CONTACT.number)
+  const wrongNumbers = [...numbers].filter((n) => !PHARMACY_WHATSAPP_NUMBERS.some((number) => number === n))
   return [
     {
       id: 'store:inquiry-button',

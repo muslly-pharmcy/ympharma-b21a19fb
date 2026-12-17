@@ -46,6 +46,7 @@ describe('periodic site check', () => {
     const by = (body: string) => Object.fromEntries(judgeStorePage(page(body)).map((c) => [c.id, c.status]))
     expect(Object.values(by(card)).every((s) => s === 'pass')).toBe(true)
     expect(by('<p>بلا زر</p>')['store:inquiry-button']).toBe('fail')
+    expect(by(card.replace('967782878280', '967773934270'))['store:whatsapp-number']).toBe('pass')
     expect(by(card.replace('967782878280', '967700000000'))['store:whatsapp-number']).toBe('fail')
     expect(by(card + 'تسجيل الدخول')['store:no-login']).toBe('fail')
     expect(by(card + '1500 ريال')['store:no-prices']).toBe('fail')

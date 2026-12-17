@@ -1,3 +1,4 @@
+import { PHARMACY_WHATSAPP_NUMBERS } from '@/lib/whatsapp/order-message'
 import almoslyLogo from '@/assets/almosly-logo-optimized.webp'
 import amce10WebLogo from '@/assets/musally-brand-2026.webp'
 import amce10GlassLockup from '@/assets/musally-glass-lockup-2026.webp'
@@ -24,6 +25,9 @@ export const PHARMACY = {
   phone: '+967 782 878 280',
   whatsapp: '+967782878280',
   whatsappUrl: 'https://wa.me/967782878280',
+  whatsappContacts: PHARMACY_WHATSAPP_NUMBERS.map((number) => ({
+    number, display: `+${number}`, url: `https://wa.me/${number}`,
+  })),
   email: 'info@muslly.com',
   facebookUrl: 'https://business.facebook.com/latest/home/?asset_id=1170639849472726&business_id=2157569191654292',
   addressAr: 'كريتر — عدن، اليمن',

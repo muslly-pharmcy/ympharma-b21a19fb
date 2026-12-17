@@ -4,6 +4,7 @@
  */
 
 export const PHARMACY_WHATSAPP_NUMBER = '967782878280'
+export const PHARMACY_WHATSAPP_NUMBERS = [PHARMACY_WHATSAPP_NUMBER, '967773934270'] as const
 
 export interface WhatsAppOrderLine {
   name: string
