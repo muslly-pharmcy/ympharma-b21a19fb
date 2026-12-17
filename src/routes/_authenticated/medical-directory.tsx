@@ -1,7 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Search, Stethoscope, Building2, Pill, Phone, Video, Zap } from 'lucide-react'
+import { ExternalLink, Search, Stethoscope, Building2, Pill, Phone, Video, Zap } from 'lucide-react'
 import {
   searchAdenDirectory,
   findSuppliersByCompany,
@@ -9,6 +9,20 @@ import {
 } from '@/lib/medical-directory.functions'
 
 type Tab = 'doctors' | 'suppliers' | 'agents'
+
+const YEMEN_DIRECTORY_SOURCES = {
+  doctors: [
+    { href: 'https://daleel.ye/ar/listings', name: 'الأطباء في منصة دليل اليمن', note: 'دليل تجاري؛ قد تشمل النتائج مدنًا أخرى.' },
+    { href: 'https://ysmc.gov.ye/directory', name: 'دليل مزاولي المهن الطبية', note: 'مرجع للتحقق من بيانات الترخيص المتاحة في سجل المجلس الطبي اليمني.' },
+  ],
+  suppliers: [
+    { href: 'https://daleel.ye/ar/listings/medical_supplies', name: 'الأدوية والمستلزمات في منصة دليل اليمن', note: 'أسماء منشآت مدرجة في المنصة؛ تحقق من المدينة والبيانات قبل التعامل.' },
+  ],
+  agents: [
+    { href: 'https://daleel.ye/ar/listings/medical_supplies', name: 'البحث عن منشأة في منصة دليل اليمن', note: 'للعثور على اسم المنشأة؛ ليس إثباتًا لوكالة دوائية.' },
+    { href: 'https://ysbda.com/ecpp/', name: 'الهيئة العليا للأدوية — عدن', note: 'مرجع الهيئة للشهادات والتحقق منها، وليس سجلًا لجميع الوكلاء.' },
+  ],
+} as const
 
 export const Route = createFileRoute('/_authenticated/medical-directory')({
   head: () => ({
@@ -22,7 +36,7 @@ export const Route = createFileRoute('/_authenticated/medical-directory')({
       { property: 'og:title', content: 'الدليل الطبي — عدن' },
       {
         property: 'og:description',
-        content: 'شبكة عدن الطبية: أطباء، موردون، ووكلاء أدوية الهيئة العليا.',
+        content: 'دليل محلي للأطباء والموردين، مع مراجع يمنية خارجية مصنّفة.',
       },
     ],
   }),
@@ -37,6 +51,13 @@ function MedicalDirectoryPage() {
   const [tab, setTab] = useState<Tab>('doctors')
   const [query, setQuery] = useState('')
   const [submitted, setSubmitted] = useState('')
+
+  function changeTab(next: Tab) {
+    if (next === tab) return
+    setTab(next)
+    setQuery('')
+    setSubmitted('')
+  }
 
   const doctors = useQuery({
     queryKey: ['directory', 'doctors', submitted],
@@ -64,15 +85,29 @@ function MedicalDirectoryPage() {
           الدليل الطبي — عدن
         </h1>
         <p className="text-sm text-muted-foreground">
-          ابحث في شبكة الأطباء، الموردين، ووكلاء الأدوية المسجّلين لدى الهيئة العليا للأدوية (SBDMA).
+          ابحث في دليل الموقع، أو افتح المصدر اليمني المناسب. الإدراج في دليل تجاري لا يثبت الترخيص أو الوكالة.
         </p>
       </header>
 
-      <nav className="flex gap-2 border-b border-border">
-        <TabBtn active={tab === 'doctors'} onClick={() => setTab('doctors')} icon={<Stethoscope className="h-4 w-4" />} label="الأطباء" />
-        <TabBtn active={tab === 'suppliers'} onClick={() => setTab('suppliers')} icon={<Building2 className="h-4 w-4" />} label="الموردون" />
-        <TabBtn active={tab === 'agents'} onClick={() => setTab('agents')} icon={<Pill className="h-4 w-4" />} label="وكلاء الأدوية" />
+      <nav className="flex flex-wrap gap-2 border-b border-border" aria-label="أقسام الدليل الطبي">
+        <TabBtn active={tab === 'doctors'} onClick={() => changeTab('doctors')} icon={<Stethoscope className="h-4 w-4" />} label="الأطباء" />
+        <TabBtn active={tab === 'suppliers'} onClick={() => changeTab('suppliers')} icon={<Building2 className="h-4 w-4" />} label="الموردون" />
+        <TabBtn active={tab === 'agents'} onClick={() => changeTab('agents')} icon={<Pill className="h-4 w-4" />} label="وكلاء الأدوية" />
       </nav>
+
+      <section aria-labelledby="yemen-directory-sources" className="rounded-2xl border border-teal-500/20 bg-teal-500/5 p-4">
+        <h2 id="yemen-directory-sources" className="font-semibold">مراجع يمنية لهذا القسم</h2>
+        <ul className="mt-3 grid gap-2 sm:grid-cols-2">
+          {YEMEN_DIRECTORY_SOURCES[tab].map(({ href, name, note }) => (
+            <li key={href} className="rounded-xl border border-border bg-card p-3">
+              <a href={href} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-2 font-medium text-foreground underline underline-offset-4">
+                <ExternalLink className="h-4 w-4 shrink-0" aria-hidden="true" /> {name}
+              </a>
+              <p className="text-sm text-muted-foreground">{note}</p>
+            </li>
+          ))}
+        </ul>
+      </section>
 
       <form
         onSubmit={(e) => {
@@ -85,6 +120,7 @@ function MedicalDirectoryPage() {
           <Search className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <input
             type="search"
+            aria-label="بحث في السجلات المحلية"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder={
@@ -108,6 +144,7 @@ function MedicalDirectoryPage() {
       {tab === 'doctors' && (
         <ResultsBlock
           isLoading={doctors.isFetching}
+          isError={doctors.isError}
           isEmpty={!doctors.data || doctors.data.length === 0}
           emptyLabel="لا توجد نتائج مطابقة في دليل الأطباء."
         >
@@ -171,6 +208,7 @@ function MedicalDirectoryPage() {
       {tab === 'suppliers' && (
         <ResultsBlock
           isLoading={suppliers.isFetching}
+          isError={suppliers.isError}
           isEmpty={!suppliers.data || suppliers.data.length === 0}
           emptyLabel="لا يوجد موردون مطابقون."
         >
@@ -211,12 +249,13 @@ function MedicalDirectoryPage() {
       {tab === 'agents' && (
         <ResultsBlock
           isLoading={agentProducts.isFetching}
+          isError={agentProducts.isError}
           isEmpty={submitted.length > 0 && (!agentProducts.data || agentProducts.data.length === 0)}
-          emptyLabel="لا توجد منتجات مسجّلة لهذا الوكيل."
+          emptyLabel="لا توجد منتجات مرتبطة بهذا الاسم في كتالوج الموقع."
         >
           {submitted.length === 0 ? (
             <p className="rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
-              اكتب اسم الوكيل (مثال: Pharma Care) لعرض منتجاته وأسعار الهيئة الرسمية.
+              اكتب اسم الوكيل (مثال: Pharma Care) لعرض المنتجات المرتبطة بالاسم في كتالوج الموقع.
             </p>
           ) : (
             <div className="overflow-hidden rounded-2xl border border-border">
@@ -226,7 +265,7 @@ function MedicalDirectoryPage() {
                     <th className="p-3 text-right">المنتج</th>
                     <th className="p-3 text-right">الشركة</th>
                     <th className="p-3 text-right">بلد المنشأ</th>
-                    <th className="p-3 text-right">السعر الرسمي (SBDMA)</th>
+                    <th className="p-3 text-right">السعر المرجعي المسجّل</th>
                     <th className="p-3 text-right">وصفة؟</th>
                   </tr>
                 </thead>
@@ -276,6 +315,7 @@ function TabBtn({
   return (
     <button
       type="button"
+      aria-pressed={active}
       onClick={onClick}
       className={`flex items-center gap-2 border-b-2 px-4 py-2 text-sm font-medium transition ${
         active
@@ -291,11 +331,13 @@ function TabBtn({
 
 function ResultsBlock({
   isLoading,
+  isError,
   isEmpty,
   emptyLabel,
   children,
 }: {
   isLoading: boolean
+  isError: boolean
   isEmpty: boolean
   emptyLabel: string
   children: React.ReactNode
@@ -308,6 +350,9 @@ function ResultsBlock({
         ))}
       </div>
     )
+  }
+  if (isError) {
+    return <p role="alert" className="rounded-xl border border-amber-500/30 p-4 text-sm">تعذّرت قراءة السجلات المحلية. يمكنك الرجوع إلى المراجع أعلاه.</p>
   }
   if (isEmpty) {
     return (
