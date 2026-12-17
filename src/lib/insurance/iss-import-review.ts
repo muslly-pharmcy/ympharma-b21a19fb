@@ -19,6 +19,9 @@ export type IssAgreementCandidate = Readonly<{
   branchId: string
   evidence: 'verified_agreement' | 'invoice_only' | 'unverified'
   sourceReference: string
+  beneficiaryClass: 'primary' | 'dependent' | null
+  benefitKind: 'medication' | 'medical_service' | null
+  interpretation: 'reviewed_percent' | 'unverified_native_ratio'
   insurerCode: string
   insurerName: string
   agreementCode: string
@@ -44,6 +47,7 @@ export function reviewIssAgreement(scope: InsuranceReviewScope, row: IssAgreemen
     return { status: 'wrong_scope' as const }
   }
   if (row.evidence !== 'verified_agreement') return { status: 'no_agreement_evidence' as const }
+  if (!row.beneficiaryClass || !row.benefitKind || row.interpretation !== 'reviewed_percent') return { status: 'incomplete' as const }
   if ([row.sourceReference, row.insurerCode, row.insurerName, row.agreementCode, row.classCode].some((value) => !value.trim()) ||
       !validDay(row.validFrom) || (row.validTo !== null && (!validDay(row.validTo) || row.validTo < row.validFrom)) ||
       !percent(row.coveragePercent) || !percent(row.copayPercent)) return { status: 'incomplete' as const }
@@ -56,6 +60,8 @@ export function reviewIssAgreement(scope: InsuranceReviewScope, row: IssAgreemen
       classCode: row.classCode.trim(),
       validFrom: row.validFrom,
       validTo: row.validTo,
+      beneficiaryClass: row.beneficiaryClass,
+      benefitKind: row.benefitKind,
       coveragePercent: row.coveragePercent,
       copayPercent: row.copayPercent,
       sourceReference: row.sourceReference.trim(),
