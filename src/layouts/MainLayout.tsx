@@ -1,14 +1,15 @@
-import { useState, type ReactNode } from 'react'
+import { lazy, Suspense, useState, type ReactNode } from 'react'
 import { AnimatePresence } from 'framer-motion'
 import { MessageSquareHeart } from 'lucide-react'
 import Navbar from '@/shared/components/Navbar'
 import { Footer } from '@/shared/components/Footer'
 import { FloatingMenu } from '@/shared/components/FloatingMenu'
-import { ChatWidget } from '@/shared/components/ChatWidget'
 import { ExitIntentModal } from '@/shared/components/engage/ExitIntentModal'
 import { ScrollDepthPrompt } from '@/shared/components/engage/ScrollDepthPrompt'
 import { AuthenticityBadge } from '@/components/store/AuthenticityBadge'
 import { SystemBanner } from '@/shared/components/SystemBanner'
+
+const ChatWidget = lazy(() => import('@/shared/components/ChatWidget').then((module) => ({ default: module.ChatWidget })))
 
 interface MainLayoutProps {
   children?: ReactNode
@@ -42,7 +43,11 @@ export default function MainLayout({ children }: MainLayoutProps) {
       <ScrollDepthPrompt />
 
       <AnimatePresence>
-        {chatOpen && <ChatWidget onClose={() => setChatOpen(false)} />}
+        {chatOpen && (
+          <Suspense fallback={<p role="status" dir="rtl" className="fixed bottom-24 left-4 z-50 rounded-xl bg-slate-950 px-4 py-2 text-sm text-white">جارٍ فتح المساعد…</p>}>
+            <ChatWidget onClose={() => setChatOpen(false)} />
+          </Suspense>
+        )}
       </AnimatePresence>
       {!chatOpen && (
         <button
