@@ -69,8 +69,9 @@ export function ProductImage({
           decoding="async"
           className="h-full w-full object-cover"
         />
-        <span className="absolute inset-x-0 bottom-0 hidden bg-slate-900/70 @[9rem]:block px-2 py-1 text-center text-[11px] font-medium leading-4 text-white">
-          صورة توضيحية للقسم، ليست صورة المنتج
+        <span className="absolute inset-x-0 bottom-0 bg-slate-950/85 px-1.5 py-1 text-center text-[11px] font-medium leading-4 text-white">
+          <span aria-hidden="true" className="@[9rem]:hidden">صورة توضيحية</span>
+          <span className="sr-only @[9rem]:not-sr-only">صورة توضيحية للقسم، ليست صورة المنتج</span>
         </span>
       </div>
     )
