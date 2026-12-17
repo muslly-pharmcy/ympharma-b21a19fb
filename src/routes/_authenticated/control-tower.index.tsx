@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
-import { Activity, BrainCircuit, HeartPulse, MessageCircle, ScrollText, Settings2, SlidersHorizontal, Truck } from 'lucide-react'
+import { Activity, BrainCircuit, HeartPulse, LayoutGrid, MessageCircle, ScrollText, Settings2, SlidersHorizontal, Truck } from 'lucide-react'
 import { ControlTowerShell, GlassCard } from '@/components/admin/ControlTowerShell'
 import { useSystemSettings } from '@/hooks/useSystemSettings'
 import {
@@ -21,6 +21,12 @@ export const Route = createFileRoute('/_authenticated/control-tower/')({
 })
 
 const MODULES = [
+  {
+    to: '/admin' as const,
+    icon: LayoutGrid,
+    title: 'دليل أدوات الإدارة',
+    desc: 'بطاقات لأدوات المتجر والطلبات والذكاء الاصطناعي والتسويق.',
+  },
   {
     to: '/control-tower/site-health' as const,
     icon: HeartPulse,
