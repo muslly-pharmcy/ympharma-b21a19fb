@@ -120,6 +120,13 @@
       "when": 1797388970908,
       "tag": "0016_restrict_billing_activate_plan_execute",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1797488071507,
+      "tag": "0017_restrict_clinical_reference_reads",
+      "breakpoints": true
     }
   ]
 }
