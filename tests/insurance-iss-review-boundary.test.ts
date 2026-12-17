@@ -6,6 +6,7 @@ const member = { organizationId: 'mock-org', status: 'active', approvedBranchIds
 const contract: IssAgreementCandidate = {
   ...scope, evidence: 'verified_agreement', sourceReference: 'synthetic-reference',
   insurerCode: '001', insurerName: 'Mock insurer', agreementCode: '002', classCode: '03',
+  beneficiaryClass: 'primary', benefitKind: 'medication', interpretation: 'reviewed_percent',
   validFrom: '2026-01-01', validTo: '2026-12-31', coveragePercent: 70, copayPercent: 30,
 }
 
@@ -20,6 +21,8 @@ test('only authorized active pharmacist or manager in the same organization and 
 test('contract coverage is a review proposal, never inferred from a claim or one dispensing record', () => {
   expect(reviewIssAgreement(scope, { ...contract, evidence: 'invoice_only' }).status).toBe('no_agreement_evidence')
   expect(reviewIssAgreement(scope, { ...contract, branchId: 'other' }).status).toBe('wrong_scope')
+  expect(reviewIssAgreement(scope, { ...contract, beneficiaryClass: null }).status).toBe('incomplete')
+  expect(reviewIssAgreement(scope, { ...contract, interpretation: 'unverified_native_ratio' }).status).toBe('incomplete')
   expect(reviewIssAgreement(scope, { ...contract, coveragePercent: null }).status).toBe('incomplete')
   expect(reviewIssAgreement(scope, { ...contract, validFrom: '2026-02-29' }).status).toBe('incomplete')
   expect(reviewIssAgreement(scope, contract)).toMatchObject({ status: 'ready_for_staff_review', agreement: { insurerCode: '001', agreementCode: '002', classCode: '03' } })
