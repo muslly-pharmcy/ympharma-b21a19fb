@@ -97,6 +97,7 @@ import { Route as AuthenticatedControlTowerAuditRouteImport } from './routes/_au
 import { Route as AuthenticatedControlTowerDeliveryConfigRouteImport } from './routes/_authenticated/control-tower.delivery-config'
 import { Route as AuthenticatedControlTowerFeatureTogglesRouteImport } from './routes/_authenticated/control-tower.feature-toggles'
 import { Route as AuthenticatedControlTowerSettingsRouteImport } from './routes/_authenticated/control-tower.settings'
+import { Route as AuthenticatedControlTowerSiteHealthRouteImport } from './routes/_authenticated/control-tower.site-health'
 import { Route as AuthenticatedControlTowerWhatsappRouteImport } from './routes/_authenticated/control-tower.whatsapp'
 import { Route as AuthenticatedCustomersCustomerIdRouteImport } from './routes/_authenticated/customers.$customerId'
 import { Route as AuthenticatedDispensesDispenseIdRouteImport } from './routes/_authenticated/dispenses.$dispenseId'
@@ -124,6 +125,7 @@ import { Route as ApiPublicHooksDailyReportRouteImport } from './routes/api/publ
 import { Route as ApiPublicHooksDlqReprocessorRouteImport } from './routes/api/public/hooks/dlq-reprocessor'
 import { Route as ApiPublicHooksEventConsumerRouteImport } from './routes/api/public/hooks/event-consumer'
 import { Route as ApiPublicHooksGenerateSocialPostsRouteImport } from './routes/api/public/hooks/generate-social-posts'
+import { Route as ApiPublicHooksSiteHealthRouteImport } from './routes/api/public/hooks/site-health'
 import { Route as ApiPublicHooksWhatsappRouteImport } from './routes/api/public/hooks/whatsapp'
 import { Route as LovableEmailAuthPreviewRouteImport } from './routes/lovable/email/auth/preview'
 import { Route as LovableEmailAuthWebhookRouteImport } from './routes/lovable/email/auth/webhook'
@@ -613,6 +615,12 @@ const AuthenticatedControlTowerSettingsRoute =
     path: '/settings',
     getParentRoute: () => AuthenticatedControlTowerRoute,
   } as any)
+const AuthenticatedControlTowerSiteHealthRoute =
+  AuthenticatedControlTowerSiteHealthRouteImport.update({
+    id: '/site-health',
+    path: '/site-health',
+    getParentRoute: () => AuthenticatedControlTowerRoute,
+  } as any)
 const AuthenticatedControlTowerWhatsappRoute =
   AuthenticatedControlTowerWhatsappRouteImport.update({
     id: '/whatsapp',
@@ -770,6 +778,12 @@ const ApiPublicHooksGenerateSocialPostsRoute =
     path: '/api/public/hooks/generate-social-posts',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicHooksSiteHealthRoute =
+  ApiPublicHooksSiteHealthRouteImport.update({
+    id: '/api/public/hooks/site-health',
+    path: '/api/public/hooks/site-health',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicHooksWhatsappRoute = ApiPublicHooksWhatsappRouteImport.update({
   id: '/api/public/hooks/whatsapp',
   path: '/api/public/hooks/whatsapp',
@@ -924,6 +938,7 @@ export interface FileRoutesByFullPath {
   '/control-tower/delivery-config': typeof AuthenticatedControlTowerDeliveryConfigRoute
   '/control-tower/feature-toggles': typeof AuthenticatedControlTowerFeatureTogglesRoute
   '/control-tower/settings': typeof AuthenticatedControlTowerSettingsRoute
+  '/control-tower/site-health': typeof AuthenticatedControlTowerSiteHealthRoute
   '/control-tower/whatsapp': typeof AuthenticatedControlTowerWhatsappRoute
   '/customers/$customerId': typeof AuthenticatedCustomersCustomerIdRoute
   '/dispenses/$dispenseId': typeof AuthenticatedDispensesDispenseIdRoute
@@ -955,6 +970,7 @@ export interface FileRoutesByFullPath {
   '/api/public/hooks/dlq-reprocessor': typeof ApiPublicHooksDlqReprocessorRoute
   '/api/public/hooks/event-consumer': typeof ApiPublicHooksEventConsumerRoute
   '/api/public/hooks/generate-social-posts': typeof ApiPublicHooksGenerateSocialPostsRoute
+  '/api/public/hooks/site-health': typeof ApiPublicHooksSiteHealthRoute
   '/api/public/hooks/whatsapp': typeof ApiPublicHooksWhatsappRoute
   '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
   '/lovable/email/auth/webhook': typeof LovableEmailAuthWebhookRoute
@@ -1051,6 +1067,7 @@ export interface FileRoutesByTo {
   '/control-tower/delivery-config': typeof AuthenticatedControlTowerDeliveryConfigRoute
   '/control-tower/feature-toggles': typeof AuthenticatedControlTowerFeatureTogglesRoute
   '/control-tower/settings': typeof AuthenticatedControlTowerSettingsRoute
+  '/control-tower/site-health': typeof AuthenticatedControlTowerSiteHealthRoute
   '/control-tower/whatsapp': typeof AuthenticatedControlTowerWhatsappRoute
   '/customers/$customerId': typeof AuthenticatedCustomersCustomerIdRoute
   '/dispenses/$dispenseId': typeof AuthenticatedDispensesDispenseIdRoute
@@ -1082,6 +1099,7 @@ export interface FileRoutesByTo {
   '/api/public/hooks/dlq-reprocessor': typeof ApiPublicHooksDlqReprocessorRoute
   '/api/public/hooks/event-consumer': typeof ApiPublicHooksEventConsumerRoute
   '/api/public/hooks/generate-social-posts': typeof ApiPublicHooksGenerateSocialPostsRoute
+  '/api/public/hooks/site-health': typeof ApiPublicHooksSiteHealthRoute
   '/api/public/hooks/whatsapp': typeof ApiPublicHooksWhatsappRoute
   '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
   '/lovable/email/auth/webhook': typeof LovableEmailAuthWebhookRoute
@@ -1182,6 +1200,7 @@ export interface FileRoutesById {
   '/_authenticated/control-tower/delivery-config': typeof AuthenticatedControlTowerDeliveryConfigRoute
   '/_authenticated/control-tower/feature-toggles': typeof AuthenticatedControlTowerFeatureTogglesRoute
   '/_authenticated/control-tower/settings': typeof AuthenticatedControlTowerSettingsRoute
+  '/_authenticated/control-tower/site-health': typeof AuthenticatedControlTowerSiteHealthRoute
   '/_authenticated/control-tower/whatsapp': typeof AuthenticatedControlTowerWhatsappRoute
   '/_authenticated/customers/$customerId': typeof AuthenticatedCustomersCustomerIdRoute
   '/_authenticated/dispenses/$dispenseId': typeof AuthenticatedDispensesDispenseIdRoute
@@ -1213,6 +1232,7 @@ export interface FileRoutesById {
   '/api/public/hooks/dlq-reprocessor': typeof ApiPublicHooksDlqReprocessorRoute
   '/api/public/hooks/event-consumer': typeof ApiPublicHooksEventConsumerRoute
   '/api/public/hooks/generate-social-posts': typeof ApiPublicHooksGenerateSocialPostsRoute
+  '/api/public/hooks/site-health': typeof ApiPublicHooksSiteHealthRoute
   '/api/public/hooks/whatsapp': typeof ApiPublicHooksWhatsappRoute
   '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
   '/lovable/email/auth/webhook': typeof LovableEmailAuthWebhookRoute
@@ -1313,6 +1333,7 @@ export interface FileRouteTypes {
     | '/control-tower/delivery-config'
     | '/control-tower/feature-toggles'
     | '/control-tower/settings'
+    | '/control-tower/site-health'
     | '/control-tower/whatsapp'
     | '/customers/$customerId'
     | '/dispenses/$dispenseId'
@@ -1344,6 +1365,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/dlq-reprocessor'
     | '/api/public/hooks/event-consumer'
     | '/api/public/hooks/generate-social-posts'
+    | '/api/public/hooks/site-health'
     | '/api/public/hooks/whatsapp'
     | '/lovable/email/auth/preview'
     | '/lovable/email/auth/webhook'
@@ -1440,6 +1462,7 @@ export interface FileRouteTypes {
     | '/control-tower/delivery-config'
     | '/control-tower/feature-toggles'
     | '/control-tower/settings'
+    | '/control-tower/site-health'
     | '/control-tower/whatsapp'
     | '/customers/$customerId'
     | '/dispenses/$dispenseId'
@@ -1471,6 +1494,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/dlq-reprocessor'
     | '/api/public/hooks/event-consumer'
     | '/api/public/hooks/generate-social-posts'
+    | '/api/public/hooks/site-health'
     | '/api/public/hooks/whatsapp'
     | '/lovable/email/auth/preview'
     | '/lovable/email/auth/webhook'
@@ -1570,6 +1594,7 @@ export interface FileRouteTypes {
     | '/_authenticated/control-tower/delivery-config'
     | '/_authenticated/control-tower/feature-toggles'
     | '/_authenticated/control-tower/settings'
+    | '/_authenticated/control-tower/site-health'
     | '/_authenticated/control-tower/whatsapp'
     | '/_authenticated/customers/$customerId'
     | '/_authenticated/dispenses/$dispenseId'
@@ -1601,6 +1626,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/dlq-reprocessor'
     | '/api/public/hooks/event-consumer'
     | '/api/public/hooks/generate-social-posts'
+    | '/api/public/hooks/site-health'
     | '/api/public/hooks/whatsapp'
     | '/lovable/email/auth/preview'
     | '/lovable/email/auth/webhook'
@@ -1658,6 +1684,7 @@ export interface RootRouteChildren {
   ApiPublicHooksDlqReprocessorRoute: typeof ApiPublicHooksDlqReprocessorRoute
   ApiPublicHooksEventConsumerRoute: typeof ApiPublicHooksEventConsumerRoute
   ApiPublicHooksGenerateSocialPostsRoute: typeof ApiPublicHooksGenerateSocialPostsRoute
+  ApiPublicHooksSiteHealthRoute: typeof ApiPublicHooksSiteHealthRoute
   ApiPublicHooksWhatsappRoute: typeof ApiPublicHooksWhatsappRoute
   LovableEmailAuthPreviewRoute: typeof LovableEmailAuthPreviewRoute
   LovableEmailAuthWebhookRoute: typeof LovableEmailAuthWebhookRoute
@@ -2291,6 +2318,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedControlTowerSettingsRouteImport
       parentRoute: typeof AuthenticatedControlTowerRoute
     }
+    '/_authenticated/control-tower/site-health': {
+      id: '/_authenticated/control-tower/site-health'
+      path: '/site-health'
+      fullPath: '/control-tower/site-health'
+      preLoaderRoute: typeof AuthenticatedControlTowerSiteHealthRouteImport
+      parentRoute: typeof AuthenticatedControlTowerRoute
+    }
     '/_authenticated/control-tower/whatsapp': {
       id: '/_authenticated/control-tower/whatsapp'
       path: '/whatsapp'
@@ -2480,6 +2514,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicHooksGenerateSocialPostsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/hooks/site-health': {
+      id: '/api/public/hooks/site-health'
+      path: '/api/public/hooks/site-health'
+      fullPath: '/api/public/hooks/site-health'
+      preLoaderRoute: typeof ApiPublicHooksSiteHealthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hooks/whatsapp': {
       id: '/api/public/hooks/whatsapp'
       path: '/api/public/hooks/whatsapp'
@@ -2594,6 +2635,7 @@ interface AuthenticatedControlTowerRouteChildren {
   AuthenticatedControlTowerDeliveryConfigRoute: typeof AuthenticatedControlTowerDeliveryConfigRoute
   AuthenticatedControlTowerFeatureTogglesRoute: typeof AuthenticatedControlTowerFeatureTogglesRoute
   AuthenticatedControlTowerSettingsRoute: typeof AuthenticatedControlTowerSettingsRoute
+  AuthenticatedControlTowerSiteHealthRoute: typeof AuthenticatedControlTowerSiteHealthRoute
   AuthenticatedControlTowerWhatsappRoute: typeof AuthenticatedControlTowerWhatsappRoute
   AuthenticatedControlTowerIndexRoute: typeof AuthenticatedControlTowerIndexRoute
 }
@@ -2609,6 +2651,8 @@ const AuthenticatedControlTowerRouteChildren: AuthenticatedControlTowerRouteChil
       AuthenticatedControlTowerFeatureTogglesRoute,
     AuthenticatedControlTowerSettingsRoute:
       AuthenticatedControlTowerSettingsRoute,
+    AuthenticatedControlTowerSiteHealthRoute:
+      AuthenticatedControlTowerSiteHealthRoute,
     AuthenticatedControlTowerWhatsappRoute:
       AuthenticatedControlTowerWhatsappRoute,
     AuthenticatedControlTowerIndexRoute: AuthenticatedControlTowerIndexRoute,
@@ -2907,6 +2951,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicHooksEventConsumerRoute: ApiPublicHooksEventConsumerRoute,
   ApiPublicHooksGenerateSocialPostsRoute:
     ApiPublicHooksGenerateSocialPostsRoute,
+  ApiPublicHooksSiteHealthRoute: ApiPublicHooksSiteHealthRoute,
   ApiPublicHooksWhatsappRoute: ApiPublicHooksWhatsappRoute,
   LovableEmailAuthPreviewRoute: LovableEmailAuthPreviewRoute,
   LovableEmailAuthWebhookRoute: LovableEmailAuthWebhookRoute,
