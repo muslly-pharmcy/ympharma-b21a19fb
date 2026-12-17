@@ -48,13 +48,14 @@ async function catalogChecks(): Promise<CheckResult[]> {
   const group = 'data' as const
   try {
     const db = getPublicSupabase()
-    const all = await db.from('catalog_products').select('id', { count: 'exact', head: true })
-    if (all.error) throw new Error(all.error.message)
-    const unsorted = await db
-      .from('catalog_products')
-      .select('id', { count: 'exact', head: true })
-      .is('category_id', null)
-    const total = all.count ?? 0
+    const [all, unsorted] = await Promise.all([
+      db.from('catalog_products').select('id', { count: 'exact', head: true })
+        .eq('is_public', true).eq('status', 'approved'),
+      db.from('catalog_products').select('id', { count: 'exact', head: true })
+        .eq('is_public', true).eq('status', 'approved').is('category_id', null),
+    ])
+    if (all.error || all.count == null) throw new Error('Catalog count unavailable')
+    const total = all.count
     const results: CheckResult[] = [
       {
         id: 'data:catalog',
@@ -64,14 +65,22 @@ async function catalogChecks(): Promise<CheckResult[]> {
         detail: total > 0 ? `${total} صنفاً ظاهراً للزوار` : 'لا توجد أصناف ظاهرة للزوار',
       },
     ]
-    if (!unsorted.error && total > 0) {
-      const n = unsorted.count ?? 0
+    if (unsorted.error || unsorted.count == null) {
+      results.push({
+        id: 'data:unsorted-products',
+        group,
+        label: 'أصناف بلا قسم',
+        status: 'warn',
+        detail: 'تعذّر تحديد العدد في هذا الفحص.',
+      })
+    } else if (total > 0) {
+      const n = unsorted.count
       results.push({
         id: 'data:unsorted-products',
         group,
         label: 'أصناف بلا قسم',
         status: n > 0 ? 'warn' : 'pass',
-        detail: n > 0 ? `${n} صنفاً لم يُفرز في قسم` : 'كل الأصناف مفروزة',
+        detail: n > 0 ? `${n} من ${total} صنفاً منشوراً بحاجة إلى مراجعة القسم` : 'كل الأصناف المنشورة مفروزة',
       })
     }
     return results
