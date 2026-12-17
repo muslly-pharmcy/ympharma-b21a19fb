@@ -49,3 +49,8 @@
 ## Storefront images (owner, 2026-12-16)
 - [x] Section illustrations shown in place of the grey placeholder (AI-generated, labelled as illustrative).
 - [ ] Per-product images: AI-generated and web-found candidates enter as pending media; a product photo shows publicly only after approval. Storage place created in the approved database (private, 5 MB, JPEG/PNG/WebP); waits on the owner running the image tool signed in and approving results.
+
+## Periodic site check (owner, 2026-12-17)
+- [x] Full site check every 12 hours with a Control Tower page and a repair skill; first run recorded.
+- [ ] Scheduled runs reach the live site only after the next publish (the live site does not have the check address yet).
+- [ ] About 40 older scheduled jobs call addresses that no longer exist (most calls fail); waits on the owner's decision to stop them.
