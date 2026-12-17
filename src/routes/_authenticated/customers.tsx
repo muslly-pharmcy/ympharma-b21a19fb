@@ -91,15 +91,8 @@ function CustomersPage() {
         </select>
       </div>
 
-      {q.isLoading && <p role="status" className="text-slate-400">جارٍ تحميل سجلات العملاء…</p>}
-      {q.isError && (
-        <div role="alert" className="flex flex-wrap items-center gap-2 text-red-300">
-          <p>تعذّر تحميل سجلات العملاء. لا يعني ذلك أن القائمة فارغة.</p>
-          <button type="button" onClick={() => { void q.refetch() }} className="min-h-11 rounded-lg border border-white/20 px-3">
-            أعد المحاولة
-          </button>
-        </div>
-      )}
+      {q.isLoading && <p className="text-slate-400">جارٍ التحميل...</p>}
+      {q.isError && <p className="text-red-400">فشل: {(q.error as Error).message}</p>}
 
       <div className="rounded-2xl bg-white/5 backdrop-blur border border-white/10 overflow-hidden">
         <table className="w-full text-sm">
@@ -132,8 +125,8 @@ function CustomersPage() {
                 <td className="px-4 py-2 text-slate-400">{new Date(c.created_at).toLocaleDateString('ar-EG')}</td>
               </tr>
             ))}
-            {q.isSuccess && q.data.length === 0 && (
-              <tr><td colSpan={6} className="px-4 py-8 text-center text-slate-400">{search.trim() ? 'لا توجد نتائج مطابقة' : 'لا توجد سجلات في هذا العرض'}</td></tr>
+            {(q.data ?? []).length === 0 && !q.isLoading && (
+              <tr><td colSpan={6} className="px-4 py-8 text-center text-slate-400">لا يوجد عملاء</td></tr>
             )}
           </tbody>
         </table>

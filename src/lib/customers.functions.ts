@@ -35,7 +35,10 @@ export const listCustomers = createServerFn({ method: 'GET' })
     }
 
     const { data: rows, error } = await q
-    if (error) throw new Error('تعذّرت قراءة سجلات العملاء.')
+    if (error) {
+      console.error('[listCustomers]', error)
+      return []
+    }
     return (rows ?? []) as Customer[]
   })
 
