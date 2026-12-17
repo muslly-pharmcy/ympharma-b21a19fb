@@ -19,6 +19,8 @@ export type IssAgreementCandidate = Readonly<{
   branchId: string
   evidence: 'verified_agreement' | 'invoice_only' | 'unverified'
   sourceReference: string
+  nativeContractId: string
+  nativeDegreeId: string
   beneficiaryClass: 'primary' | 'dependent' | null
   benefitKind: 'medication' | 'medical_service' | null
   interpretation: 'reviewed_percent' | 'unverified_native_ratio'
@@ -48,12 +50,14 @@ export function reviewIssAgreement(scope: InsuranceReviewScope, row: IssAgreemen
   }
   if (row.evidence !== 'verified_agreement') return { status: 'no_agreement_evidence' as const }
   if (!row.beneficiaryClass || !row.benefitKind || row.interpretation !== 'reviewed_percent') return { status: 'incomplete' as const }
-  if ([row.sourceReference, row.insurerCode, row.insurerName, row.agreementCode, row.classCode].some((value) => !value.trim()) ||
+  if ([row.sourceReference, row.nativeContractId, row.nativeDegreeId, row.insurerCode, row.insurerName, row.agreementCode, row.classCode].some((value) => !value.trim()) ||
       !validDay(row.validFrom) || (row.validTo !== null && (!validDay(row.validTo) || row.validTo < row.validFrom)) ||
       !percent(row.coveragePercent) || !percent(row.copayPercent)) return { status: 'incomplete' as const }
   return {
     status: 'ready_for_staff_review' as const,
     agreement: {
+      nativeContractId: row.nativeContractId.trim(),
+      nativeDegreeId: row.nativeDegreeId.trim(),
       insurerCode: row.insurerCode.trim(),
       insurerName: row.insurerName.trim(),
       agreementCode: row.agreementCode.trim(),
