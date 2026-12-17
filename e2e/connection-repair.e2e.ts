@@ -1,3 +1,4 @@
+import { createServer } from 'node:http'
 import { expect, test } from '@playwright/test'
 import { PUBLIC_BACKEND } from '../config/public-backend'
 
@@ -27,16 +28,57 @@ test('public catalog opens the selected product', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'منتج اختبار اصطناعي', exact: true })).toBeVisible()
 })
 
-test('health confirms the public backend and worker serves a static offline page', async ({ page, context, request }) => {
+test('health confirms the public backend and the application has an active worker', async ({ page, request }) => {
   const response = await request.get('/api/public/health')
   expect(response.status()).toBe(200)
   expect(await response.json()).toEqual({ status: 'ready' })
   await page.goto('/')
-  // An active registration can precede clients.claim(); wait until this page is controlled.
   await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller))
-  await context.setOffline(true)
-  await page.goto('/offline-connection-check', { waitUntil: 'domcontentloaded' })
-  await expect(page.getByRole('heading', { name: 'أنت غير متصل بالإنترنت' })).toBeVisible()
+})
+
+test('the delivered worker uses the static offline page when navigation loses transport', async ({ page, request }) => {
+  const [worker, offline] = await Promise.all([request.get('/sw.js'), request.get('/offline.html')])
+  expect(worker.ok()).toBe(true)
+  expect(offline.ok()).toBe(true)
+  const [workerBody, offlineBody] = await Promise.all([worker.body(), offline.body()])
+  let disconnected = 0
+  // Browser offline emulation can leave worker-originated traffic online.
+  // Use an isolated loopback origin and actually close the navigation socket.
+  const server = createServer((req, res) => {
+    if (req.url === '/offline-connection-check') {
+      disconnected++
+      req.socket.destroy()
+      return
+    }
+    if (req.url === '/sw.js') {
+      res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8' }).end(workerBody)
+      return
+    }
+    if (req.url === '/offline.html') {
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }).end(offlineBody)
+      return
+    }
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' })
+      .end('<!doctype html><script>navigator.serviceWorker.register("/sw.js")</script>')
+  })
+  try {
+    await new Promise<void>((resolve, reject) => {
+      server.once('error', reject)
+      server.listen(0, '127.0.0.1', resolve)
+    })
+    const address = server.address()
+    if (!address || typeof address === 'string') throw new Error('Offline test server has no port')
+    const origin = `http://127.0.0.1:${address.port}`
+    await page.goto(origin)
+    await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller))
+    const fallback = await page.goto(`${origin}/offline-connection-check`, { waitUntil: 'domcontentloaded' })
+    expect(disconnected).toBeGreaterThan(0)
+    expect(fallback?.fromServiceWorker()).toBe(true)
+    await expect(page.getByRole('heading', { name: 'أنت غير متصل بالإنترنت' })).toBeVisible()
+  } finally {
+    server.closeAllConnections()
+    await new Promise<void>((resolve) => { server.close(() => resolve()) })
+  }
 })
 
 test.describe('initial public content', () => {
