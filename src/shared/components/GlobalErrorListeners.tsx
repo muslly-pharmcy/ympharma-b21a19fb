@@ -6,6 +6,7 @@ import { classifyError } from '@/lib/errors/classify'
 import { newCorrelationId } from '@/lib/errors/correlation'
 import { registerErrorHook, reportError } from '@/lib/errors/logger'
 import { sendReportToSupabase } from '@/lib/errors/supabase-sink'
+import { projectSkillSignalInbox } from '@/lib/ai/runtime/project-skill-signals'
 import { installErrorHealer } from '@/lib/errors/healer'
 
 /**
@@ -23,6 +24,14 @@ export function GlobalErrorListeners() {
   useEffect(() => {
     return registerErrorHook((report) => {
       void sendReportToSupabase(report)
+    })
+  }, [])
+
+  // The skill inbox receives categories only; it does not forward telemetry.
+  useEffect(() => {
+    return registerErrorHook(({ route, kind }) => {
+      if (kind === 'auth') projectSkillSignalInbox.reset()
+      else projectSkillSignalInbox.record(route, kind)
     })
   }, [])
 

@@ -53,10 +53,17 @@ export function proposeSkillRevision(agentKey: string, reason: string) {
   }
 }
 
+const routedSkills: Record<string, readonly string[]> = {
+  'verified-medication-reference': ['مطابقة العبوة بالتركيز والشكل والشركة والباركود عند توفره.', 'استرجع النشرة المحلية المراجعة للصنف نفسه؛ أحل غياب الدليل أو التحذير إلى الصيدلي.'],
+  'customer-inquiry': ['تحقق من ملكية الطلب عبر الخادم قبل عرض حالته؛ لا تعتمد رقم الطلب وحده.', 'حوّل السؤال العلاجي للصيدلي واطلب تأكيد الفرع والسعر والتوفر من المصدر.'],
+  'inventory-reconciliation': ['فرّق بين المتاح والمحجوز والمعزول وأظهر الفرع والوحدة وتاريخ القراءة.', 'اقترح إعادة الطلب كمسودة دون شراء أو تعديل الرصيد.'],
+  'executive-evidence-brief': ['أظهر مصدر كل مؤشر والفترة والتغطية؛ اعرض الفروق بدل تخمينها.', 'فرّق بين تغيير حي ونتيجة اختبار ولا تنفذ التصعيد من تلقاء نفسك.'],
+}
+
 export function agentSkillDirective(agentKey: string): string | null {
   const profile = agentSkill(agentKey)
   if (!profile) return null
-  return ['سياسة مهارة داخل التطبيق، لا تمنح صلاحيات جديدة.', profile.purpose, ...profile.rules].join('\n')
+  return ['سياسة مهارة داخل التطبيق، لا تمنح صلاحيات جديدة.', profile.purpose, ...profile.rules, ...(routedSkills[profile.id] ?? [])].join('\n')
 }
 
 export function proposalAfterConsecutiveFailures(agentKey: string, count: number) {
