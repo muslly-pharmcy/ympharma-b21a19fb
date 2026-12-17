@@ -35,7 +35,7 @@
       {
         "name": "search_catalog",
         "title": "Search product catalog",
-        "description": "Search the Muslly pharmacy product catalog by product name, barcode, or recorded generic name. Returns approved public products visible to the signed-in user; missing ingredient details remain unknown.",
+        "description": "Search the public approved Muslly catalog using Arabic or English names, barcode, or recorded generic name. Registry name candidates are strictly discovery-only and never establish ingredients, indications, interactions, dispensing status, or equivalence of the local pack.",
         "annotations": {
           "readOnlyHint": true,
           "idempotentHint": true,
@@ -48,6 +48,7 @@
             "query": {
               "type": "string",
               "minLength": 1,
+              "maxLength": 200,
               "description": "Search term: product name, barcode, or recorded generic name."
             },
             "limit": {
