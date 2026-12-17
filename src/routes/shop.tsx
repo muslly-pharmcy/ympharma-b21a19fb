@@ -1,3 +1,4 @@
+import { LocalCareStart } from '@/components/store/LocalCareStart'
 import { ProductImage } from '@/components/store/ProductImage'
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
 import { useEffect, useState, type ReactNode } from 'react'
@@ -104,6 +105,8 @@ function ShopPage() {
               : 'اكتشف منتجات موثوقة قابلة للتوصيل'}
           </p>
         </header>
+
+        <LocalCareStart />
 
         <form
           onSubmit={(e) => {

@@ -34,7 +34,7 @@ export const Route = createFileRoute('/search')({
 })
 
 const SERVICES: Array<{ label: string; desc: string; to: string; keywords: string[] }> = [
-  { label: 'مسح الوصفة الطبية', desc: 'التقط صورة وسنقرأها تلقائياً', to: '/vision-lab', keywords: ['وصفة', 'مسح', 'صور', 'prescription'] },
+  { label: 'استفسار عن تسليم الوصفة', desc: 'اسأل الصيدلي عن قناة التسليم المعتمدة دون مشاركة بيانات صحية هنا', to: '/contact', keywords: ['وصفة', 'مسح', 'صور', 'prescription'] },
   { label: 'استشارة صيدلانية', desc: 'ابحث عن دليل الصنف أو تواصل مع الصيدلية', to: '/ai-chat', keywords: ['استشارة', 'سؤال', 'صيدلي', 'chat'] },
   { label: 'طلب توصيل دواء', desc: 'نموذج طلب دواء إلى منزلك', to: '/request', keywords: ['توصيل', 'طلب', 'دواء', 'delivery'] },
   { label: 'من نحن', desc: 'تعرف على صيدلية المصلي', to: '/about', keywords: ['عن', 'نحن', 'صيدلية', 'about'] },

@@ -8,46 +8,33 @@ import {
   Truck,
   ArrowLeft,
 } from 'lucide-react'
-import { ADEN_DELIVERY, ADEN_DELIVERY_DISTRICTS as DISTRICTS } from '@/lib/aden-delivery'
+import { ADEN_DELIVERY_DISTRICTS as DISTRICTS } from '@/lib/aden-delivery'
 import { PHARMACY } from '@/shared/branding'
 import { Reveal, Stagger, RevealItem } from '@/shared/components/motion/Reveal'
 
 const CANONICAL = 'https://muslly.com/delivery/aden'
 const TITLE = 'توصيل الأدوية في عدن | صيدلية المصلي'
 const DESCRIPTION =
-  'توصيل الأدوية والمستلزمات الصحية من صيدلية المصلي داخل عدن، بما فيها كريتر والمعلا وخورمكسر، بعد مراجعة الوصفة وتأكيد السعر والتوفر وموعد التسليم.'
+  'استفسر عن توصيل الأدوية والمستلزمات من صيدلية المصلي داخل عدن، مع تأكيد التغطية والسعر والتوفّر وموعد التسليم لكل طلب.'
 
 const FAQ = [
-  {
-    q: 'كم تستغرق مدة توصيل الدواء في عدن؟',
-    a: 'عادةً من 30 دقيقة إلى ساعة داخل مديريات عدن، وقد تزيد قليلاً في أوقات الذروة أو للمناطق البعيدة مثل البريقة.',
-  },
-  {
-    q: 'ما هي رسوم التوصيل؟',
-    a: 'التوصيل يتم عبر منصة توصيل عدن، والرسوم تُحتسب حسب تسعيرة المنصة والمسافة إلى عنوانك، ونبلغك بالمبلغ عند تأكيد الطلب قبل الإرسال.',
-  },
-  {
-    q: 'إلى أي ساعة يمكنني الطلب؟',
-    a: 'نستقبل طلبات التوصيل حتى الساعة 2 فجراً، ويُنفَّذ الطلب مباشرة بعد المراجعة الصيدلانية وتأكيد التوفر.',
-  },
-  {
-    q: 'هل يمكن طلب دواء يحتاج وصفة طبية؟',
-    a: 'نعم، أرسل صورة واضحة للوصفة عبر واتساب أو نموذج الطلب، ويراجعها الصيدلي قبل الصرف والتوصيل.',
-  },
+  { q: 'كم يستغرق التوصيل؟', a: 'يُراجع التوصيل لكل طلب حسب المديرية وتوفّر المندوب. نؤكد الوقت المتوقع عند قبول الطلب.' },
+  { q: 'ما رسوم التوصيل؟', a: 'تُؤكّد الرسوم للعميل حسب المنطقة قبل الإرسال.' },
+  { q: 'كيف أسلّم وصفة؟', a: 'اسأل الصيدلي عن قناة التسليم المعتمدة. لا ترفقها باستفسار واتساب العام.' },
 ]
 
 const SERVICE_FACTS = [
-  { label: 'مدة التوصيل', value: '30 – 60 دقيقة' },
-  { label: 'آخر استقبال للطلبات', value: ADEN_DELIVERY.serviceCutoff },
-  { label: 'رسوم التوصيل', value: 'حسب تسعيرة منصة توصيل عدن' },
-  { label: 'المراجعة الصيدلانية', value: 'لكل طلب قبل الصرف' },
+  { label: 'التغطية', value: 'حسب تأكيد الفريق' },
+  { label: 'مدة التوصيل', value: 'تُؤكَّد لكل طلب' },
+  { label: 'رسوم التوصيل', value: 'تُؤكَّد قبل الإرسال' },
+  { label: 'المراجعة الصيدلانية', value: 'قبل الصرف' },
 ]
 
 const STEPS = [
-  { title: 'أرسل طلبك', desc: 'صوّر الوصفة أو اكتب اسم الدواء عبر واتساب أو نموذج الطلب.' },
-  { title: 'مراجعة صيدلانية', desc: 'يتحقق الصيدلي من التوفر والجرعة والتداخلات قبل التأكيد.' },
-  { title: 'التأكيد والسعر', desc: 'نرسل لك التوفر والسعر ووقت التسليم المتوقع.' },
-  { title: 'التوصيل', desc: 'يصل الطلب إلى عنوانك داخل مديريات عدن.' },
+  { title: 'أرسل استفسارًا', desc: 'اذكر المديرية والغرض العام، دون وصفة أو تفاصيل صحية.' },
+  { title: 'مراجعة صيدلانية', desc: 'يتحقق الفريق من الصنف وتوفره ويحدد الخطوة التالية.' },
+  { title: 'تأكيد الخدمة', desc: 'يؤكد الفريق التغطية والسعر والرسوم والمدة قبل تثبيت الطلب.' },
+  { title: 'التوصيل', desc: 'يُنسّق التوصيل بعد الموافقة على التفاصيل.' },
 ]
 
 export const Route = createFileRoute('/delivery/aden')({
@@ -81,31 +68,6 @@ export const Route = createFileRoute('/delivery/aden')({
             addressLocality: 'عدن',
             addressCountry: 'YE',
           },
-          areaServed: DISTRICTS.map((d) => ({
-            '@type': 'AdministrativeArea',
-            name: `${d.name} — عدن`,
-          })),
-          openingHoursSpecification: [
-            {
-              '@type': 'OpeningHoursSpecification',
-              dayOfWeek: [
-                'Saturday',
-                'Sunday',
-                'Monday',
-                'Tuesday',
-                'Wednesday',
-                'Thursday',
-              ],
-              opens: '08:00',
-              closes: '23:00',
-            },
-            {
-              '@type': 'OpeningHoursSpecification',
-              dayOfWeek: 'Friday',
-              opens: '16:00',
-              closes: '23:00',
-            },
-          ],
           hasMap: PHARMACY.mapsUrl,
           makesOffer: {
             '@type': 'Offer',
@@ -114,10 +76,9 @@ export const Route = createFileRoute('/delivery/aden')({
               name: 'توصيل الأدوية داخل عدن',
               serviceType: 'Medication delivery',
               provider: { '@type': 'Pharmacy', name: PHARMACY.nameAr },
-              areaServed: DISTRICTS.map((d) => `${d.name} — عدن`),
             },
             description:
-              'توصيل خلال 30–60 دقيقة، استقبال الطلبات حتى 2 فجراً، ورسوم التوصيل حسب تسعيرة منصة توصيل عدن.',
+              'يُراجع التوصيل لكل طلب وتؤكَّد التغطية والرسوم والمدة قبل الإرسال.',
           },
         }),
       },
@@ -147,8 +108,7 @@ function AdenDeliveryPage() {
         </p>
         <h1 className="text-fluid-title font-black text-gray-900">توصيل الأدوية في عدن</h1>
         <p className="mx-auto mt-3 max-w-2xl text-sm leading-7 text-gray-600">
-          صيدلية المصلي في كريتر توصّل الأدوية والمستلزمات الصحية إلى منزلك في عدن، مع مراجعة
-          صيدلانية لكل طلب قبل الصرف. أرسل صورة الوصفة أو اسم الدواء وسنتكفّل بالباقي.
+          استفسر من صيدلية المصلي عن التوصيل داخل عدن. يؤكّد الفريق التغطية والتوفّر وتفاصيل الخدمة لكل طلب.
         </p>
         <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
           <a
@@ -157,7 +117,7 @@ function AdenDeliveryPage() {
             rel="noreferrer"
             className="press-scale inline-flex items-center gap-2 rounded-xl bg-green-600 px-5 py-2.5 text-sm font-semibold text-white shadow-md"
           >
-            <MessageCircle className="h-4 w-4" aria-hidden /> اطلب عبر واتساب
+            <MessageCircle className="h-4 w-4" aria-hidden /> استفسار عام عبر واتساب
           </a>
           <Link
             to="/request"
@@ -184,7 +144,7 @@ function AdenDeliveryPage() {
       </section>
 
       <section className="mt-10">
-        <h2 className="mb-4 text-lg font-bold text-gray-900">المديريات التي نغطيها</h2>
+        <h2 className="mb-4 text-lg font-bold text-gray-900">مديريات عدن التي يمكنك الاستفسار عنها</h2>
         <Stagger className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           {DISTRICTS.map((d) => (
             <RevealItem key={d.name}>
@@ -193,7 +153,7 @@ function AdenDeliveryPage() {
                   <MapPin className="h-4 w-4 text-primary" aria-hidden />
                   {d.name}
                 </span>
-                <span className="text-xs text-gray-600">{d.note}</span>
+                <span className="text-xs text-gray-600">تُؤكَّد التغطية مع الفريق</span>
               </div>
             </RevealItem>
           ))}
@@ -262,18 +222,10 @@ function AdenDeliveryPage() {
         <h2 className="mb-4 text-lg font-bold text-gray-900">الرسوم وأوقات التوصيل</h2>
         <div className="glass-card space-y-3 p-5 text-sm leading-7 text-gray-600">
           <p>
-            يصل الطلب عادةً خلال <strong className="text-gray-900">30 دقيقة إلى ساعة</strong> داخل
-            مديريات عدن، ويُؤكَّد الوقت لكل طلب. ساعات فتح المحل أعلاه تختلف عن آخر وقت لاستقبال
-            طلبات التوصيل: <strong className="text-gray-900">{ADEN_DELIVERY.serviceCutoff}</strong>.
+            يُراجع التوصيل لكل طلب حسب المديرية، ولا تعني ساعات الفرع أن خدمة التوصيل متاحة في الوقت نفسه.
           </p>
           <p>
-            التوصيل يتم عبر <strong className="text-gray-900">منصة توصيل عدن</strong>، ورسوم
-            المشوار تُحتسب حسب تسعيرة المنصة والمسافة إلى عنوانك. نبلغك بالمبلغ النهائي مع سعر
-            الدواء عند تأكيد الطلب قبل الإرسال — بدون رسوم مخفية.
-          </p>
-          <p>
-            الأدوية التي تحتاج وصفة لا تُصرف إلا بعد مراجعة الصيدلي للوصفة، وأدوية التبريد تُنقل
-            في عبوة مبرّدة.
+            إذا كان الصنف يحتاج تبريدًا، يتحقق الصيدلي من ملاءمة النقل قبل تأكيد التوصيل.
           </p>
         </div>
       </section>
