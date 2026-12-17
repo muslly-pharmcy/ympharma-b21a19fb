@@ -36,7 +36,7 @@ function ContactPage() {
         <p className="text-gray-600">نحن هنا لخدمتك — تواصل معنا في أي وقت.</p>
       </header>
 
-      <section className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+      <section id="contact-options" aria-label="خيارات التواصل مع الصيدلية" className="grid scroll-mt-24 gap-4 md:grid-cols-2 lg:grid-cols-4">
         {cards.map(({ icon: Icon, title, value, href, color }) => (
           <a key={title} href={href} target={href.startsWith('http') ? '_blank' : undefined} rel="noreferrer"
              className="p-5 rounded-2xl border border-gray-200 bg-white hover:shadow-md hover:border-primary/30 transition text-right">

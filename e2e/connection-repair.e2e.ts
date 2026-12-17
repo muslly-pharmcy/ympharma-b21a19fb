@@ -173,3 +173,21 @@ test('the administration directory does not expose internal tiles to a guest', a
   await expect(page.getByRole('heading', { name: 'دليل أدوات الإدارة' })).toHaveCount(0)
   await expect(page.getByRole('link', { name: /مفتش الأدوية/ })).toHaveCount(0)
 })
+
+test('a product inquiry opens the pharmacy chat directly and offers direct contact if WhatsApp fails', async ({ page }) => {
+  const product = '/product/dddddddd-dddd-4ddd-8ddd-dddddddddddd'
+  let opened: URL | undefined
+  await page.route('https://wa.me/**', async (route) => {
+    opened = new URL(route.request().url())
+    await route.fulfill({ status: 200, body: 'Synthetic handoff; no message sent', contentType: 'text/plain' })
+  })
+  await page.goto(product)
+  await page.getByRole('link', { name: /اسأل عن السعر والتوفر.*صنف استفسار اصطناعي/ }).click()
+  await expect(page).toHaveURL(/^https:\/\/wa\.me\//)
+  expect(opened?.pathname).toBe('/967782878280')
+  expect(opened?.searchParams.get('text')).toContain('صنف استفسار اصطناعي')
+  await page.goto(product)
+  await page.getByRole('link', { name: 'لم يفتح واتساب؟ تواصل بطريقة أخرى' }).click()
+  await expect(page).toHaveURL(/\/contact#contact-options$/)
+  await expect(page.getByRole('region', { name: 'خيارات التواصل مع الصيدلية' })).toBeVisible()
+})
