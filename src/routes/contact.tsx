@@ -47,6 +47,17 @@ function ContactPage() {
         ))}
       </section>
 
+      <section id="insurance-access" aria-labelledby="insurance-access-title" className="scroll-mt-24 rounded-2xl border border-primary/15 bg-primary/5 p-5 text-right md:p-6">
+        <h2 id="insurance-access-title" className="text-lg font-bold text-foreground">معلومات خدمة التأمين</h2>
+        <p className="mt-2 text-sm leading-7 text-muted-foreground">
+          يمكنك معرفة طريقة الانضمام لدى فريق الصيدلية في زيارتك المعتادة. الخدمة اختيارية،
+          وتفعيل الحساب من الموقع غير متاح حاليًا.
+        </p>
+        <p className="mt-2 text-sm leading-7 text-muted-foreground">
+          لا ترسل رقم بطاقة التأمين أو صورها أو قائمة أدويتك عبر هذا القسم. سجل الصرف شخصي ولا يظهر للزوار.
+        </p>
+      </section>
+
       <section className="grid md:grid-cols-2 gap-6">
         <div className="p-6 rounded-2xl bg-primary/5 border border-primary/10">
           <h2 className="font-bold text-gray-900 mb-4 flex items-center gap-2"><Clock className="w-5 h-5 text-primary" />ساعات العمل</h2>

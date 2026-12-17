@@ -1,0 +1,37 @@
+name: Isolated insurance dispensing RLS
+on:
+  pull_request:
+    paths:
+      - 'docs/deployment/iss-private-dispensing-isolated-candidate.sql'
+      - 'scripts/sql/iss-private-dispense-acceptance.sql'
+      - '.github/workflows/iss-private-dispensing-rls.yml'
+permissions:
+  contents: read
+jobs:
+  isolated:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: musally_insurance_synthetic
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: synthetic-ci-only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U postgres -d musally_insurance_synthetic"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=15
+    env:
+      PGPASSWORD: synthetic-ci-only
+      PGHOST: 127.0.0.1
+      PGPORT: '5432'
+      PGUSER: postgres
+      PGDATABASE: musally_insurance_synthetic
+    steps:
+      - uses: actions/checkout@v4
+      - name: Assert synthetic insurance staff and branch boundaries
+        run: psql -X -v ON_ERROR_STOP=1 -f scripts/sql/iss-private-dispense-acceptance.sql
