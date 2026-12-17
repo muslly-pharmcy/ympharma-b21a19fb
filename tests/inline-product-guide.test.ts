@@ -22,6 +22,13 @@ describe('inline source-bound product guide', () => {
     expect(panel).toContain('عدم عرض تداخلات هنا لا يعني عدم وجودها')
     expect(panel).not.toMatch(/useAI\(|sendMessage\(|textarea/)
   })
+  it('does not display empty topic buttons or fetch clinical content for a safety-review candidate', () => {
+    const panel = read('../src/components/store/ProductAiGuide.tsx')
+    const server = read('../src/lib/ai/gemini-product-descriptions.functions.ts')
+    expect(panel).toContain('data && !safetyReview &&')
+    expect(panel).toContain('enabled: canMatch && !safetyReview')
+    expect(server).toContain('if (guideSafetyReview(productId)) return null')
+  })
   it('adds the same no-prefetch guide link to the home, shop and search cards', () => {
     for (const file of ['../src/components/store/ProductCard.tsx', '../src/routes/shop.tsx', '../src/routes/search.tsx']) {
       expect(read(file)).toContain('<ProductGuideLink ')

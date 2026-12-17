@@ -6,6 +6,8 @@ import { BookOpen, Loader2, RefreshCw } from 'lucide-react'
 import { getProductAiGuide } from '@/lib/ai/gemini-product-descriptions.functions'
 import { PRODUCT_GUIDE_ANCHOR } from '@/lib/ai/product-guide-anchor'
 
+import { guideSafetyReview } from '@/lib/ai/product-guide-safety-review'
+
 const TOPICS = [
   { key: 'overview', label: 'ملخّص الصنف' },
   { key: 'ingredients', label: 'المادة الفعالة' },
@@ -25,12 +27,13 @@ interface Props {
 
 export function ProductAiGuide({ productId, canMatch, showReviewNotice }: Props) {
   const region = useId()
+  const safetyReview = guideSafetyReview(productId)
   const [topic, setTopic] = useState<Topic>('overview')
   const fn = useServerFn(getProductAiGuide)
   const { data, isLoading, isError, isFetching, refetch } = useQuery({
     queryKey: ['storefront', 'product', productId, 'reviewed-medication-guide'],
     queryFn: () => fn({ data: { productId } }),
-    enabled: canMatch,
+    enabled: canMatch && !safetyReview,
     staleTime: 10 * 60_000,
   })
 
@@ -47,7 +50,7 @@ export function ProductAiGuide({ productId, canMatch, showReviewNotice }: Props)
         </h2>
         <p className="text-xs leading-6 text-muted-foreground">المادة الفعالة والاستخدامات والتداخلات، من نشرة مطابقة راجعها الصيدلي. هذا شرح عام وليس توصية علاجية شخصية.</p>
       </header>
-      <div className="flex flex-wrap gap-2" role="group" aria-label="اختر موضوع الشرح">
+      {data && !safetyReview && <div className="flex flex-wrap gap-2" role="group" aria-label="اختر موضوع الشرح">
         {TOPICS.map(({ key, label }) => (
           <button
             key={key}
@@ -60,10 +63,16 @@ export function ProductAiGuide({ productId, canMatch, showReviewNotice }: Props)
             {label}
           </button>
         ))}
-      </div>
+      </div>}
       <div id={region + '-answer'} aria-live="polite" className="space-y-2 rounded-xl border border-border bg-background p-3 text-sm leading-7">
-        {!canMatch ? (
-          <p>لم تكتمل بيانات مطابقة نشرة هذا الصنف، أو أنه ليس مستحضرًا دوائيًا. لا نعرض جرعات أو تداخلات غير موثقة.</p>
+        {safetyReview ? (
+          <div role="status" className="space-y-2">
+            <p className="font-semibold">العبوة تحتاج تحققًا من الصيدلي</p>
+            <p>{safetyReview.message}</p>
+            <a href={safetyReview.noticeUrl} className="font-semibold text-primary underline" target="_blank" rel="noopener noreferrer">تعميم هيئة الأدوية اليمنية</a>
+          </div>
+        ) : !canMatch ? (
+          <p>{showReviewNotice ? 'بيانات العبوة غير مكتملة، لذلك لم نستطع مطابقة هذا الصنف مع نشرة مراجعة. لا نعرض جرعات أو تداخلات غير موثقة.' : 'لا يوجد دليل دوائي مراجع لهذه البطاقة. يمكنك سؤال الصيدلي عن الصنف.'}</p>
         ) : isLoading ? (
           <p role="status" className="flex items-center gap-2 text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> أتحقق من الدليل المراجع…</p>
         ) : isError ? (
@@ -116,7 +125,7 @@ export function ProductAiGuide({ productId, canMatch, showReviewNotice }: Props)
           </>
         )}
       </div>
-      {showReviewNotice && !data && <p className="text-xs leading-6 text-muted-foreground">راجع الصيدلي قبل استعمال هذا الدواء.</p>}
+      {showReviewNotice && !data && !safetyReview && <p className="text-xs leading-6 text-muted-foreground">راجع الصيدلي قبل استعمال هذا الدواء.</p>}
       <Link to="/contact" className="inline-flex min-h-11 items-center font-semibold text-primary underline">تواصل مع الصيدلي</Link>
     </section>
   )
