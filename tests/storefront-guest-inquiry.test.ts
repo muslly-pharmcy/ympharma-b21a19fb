@@ -89,7 +89,9 @@ describe('prescription products remain inquiry-only, not inquiry-blocked', () =>
     )
     expect(html).toContain('اسأل عن السعر والتوفر عبر واتساب')
     expect(html).toContain(encodeURIComponent('دواء يحتاج وصفة'))
-    expect(html).toContain('target="_blank"')
+    expect(html).not.toContain('target="_blank"')
+    expect(html).toContain('href="/contact#contact-options"')
+    expect(html).toContain(PHARMACY.whatsappUrl + '?text=')
     expect(html).not.toMatch(/\/auth|\/checkout|address|phone|patient/i)
   })
 

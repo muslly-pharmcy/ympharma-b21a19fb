@@ -1,4 +1,3 @@
-import { Link } from '@tanstack/react-router'
 import { MessageCircle } from 'lucide-react'
 import { guestInquiryUrl } from '@/lib/guest-inquiry'
 
@@ -14,9 +13,9 @@ export function ProductInquiryLink({ productName }: { productName: string }) {
       <MessageCircle aria-hidden="true" className="h-4 w-4 shrink-0" />
       اسأل عن السعر والتوفر عبر واتساب
     </a>
-    <Link to="/contact" hash="contact-options" className="flex min-h-9 items-center justify-center text-center text-xs font-medium text-foreground underline underline-offset-2">
+    <a href="/contact#contact-options" className="flex min-h-9 items-center justify-center text-center text-xs font-medium text-foreground underline underline-offset-2">
       لم يفتح واتساب؟ تواصل بطريقة أخرى
-    </Link>
+    </a>
     </div>
   )
 }
