@@ -72,7 +72,7 @@ export function ProductCard({ product, index = 0, featured = false }: ProductCar
       whileHover={{ y: -6 }}
       transition={{ type: 'spring', stiffness: 300, damping: 22 }}
       dir="rtl"
-      className={`group relative isolate flex flex-col overflow-hidden rounded-3xl border border-white/30 bg-white/80 shadow-2xl backdrop-blur-xl dark:bg-slate-900/80 ${
+      className={`group relative isolate flex flex-col overflow-hidden rounded-3xl border border-white/30 bg-white/80 shadow-md dark:bg-slate-900/80 md:shadow-2xl md:backdrop-blur-xl ${
         featured ? 'sm:col-span-2' : ''
       }`}
     >
