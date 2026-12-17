@@ -81,10 +81,7 @@ export const searchAdenDirectory = createServerFn({ method: 'GET' })
     }
 
     const { data: rows, error } = await q
-    if (error) {
-      console.error('[searchAdenDirectory]', error)
-      return []
-    }
+    if (error) throw new Error('تعذّرت قراءة السجلات المحلية للدليل.')
     return (rows ?? []) as unknown as DirectoryDoctor[]
   })
 
@@ -114,10 +111,7 @@ export const findSuppliersByCompany = createServerFn({ method: 'GET' })
     }
 
     const { data: rows, error } = await q
-    if (error) {
-      console.error('[findSuppliersByCompany]', error)
-      return []
-    }
+    if (error) throw new Error('تعذّرت قراءة السجلات المحلية للدليل.')
     return (rows ?? []) as unknown as DirectorySupplier[]
   })
 
@@ -146,9 +140,6 @@ export const listProductsByAgent = createServerFn({ method: 'GET' })
       .order('name_ar')
       .limit(data.limit ?? 50)
 
-    if (error) {
-      console.error('[listProductsByAgent]', error)
-      return []
-    }
+    if (error) throw new Error('تعذّرت قراءة السجلات المحلية للدليل.')
     return (rows ?? []) as unknown as SbdmaProduct[]
   })
