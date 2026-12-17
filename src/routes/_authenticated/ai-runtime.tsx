@@ -1,4 +1,4 @@
-import { createFileRoute, useRouter } from '@tanstack/react-router'
+import { createFileRoute, Link, useRouter } from '@tanstack/react-router'
 import { useQuery, useMutation } from '@tanstack/react-query'
 import { useServerFn } from '@tanstack/react-start'
 import { useId, useRef, useState, useSyncExternalStore } from 'react'
@@ -19,6 +19,12 @@ export const Route = createFileRoute('/_authenticated/ai-runtime')({
   notFoundComponent: () => <div className="p-6">غير موجود</div>,
 })
 
+const specialistTrial: Record<string, string> = {
+  pharmacy_assistant: 'ابحث عن بروفينال ٤٠٠',
+  inventory_analyst: 'اعرض الأصناف منخفضة الرصيد والقريبة من انتهاء الصلاحية ضمن النطاق المصرح. اذكر الفرع ومصدر الرصيد ووقت القياس إن كانت مثبتة، ولا تنشئ أي طلب شراء.',
+  executive_assistant: 'اعرض ملخص التشغيل المتاح. حدّد الفترة ومصدر كل مؤشر، واذكر البيانات الناقصة بوضوح بدل عرضها كصفر.',
+}
+
 function AiRuntimePage() {
   const router = useRouter()
   const agentsQ = useQuery({ queryKey: ['air', 'agents'], queryFn: () => listAgents() })
@@ -36,7 +42,7 @@ function AiRuntimePage() {
   const [projectDraft, setProjectDraft] = useState<ProjectSkillDraft | null>(null)
   const recentFailures = useRef(new Map<string, number>())
 
-  const currentKey = selected || agents[0]?.key || ''
+  const currentKey = agents.some((agent) => agent.key === selected) ? selected : (agents[0]?.key ?? '')
   const current = agents.find((a) => a.key === currentKey)
   const usesProductSearch = current?.allowed_tools.includes('search_products')
 
@@ -51,7 +57,8 @@ function AiRuntimePage() {
       } else if (usesProductSearch && directLookup) {
         toolInputs.search_products = { query: directLookup[1]!.trim(), publicOnly: true }
       }
-      return invoke({ data: { agentKey: currentKey, input, toolInputs } })
+      if (!current || !input.trim()) throw new Error('اختر وكيلًا متاحًا واكتب سؤالًا.')
+      return invoke({ data: { agentKey: currentKey, input: input.trim(), toolInputs } })
     },
     onError: () => {
       const count = (recentFailures.current.get(currentKey) ?? 0) + 1
@@ -71,6 +78,16 @@ function AiRuntimePage() {
       router.invalidate()
     },
   })
+
+  function selectAgent(key: string, trial = '') {
+    if (mut.isPending) return
+    setSelected(key)
+    setInput(trial)
+    setProductQuery('')
+    setPublicProductSearch(false)
+    setSkillProposal(null)
+    mut.reset()
+  }
 
   return (
     <div dir="rtl" className="min-h-screen bg-gradient-to-br from-slate-950 via-slate-900 to-slate-950 text-slate-100 p-6 space-y-6">
@@ -92,6 +109,21 @@ function AiRuntimePage() {
               <p>المهارات: {role.skills.join('، ')}</p>
               {role.missingTools.length > 0 && <p>أدوات غير ظاهرة في السجل: {role.missingTools.join('، ')}</p>}
               <p className="text-slate-300">{role.openGate}</p>
+              {role.key !== 'customer_agent' && role.registered && role.missingTools.length === 0 && (
+                <a href="#agent-run" className="inline-flex min-h-11 items-center rounded-lg border border-emerald-400/35 px-3 text-emerald-200"
+                  aria-disabled={mut.isPending}
+                  onClick={(event) => {
+                    if (mut.isPending) { event.preventDefault(); return }
+                    selectAgent(role.key, specialistTrial[role.key])
+                  }}>
+                  جهّز تجربة لهذا الوكيل
+                </a>
+              )}
+              {role.key === 'customer_agent' && (
+                <Link to="/request" className="inline-flex min-h-11 items-center rounded-lg border border-white/20 px-3 text-slate-100">
+                  افتح نموذج التواصل مع فريق الصيدلية
+                </Link>
+              )}
             </article>
           ))}
         </section>
@@ -99,14 +131,15 @@ function AiRuntimePage() {
       {agentsQ.isSuccess && <ProjectSkillCreator draft={projectDraft} onDraft={setProjectDraft} />}
 
       <section className="grid lg:grid-cols-2 gap-6">
-        <div className="rounded-2xl bg-white/5 backdrop-blur border border-white/10 p-5 space-y-4">
+        <div id="agent-run" className="scroll-mt-24 rounded-2xl bg-white/5 backdrop-blur border border-white/10 p-5 space-y-4">
           <h2 className="text-lg font-semibold">تشغيل وكيل</h2>
 
           <label className="block space-y-2">
             <span className="text-sm text-slate-300">الوكيل</span>
             <select
               value={currentKey}
-              onChange={(e) => { setSelected(e.target.value); setSkillProposal(null) }}
+              disabled={mut.isPending || agents.length === 0}
+              onChange={(e) => selectAgent(e.target.value)}
               className="w-full rounded-lg bg-slate-800/70 border border-white/10 px-3 py-2"
             >
               {agents.map((a) => (
@@ -181,7 +214,7 @@ function AiRuntimePage() {
 
           <button
             onClick={() => mut.mutate()}
-            disabled={!currentKey || !input.trim() || mut.isPending}
+            disabled={!current || !input.trim() || mut.isPending}
             className="w-full rounded-lg bg-emerald-500 hover:bg-emerald-400 disabled:opacity-40 text-slate-950 font-semibold py-2.5 transition"
           >
             {mut.isPending ? 'جارٍ التشغيل...' : 'تشغيل الوكيل'}
@@ -208,7 +241,9 @@ function AiRuntimePage() {
         <div className="rounded-2xl bg-white/5 backdrop-blur border border-white/10 p-5 space-y-3">
           <h2 className="text-lg font-semibold">آخر التشغيلات</h2>
           <div className="max-h-[600px] overflow-y-auto space-y-2">
-            {runs.length === 0 && <p className="text-sm text-slate-400">لا توجد تشغيلات بعد</p>}
+            {runsQ.isPending && <p role="status" className="text-sm text-slate-400">جارٍ قراءة سجل التشغيلات…</p>}
+            {runsQ.isError && <p role="alert" className="text-sm text-amber-300">تعذرت قراءة سجل التشغيلات. لا يعني ذلك أن السجل فارغ.</p>}
+            {runsQ.isSuccess && runs.length === 0 && <p className="text-sm text-slate-400">لا توجد تشغيلات بعد</p>}
             {runs.map((r) => (
               <details key={r.id} className="rounded-lg bg-slate-800/40 border border-white/5 p-3">
                 <summary className="cursor-pointer flex items-center justify-between text-sm">
