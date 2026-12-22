@@ -5,6 +5,7 @@ import { listCart } from '@/lib/cart.functions'
 import { buildCheckoutInquiryNames } from '@/lib/checkout-policy'
 import { useAuth } from '@/context/AuthContext'
 import { MAX_INQUIRY_NAMES, guestInquiryUrl } from '@/lib/guest-inquiry'
+import { PharmacyHoldPanel } from '@/components/store/PharmacyHoldPanel'
 
 export const Route = createFileRoute('/_authenticated/checkout')({
   head: () => ({
@@ -58,6 +59,7 @@ function CheckoutPage() {
         <Link to="/cart" className="inline-flex min-h-11 items-center font-semibold text-primary underline">العودة إلى السلة</Link>
       </div>
       <p className="text-xs text-muted-foreground">يفتح واتساب مسودة بأسماء الأصناف فقط؛ لا تُرسل الرسالة تلقائيًا.</p>
+      {user && <PharmacyHoldPanel key={user.id} userId={user.id} rows={cart} cartReady={ready} />}
     </main>
   )
 }

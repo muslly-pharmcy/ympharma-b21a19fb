@@ -7,6 +7,9 @@ import { useServerFn } from '@tanstack/react-start'
 import { ShoppingCart, Trash2, Plus, Minus, Lock } from 'lucide-react'
 import { listCart, removeFromCart, setCartQuantity } from '@/lib/cart.functions'
 import { CartSafetyPanel } from '@/components/store/CartSafetyPanel'
+import { buildCheckoutInquiryNames } from '@/lib/checkout-policy'
+import { MAX_INQUIRY_NAMES } from '@/lib/guest-inquiry'
+import { buildHoldItems } from '@/lib/store/pharmacy-hold'
 import {
   EmptyState,
   ErrorState,
@@ -87,9 +90,8 @@ function AccountCart({ userId }: { userId: string }) {
   })
 
   const hasRestricted = items.some((it) => it.product?.requires_prescription)
-  const canInquire =
-    items.length > 0 &&
-    items.every((it) => it.product?.requires_prescription === false && it.product.name_ar?.trim())
+  const canInquire = buildCheckoutInquiryNames(items, MAX_INQUIRY_NAMES) !== null
+  const canHold = buildHoldItems(items) !== null
 
   return (
     <div
@@ -243,6 +245,15 @@ function AccountCart({ userId }: { userId: string }) {
                 <p className="text-sm text-muted-foreground">
                   راجع الأصناف قبل متابعة الاستفسار.
                 </p>
+              )}
+              {canHold && (
+                <Link
+                  to="/checkout"
+                  hash="pharmacy-hold"
+                  className="inline-flex min-h-11 w-full items-center justify-center rounded-xl border border-primary px-4 py-3 text-sm font-semibold text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:w-auto"
+                >
+                  حجز مؤقت من مخزون الصيدلية
+                </Link>
               )}
             </div>
           </div>
