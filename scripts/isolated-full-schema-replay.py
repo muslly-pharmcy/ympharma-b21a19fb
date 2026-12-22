@@ -105,7 +105,8 @@ if not files or any(not re.fullmatch(r"[0-9]{14}_[a-zA-Z0-9_-]+\.sql", p.name) f
     raise SystemExit("Unexpected migration inventory")
 candidates = [ROOT / "scripts/sql" / name for name in (
     "ocr-tenant-transaction-candidate.sql", "ocr-tenant-lifecycle-candidate.sql",
-    "sbdma-price-review-candidate.sql", "sbdma-price-preview-candidate.sql")]
+    "sbdma-price-review-candidate.sql", "sbdma-price-preview-candidate.sql",
+    "privileged-registry-repair-candidate.sql", "privileged-grant-event-audit-candidate.sql")]
 for path in files + candidates:
     if not path.is_file() or path.is_symlink():
         raise SystemExit("Unexpected migration file")
@@ -173,6 +174,79 @@ security_result = sql_query("""SELECT
   AND has_function_privilege('service_role', 'public.ack_staff_alert(uuid)', 'EXECUTE')""")
 if security_result != "t":
     raise SystemExit("Organization creation / internal alert access contract failed")
+# Each condition mirrors the existing security-grants regression tests. Unlike
+# the ordinary Vitest run, this path must have the real migrated, isolated DB.
+registry_checks = sql_query("""WITH
+  grants AS (
+    SELECT r.function_signature, g.anon_can_execute, g.authenticated_can_execute,
+           g.is_security_definer, g.search_path_locked
+    FROM public.privileged_definer_functions r
+    LEFT JOIN public.v_privileged_definer_grants g USING (function_signature)
+  ), helpers AS (
+    SELECT * FROM public.v_privileged_definer_grants
+    WHERE function_signature IN ('public.hc_doctors_protect_self_update()',
+                                 'public.profiles_protect_self_update()')
+  ), defs AS (
+    SELECT pg_get_functiondef('public.hc_doctors_protect_self_update()'::regprocedure) hc,
+           pg_get_functiondef('public.profiles_protect_self_update()'::regprocedure) pr
+  )
+SELECT json_build_object(
+  'registry_nonempty', EXISTS(SELECT 1 FROM grants),
+  'registry_complete', NOT EXISTS(SELECT 1 FROM grants WHERE is_security_definer IS DISTINCT FROM true),
+  'no_anon_execute', NOT EXISTS(SELECT 1 FROM grants WHERE anon_can_execute IS DISTINCT FROM false),
+  'helpers_no_external_execute', (SELECT count(*)=2 FROM helpers)
+    AND NOT EXISTS(SELECT 1 FROM helpers WHERE anon_can_execute OR authenticated_can_execute),
+  'search_path_locked', NOT EXISTS(SELECT 1 FROM grants WHERE search_path_locked IS DISTINCT FROM true),
+  'doctor_trigger', EXISTS(SELECT 1 FROM pg_trigger WHERE tgrelid='public.hc_doctors'::regclass
+      AND tgname='trg_hc_doctors_protect_self_update' AND NOT tgisinternal),
+  'profile_trigger', EXISTS(SELECT 1 FROM pg_trigger WHERE tgrelid='public.profiles'::regclass
+      AND tgname='trg_profiles_protect_self_update' AND NOT tgisinternal),
+  'audit_source_contract', (SELECT strpos(hc,'action, resource_type, resource_id, payload') > 0
+      AND strpos(hc,'self_update_reverted') > 0
+      AND strpos(pr,'self_update_reverted') > 0 AND strpos(pr,'staff_alerts') > 0 FROM defs),
+  'grant_event_trigger_enabled', EXISTS(SELECT 1 FROM pg_event_trigger
+      WHERE evtname='trg_audit_privileged_grants' AND evtenabled::text IN ('O','A','R'))
+)""", stage="privileged_registry_contract")
+registry_result = json.loads(registry_checks)
+print(json.dumps({"isolated_db_security_checks": registry_result}), flush=True)
+if len(registry_result) != 9 or not all(value is True for value in registry_result.values()):
+    raise SystemExit("Full-schema privileged registry security contract failed")
+
+# Exercise the audit handler only inside the disconnected disposable database.
+# Every ACL and audit row from this smoke test is rolled back. Assertions fail
+# if actual migrated audit/alert constraints prevent recording the operations.
+acl_smoke = sql_query("""BEGIN;
+DO $fixture$
+DECLARE prior_events bigint; prior_alerts bigint;
+BEGIN
+  IF has_function_privilege('anon','public.approve_classification(uuid,jsonb)','EXECUTE') THEN
+    RAISE EXCEPTION 'Fixture requires an initially protected function';
+  END IF;
+  SELECT count(*) INTO prior_events FROM public.audit_events
+    WHERE action='privileged_grant_change'
+      AND payload->>'signature'='public.approve_classification(uuid, jsonb)';
+  SELECT count(*) INTO prior_alerts FROM public.staff_alerts
+    WHERE kind='privileged_grant_change'
+      AND entity_id='public.approve_classification(uuid, jsonb)'
+      AND channels=ARRAY['dashboard']::text[] AND whatsapp_status='skipped';
+  GRANT EXECUTE ON FUNCTION public.approve_classification(uuid,jsonb) TO anon;
+  REVOKE EXECUTE ON FUNCTION public.approve_classification(uuid,jsonb) FROM anon;
+  IF has_function_privilege('anon','public.approve_classification(uuid,jsonb)','EXECUTE')
+     OR (SELECT count(*) FROM public.audit_events WHERE action='privileged_grant_change'
+       AND payload->>'signature'='public.approve_classification(uuid, jsonb)') <> prior_events + 2
+     OR (SELECT count(*) FROM public.staff_alerts WHERE kind='privileged_grant_change'
+       AND entity_id='public.approve_classification(uuid, jsonb)'
+       AND channels=ARRAY['dashboard']::text[] AND whatsapp_status='skipped') <> prior_alerts + 2
+     OR EXISTS(SELECT 1 FROM public.privileged_grant_statement_snapshot) THEN
+    RAISE EXCEPTION 'Grant audit fixture invariant failed';
+  END IF;
+END;
+$fixture$;
+SELECT 'PASS: two audit events and dashboard alerts; ACL restored';
+ROLLBACK;""", stage="privileged_grant_event_smoke")
+if acl_smoke != "PASS: two audit events and dashboard alerts; ACL restored":
+    raise SystemExit("Grant audit smoke result missing")
+print(acl_smoke, flush=True)
 print(json.dumps({"status":"PASS","historical_migrations":len(files),"candidate_files":len(candidates),
                   "scope":"full repository migration replay plus schema/ACL contract only",
                   "production_writes":0,"functional_http_e2e":False}), flush=True)

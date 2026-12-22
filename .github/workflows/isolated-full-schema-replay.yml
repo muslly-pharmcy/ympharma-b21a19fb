@@ -5,6 +5,8 @@ on:
       - 'supabase/migrations/**'
       - 'scripts/sql/ocr-tenant-*'
       - 'scripts/sql/sbdma-price-*'
+      - 'scripts/sql/privileged-registry-*'
+      - 'scripts/sql/privileged-grant-event-*'
       - 'scripts/isolated-full-schema-replay.py'
       - '.github/workflows/isolated-full-schema-replay.yml'
   workflow_dispatch:

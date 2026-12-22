@@ -160,7 +160,7 @@
   "overrides": {
     "@modelcontextprotocol/sdk": "1.32.1",
     "uuid": "11.1.1",
-    "htmlparser2": "^10.1.0",
+    "htmlparser2": "12.0.0",
     "esbuild": "^0.28.1",
     "body-parser": "2.4.0",
     "fast-uri": "3.1.9",
@@ -168,7 +168,7 @@
     "launch-editor": "2.14.2",
     "undici": "7.30.1",
     "@hono/node-server": "2.1.6",
-    "hono": "4.13.16",
+    "hono": "4.13.26",
     "qs": "6.16.1",
     "seroval": "1.6.11",
     "rimraf": "6.1.4",
@@ -177,10 +177,11 @@
     "tar": "8.0.2",
     "ws": "8.23.0",
     "parse5": "8.1.1",
-    "plist": "5.0.1"
+    "plist": "5.0.1",
+    "domutils": "4.1.0"
   },
   "resolutions": {
-    "htmlparser2": "^10.1.0"
+    "htmlparser2": "12.0.0"
   },
   "pnpm": {
     "overrides": {
