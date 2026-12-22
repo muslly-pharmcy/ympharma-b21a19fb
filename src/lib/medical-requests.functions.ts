@@ -14,67 +14,48 @@ export const submitMedicalRequest = createServerFn({ method: 'POST' })
     const { getPublicSupabase } = await import('./supabase-public.server')
     const supabase = getPublicSupabase()
 
-    const { data: row, error } = await supabase
+    // The anonymous writer may insert a new record but must not read records.
+    const id = crypto.randomUUID()
+    const { error } = await supabase
       .from('medical_requests')
       .insert({
+        id,
+        status: 'new',
         full_name: data.full_name,
         phone: data.phone,
         request_type: data.request_type,
         note: data.note && data.note.length > 0 ? data.note : null,
       })
-      .select('id, created_at')
-      .single()
 
     if (error) {
-      console.error('[submitMedicalRequest]', error)
+      console.error('[submitMedicalRequest] insert failed')
       throw new Error('تعذر إرسال الطلب. حاول مرة أخرى.')
     }
 
-    // Best-effort email notification via transactional_emails queue.
-    try {
-      const { supabaseAdmin } = await import('@/integrations/supabase/client.server')
-      await supabaseAdmin.rpc('enqueue_email', {
-        queue_name: 'transactional_emails',
-        payload: {
-          to: process.env.PHARMACY_INBOX_EMAIL ?? 'info@muslly.com',
-          subject: `طلب جديد — ${data.request_type} — ${data.full_name}`,
-          html: `<div dir="rtl" style="font-family:system-ui;line-height:1.7">
-            <h2>طلب جديد من موقع صيدلية المصلي</h2>
-            <p><b>الاسم:</b> ${escapeHtml(data.full_name)}</p>
-            <p><b>الهاتف:</b> ${escapeHtml(data.phone)}</p>
-            <p><b>نوع الطلب:</b> ${escapeHtml(data.request_type)}</p>
-            <p><b>ملاحظات:</b><br/>${escapeHtml(data.note ?? '—')}</p>
-          </div>`,
-          template_name: 'medical_request',
-        },
-      })
-    } catch (err) {
-      console.warn('[submitMedicalRequest] email enqueue skipped', err)
+    // Staff notification is separate from durable request storage.
+    // Require an explicitly configured, reviewed inbox. No contact details or notes
+    // leave the protected record; CRM export stays off for this request path.
+    const inbox = process.env.PHARMACY_INBOX_EMAIL?.trim()
+    if (inbox) {
+      try {
+        const { supabaseAdmin } = await import('@/integrations/supabase/client.server')
+        const { error: notifyError } = await supabaseAdmin.rpc('enqueue_email', {
+          queue_name: 'transactional_emails',
+          payload: {
+            to: inbox,
+            subject: 'طلب جديد من موقع صيدلية المصلي',
+            html: `<p dir="rtl">طلب جديد محفوظ. المرجع الداخلي: ${id}</p>`,
+            template_name: 'medical_request',
+          },
+        })
+        if (notifyError) console.warn('[submitMedicalRequest] notification enqueue failed', id)
+      } catch {
+        console.warn('[submitMedicalRequest] notification enqueue failed', id)
+      }
+    } else {
+      console.warn('[submitMedicalRequest] notification destination not configured', id)
     }
-
-    // CRM bridge → Google Sheets (best effort).
-    try {
-      const { syncCrmEvent } = await import('@/lib/integrations/google-sheets/sync.server')
-      void syncCrmEvent({
-        source: 'inquiry',
-        category: data.request_type === 'medication' ? 'طلب دواء' : data.request_type === 'consultation' ? 'استشارة' : data.request_type === 'delivery' ? 'توصيل' : 'أخرى',
-        fullName: data.full_name,
-        phone: data.phone,
-        details: data.note && data.note.length > 0 ? data.note : 'بدون ملاحظات',
-      })
-    } catch {
-      /* non-blocking */
-    }
-
-    return { id: row?.id as string, ok: true as const }
+    return { id, ok: true as const }
   })
 
-function escapeHtml(s: string): string {
-  return s
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;')
-    .replace(/\n/g, '<br/>')
-}
+
