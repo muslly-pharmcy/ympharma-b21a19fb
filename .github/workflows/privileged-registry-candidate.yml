@@ -1,0 +1,24 @@
+name: Privileged registry candidate verification
+on:
+  pull_request:
+    paths:
+      - 'supabase/migrations/**'
+      - 'scripts/sql/privileged-registry-repair-candidate.sql'
+      - 'scripts/sql/verify-privileged-registry-candidate.mjs'
+      - 'tests/security-grants-regression.test.ts'
+      - '.github/workflows/privileged-registry-candidate.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  registry-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Install pinned isolated PostgreSQL WASM tooling
+        run: npm install --prefix "$RUNNER_TEMP/registry-sql-tooling" --no-audit --no-fund --ignore-scripts @electric-sql/pglite@0.5.16
+      - name: Reproduce and verify privileged registry identity contract
+        run: PG_TEST_TOOLING_ROOT="$RUNNER_TEMP/registry-sql-tooling" node scripts/sql/verify-privileged-registry-candidate.mjs

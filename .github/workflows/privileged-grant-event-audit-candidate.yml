@@ -1,0 +1,25 @@
+name: Privileged grant event audit candidate
+on:
+  pull_request:
+    paths:
+      - 'supabase/migrations/**'
+      - 'scripts/sql/privileged-registry-repair-candidate.sql'
+      - 'scripts/sql/privileged-grant-event-audit-candidate.sql'
+      - 'scripts/sql/verify-privileged-grant-event-audit-candidate.mjs'
+      - 'scripts/sql/rollback-privileged-grant-event-audit-candidate.sql'
+      - '.github/workflows/privileged-grant-event-audit-candidate.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  grant-audit-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Install pinned isolated PostgreSQL WASM tooling
+        run: npm install --prefix "$RUNNER_TEMP/grant-audit-tooling" --no-audit --no-fund --ignore-scripts @electric-sql/pglite@0.5.16
+      - name: Reproduce and verify statement-scoped grant audit
+        run: PG_TEST_TOOLING_ROOT="$RUNNER_TEMP/grant-audit-tooling" node scripts/sql/verify-privileged-grant-event-audit-candidate.mjs

@@ -1,6 +1,6 @@
 /**
  * Security regression: verifies that
- *   1. Privileged SECURITY DEFINER functions do NOT have anon EXECUTE.
+ *   1. Registry identities resolve to real SECURITY DEFINER functions, and none have anon EXECUTE.
  *   2. Trigger-only helper functions (hc_doctors_protect_self_update, profiles_protect_self_update)
  *      have no external EXECUTE grants.
  *   3. Every SECURITY DEFINER function in `public` has search_path locked.
@@ -47,6 +47,18 @@ d('SECURITY DEFINER grant baseline', () => {
   it('registry table exists and is populated', () => {
     const count = Number(psql('SELECT count(*) FROM public.privileged_definer_functions'))
     expect(count).toBeGreaterThan(0)
+  })
+
+  it('every registry entry resolves to a real SECURITY DEFINER function', () => {
+    // INNER JOIN alone silently hides missing, renamed, or mismatched signatures.
+    const missing = psql(`
+      SELECT r.function_signature
+      FROM public.privileged_definer_functions r
+      LEFT JOIN public.v_privileged_definer_grants g USING (function_signature)
+      WHERE g.function_signature IS NULL OR NOT g.is_security_definer
+      ORDER BY r.function_signature
+    `)
+    expect(missing).toBe('')
   })
 
   it('no privileged function in the registry is anon-callable', () => {
