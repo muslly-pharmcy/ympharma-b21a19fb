@@ -1,0 +1,66 @@
+diff --git a/dist/ios/lib/client/usbmuxd.js b/dist/ios/lib/client/usbmuxd.js
+index b7eccd1..540faab 100644
+--- a/dist/ios/lib/client/usbmuxd.js
++++ b/dist/ios/lib/client/usbmuxd.js
+@@ -3,7 +3,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
+ exports.UsbmuxdClient = void 0;
+ const Debug = require("debug");
+ const net = require("net");
+-const plist = require("plist");
++const protocol_1 = require("../protocol/protocol");
+ const usbmux_1 = require("../protocol/usbmux");
+ const client_1 = require("./client");
+ const debug = Debug('native-run:ios:lib:client:usbmuxd');
+@@ -89,7 +89,7 @@ class UsbmuxdClient extends client_1.ServiceClient {
+                 return bplistParser.parseBuffer(resp.PairRecordData)[0];
+             }
+             else {
+-                return plist.parse(resp.PairRecordData.toString()); // TODO: type guard
++                return protocol_1.parseXmlPlist(resp.PairRecordData.toString()); // TODO: type guard
+             }
+         }
+         else {
+diff --git a/dist/ios/lib/protocol/protocol.js b/dist/ios/lib/protocol/protocol.js
+index 3b3c48f..439ad52 100644
+--- a/dist/ios/lib/protocol/protocol.js
++++ b/dist/ios/lib/protocol/protocol.js
+@@ -4,6 +4,30 @@ exports.ProtocolClient = exports.PlistProtocolReader = exports.ProtocolReader =
+ const bplistParser = require("bplist-parser");
+ const plist = require("plist");
+ const BPLIST_MAGIC = Buffer.from('bplist00');
++// plist v5 returns Uint8Array for XML <data>; native-run expects Buffer
++// (binary record parsing, UTF-8 decoding, and TLS credentials).
++// Preserve the upstream parser and restore only the legacy data representation.
++function parseXmlPlist(xml) {
++    const root = plist.parse(xml);
++    if (root instanceof Uint8Array) return Buffer.from(root);
++    const pending = [root];
++    const visited = new WeakSet();
++    while (pending.length) {
++        const value = pending.pop();
++        if (value === null || typeof value !== 'object' || visited.has(value)) continue;
++        visited.add(value);
++        for (const key of Object.keys(value)) {
++            const child = value[key];
++            if (child instanceof Uint8Array && !Buffer.isBuffer(child)) {
++                value[key] = Buffer.from(child);
++            } else if (child !== null && typeof child === 'object' && !Buffer.isBuffer(child)) {
++                pending.push(child);
++            }
++        }
++    }
++    return root;
++}
++exports.parseXmlPlist = parseXmlPlist;
+ class ProtocolReaderFactory {
+     constructor(ProtocolReader) {
+         this.ProtocolReader = ProtocolReader;
+@@ -71,7 +95,7 @@ class PlistProtocolReader extends ProtocolReader {
+             return bplistParser.parseBuffer(body);
+         }
+         else {
+-            return plist.parse(body.toString('utf8'));
++            return parseXmlPlist(body.toString('utf8'));
+         }
+     }
+ }
