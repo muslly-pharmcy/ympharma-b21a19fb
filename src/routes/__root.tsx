@@ -27,6 +27,8 @@ import { RouteSkeleton } from '@/components/skeletons/Skeleton'
 import { classifyError } from '@/lib/errors/classify'
 import { newCorrelationId } from '@/lib/errors/correlation'
 import { reportError } from '@/lib/errors/logger'
+import { PHARMACY } from '@/shared/branding'
+import { PHARMACY_ADDRESS_SCHEMA, PHARMACY_GEO_SCHEMA, PHARMACY_ENTITY_ID } from '@/shared/pharmacy-location'
 import almoslyLogo from '@/assets/almosly-logo-optimized.webp'
 import appCss from '@/index.css?url'
 import { Toaster } from 'sonner'
@@ -48,7 +50,7 @@ export const Route = createRootRoute({
         content:
           'صيدلية المصلي في عدن — مراجعة الوصفات، طلب توصيل الأدوية، دليل طبي، ومساعد معلومات دوائية.',
       },
-      { property: 'og:title', content: 'صيدلية المصلي — Al-Musalli Pharmacy' },
+      { property: 'og:title', content: 'صيدلية المصلي — Almosly Pharmacy' },
       {
         property: 'og:description',
         content:
@@ -64,7 +66,7 @@ export const Route = createRootRoute({
       { name: 'twitter:card', content: 'summary_large_image' },
       { name: 'twitter:image', content: 'https://muslly.com/icon-512.png' },
       { name: 'twitter:image:alt', content: 'شعار صيدلية المصلي في عدن' },
-      { name: 'twitter:title', content: 'صيدلية المصلي — Al-Musalli Pharmacy' },
+      { name: 'twitter:title', content: 'صيدلية المصلي — Almosly Pharmacy' },
       { name: 'twitter:description', content: 'رعاية دوائية ذكية في عدن.' },
 
     ],
@@ -83,19 +85,17 @@ export const Route = createRootRoute({
           '@context': 'https://schema.org',
           '@graph': [
             {
-              '@type': 'Organization',
-              '@id': 'https://muslly.com/#organization',
-              name: 'صيدلية المصلي',
-              alternateName: 'Almosly Pharmacy',
+              '@type': 'Pharmacy',
+              '@id': PHARMACY_ENTITY_ID,
+              name: PHARMACY.nameAr,
+              alternateName: [PHARMACY.nameEn, 'AL-MOSALI Pharmacy', 'Al Musali Pharmacy'],
               url: 'https://muslly.com/',
-              telephone: '+967 782 878 280',
-              email: 'info@muslly.com',
-              address: {
-                '@type': 'PostalAddress',
-                streetAddress: 'كريتر',
-                addressLocality: 'عدن',
-                addressCountry: 'YE',
-              },
+              telephone: PHARMACY.phone,
+              email: PHARMACY.email,
+              address: PHARMACY_ADDRESS_SCHEMA,
+              geo: PHARMACY_GEO_SCHEMA,
+              hasMap: PHARMACY.mapsUrl,
+              image: 'https://muslly.com/icon-512.png',
               sameAs: [
                 'https://wa.me/967782878280',
               ],
@@ -104,9 +104,10 @@ export const Route = createRootRoute({
               '@type': 'WebSite',
               '@id': 'https://muslly.com/#website',
               url: 'https://muslly.com/',
-              name: 'صيدلية المصلي',
+              name: PHARMACY.nameAr,
+              alternateName: [PHARMACY.nameEn, 'AL-MOSALI Pharmacy', 'muslly.com'],
               inLanguage: 'ar',
-              publisher: { '@id': 'https://muslly.com/#organization' },
+              publisher: { '@id': PHARMACY_ENTITY_ID },
               potentialAction: {
                 '@type': 'SearchAction',
                 target: {

@@ -1,5 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { Phone, Mail, MapPin, MessageCircle, Clock } from 'lucide-react'
+import { PHARMACY_MAPS } from '@/shared/pharmacy-location'
 import { PHARMACY } from '@/shared/branding'
 
 export const Route = createFileRoute('/contact')({
@@ -19,7 +20,7 @@ export const Route = createFileRoute('/contact')({
 })
 
 function ContactPage() {
-  const mapEmbed = `https://www.google.com/maps?q=${encodeURIComponent(PHARMACY.addressEn)}&output=embed`
+  const mapEmbed = PHARMACY_MAPS.embed
 
   const cards = [
     { icon: Phone, title: 'الهاتف', value: PHARMACY.phone, href: `tel:${PHARMACY.phone}`, color: 'text-primary' },
@@ -46,6 +47,13 @@ function ContactPage() {
           </a>
         ))}
       </section>
+
+      <div className="flex flex-wrap justify-center gap-3">
+        <a href={PHARMACY.directionsUrl} target="_blank" rel="noreferrer"
+           className="inline-flex items-center gap-2 rounded-xl bg-primary px-5 py-3 font-semibold text-white">
+          <MapPin className="h-5 w-5" aria-hidden /> الاتجاهات من موقعك الحالي (GPS)
+        </a>
+      </div>
 
       <section id="insurance-access" aria-labelledby="insurance-access-title" className="scroll-mt-24 rounded-2xl border border-primary/15 bg-primary/5 p-5 text-right md:p-6">
         <h2 id="insurance-access-title" className="text-lg font-bold text-foreground">معلومات خدمة التأمين</h2>
