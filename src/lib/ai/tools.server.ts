@@ -202,7 +202,7 @@ const TOOLS: Record<string, ToolDefinition> = {
   },
   ops_snapshot: {
     key: 'ops_snapshot',
-    description: 'Snapshot of open POs, active prescriptions, and pending claims for the org.',
+    description: 'Snapshot of open POs, active prescriptions, and pending claims for the authorized org or branch.',
     execute: async ({ actor }) => {
       const sb = await admin()
       const org = actor.organizationId
@@ -212,7 +212,7 @@ const TOOLS: Record<string, ToolDefinition> = {
       let poQuery = sb.from('purchase_orders')
         .select('id,wh_warehouses!inner(id)', { count: 'exact', head: true })
         .eq('organization_id', org).eq('wh_warehouses.organization_id', org)
-        .in('status', ['draft', 'submitted', 'approved', 'received_partial'])
+        .in('status', ['draft', 'submitted', 'approved'])
       let rxQuery = sb.from('hc_prescriptions').select('id', { count: 'exact', head: true })
         .eq('organization_id', org).in('status', ['submitted', 'validated', 'approved'])
       let claimsQuery = sb.from('insv2_claims').select('id', { count: 'exact', head: true })
