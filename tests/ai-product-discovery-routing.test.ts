@@ -9,7 +9,7 @@ import { getTool } from '@/lib/ai/tools.server'
 import { validateToolInput } from '@/lib/ai/runtime/tool-registry.server'
 import type { Actor } from '@/lib/session.server'
 
-const actor = { organizationId: 'test-org' } as Actor
+const actor = { organizationId: 'test-org', roles: [], orgRole: 'pharmacist', branchId: null } as Actor
 const row = { id: 'c63978eb-0d07-431b-8181-140d55c2c817', name_ar: 'بروفينال 400 مجم -اقراص', name_en: 'Profinal 400 mg', barcode: null }
 const execute = (input: Record<string, unknown>) => getTool('search_products')!.execute({actor}, validateToolInput('search_products', input))
 
@@ -58,6 +58,12 @@ describe('in-app agent public product lookup', () => {
     await execute({ query: 'Profinal' })
     expect(db.from).toHaveBeenCalledExactlyOnceWith('store_products')
     expect(db.eq).toHaveBeenCalledWith('organization_id', 'test-org')
+    expect(db.select.mock.calls[0]?.[0]).not.toContain('stock_balance')
     expect(() => validateToolInput('search_products', { publicOnly: true, supplier: 'invalid' })).toThrow()
+  })
+  it('rejects inventory search for a customer without accessing the private view', async () => {
+    const result = await getTool('search_products')!.execute({ actor: { ...actor, orgRole: 'customer' } }, { query: 'Profinal' })
+    expect(result.ok).toBe(false)
+    expect(db.from).not.toHaveBeenCalled()
   })
 })

@@ -7,7 +7,7 @@ import { getPublicSupabaseConfig } from '@/integrations/supabase/public-config'
 import { publicCatalogSearchTerms } from '@/lib/public-catalog-search'
 import { ilikeContains, sanitizeFilterTerm } from '@/lib/security/postgrest-filter'
 import { decimalPublicProductLookup } from './public-product-decimal'
-import type { Actor } from '../session.server'
+import { hasPermission, type Actor } from '../session.server'
 
 export interface ToolContext {
   actor: Actor
@@ -33,11 +33,43 @@ async function admin() {
   return supabaseAdmin as any
 }
 
+// Service-role reads bypass RLS. Require the scoped warehouse as well as the
+// batch tenant; a mismatched warehouse must not contribute to any total.
+async function scopedBatchQuery(actor: Actor, columns: string) {
+  const sb = await admin()
+  let query = sb.from('inv_stock_batches')
+    .select(columns + ',wh_warehouses!inner()', { count: 'exact' })
+    .eq('organization_id', actor.organizationId)
+    .eq('wh_warehouses.organization_id', actor.organizationId)
+  if (actor.branchId) query = query.eq('wh_warehouses.branch_id', actor.branchId)
+  return { query }
+}
+function checkedBatchRows(result: { data: unknown; error: unknown; count: unknown }, complete: boolean) {
+  if (result.error !== null || !Array.isArray(result.data)
+    || typeof result.count !== 'number' || !Number.isSafeInteger(result.count)
+    || result.count < result.data.length || (complete && result.count !== result.data.length)
+    || (result.count > 0 && result.data.length === 0)) return null
+  // NUMERIC columns arrive as numbers or decimal strings. Never convert null
+  // or invalid numeric input into zero.
+  const rows = result.data as Array<Record<string, unknown>>
+  if (rows.some((r) => !r || quantityMilli(r.qty_on_hand) === null)) return null
+  return { rows, count: result.count }
+}
+// NUMERIC(14,3): accumulate integer thousandths, not floating point sums.
+// Reject unsafe totals rather than reporting inaccurate inventory.
+function quantityMilli(value: unknown): number | null {
+  if (typeof value !== 'number' && typeof value !== 'string') return null
+  const match = /^(\d+)(?:\.(\d{1,3}))?$/.exec(String(value))
+  if (!match) return null
+  const milli = Number(match[1]) * 1000 + Number((match[2] ?? '').padEnd(3, '0'))
+  return Number.isSafeInteger(milli) ? milli : null
+}
+
 const TOOLS: Record<string, ToolDefinition> = {
   search_products: {
     key: 'search_products',
     description:
-      'Search store_products (catalog + stock) by name, store_code, barcode, or supplier. Set publicOnly=true to look up approved public card names only (no tenant stock or clinical claims). Input: { query?: string, code?: string, supplier?: string, limit?: number, publicOnly?: boolean }',
+      'Search private catalog by name, store_code, barcode, or supplier (no stock aggregate). Set publicOnly=true to look up approved public card names only (no tenant stock or clinical claims). Input: { query?: string, code?: string, supplier?: string, limit?: number, publicOnly?: boolean }',
     execute: async ({ actor }, input) => {
       const q = String(input.query ?? '').trim()
       const code = String(input.code ?? '').trim()
@@ -71,11 +103,17 @@ const TOOLS: Record<string, ToolDefinition> = {
           guidance: 'نتائج بحث فقط. عند تعدد النتائج اطلب الاسم الكامل والتركيز والشكل أو الباركود. لا تستنتج المادة أو الاستخدامات أو التداخلات أو توفر المخزون. عند غياب نشرة محلية مراجعة، أحِل إلى الصيدلي.',
         } }
       }
+      if (!hasPermission(actor, 'catalog.read') || !hasPermission(actor, 'inventory.read')) {
+        return { ok: false, error: 'Catalog or inventory permission required' }
+      }
+      // The legacy view contains an organization-wide aggregate, not a branch
+      // balance. Scoped staff must use the branch-safe stock tools instead.
+      if (actor.branchId) return { ok: false, error: 'Branch stock search unavailable; use public catalog search or a scoped product lookup' }
       const sb = await admin()
       let qb = sb
         .from('store_products')
         .select(
-          'id, name, name_ar, name_en, brand, store_code, barcode, price, stock_balance, supplier_name_text, pack_unit, image_url, requires_prescription',
+          'id, name, name_ar, name_en, brand, store_code, barcode, price, supplier_name_text, pack_unit, image_url, requires_prescription',
         )
         .eq('organization_id', actor.organizationId)
         .limit(limit)
@@ -97,6 +135,7 @@ const TOOLS: Record<string, ToolDefinition> = {
     description:
       'Return a compact structured summary of one catalog product (name, price, total on-hand stock, supplier, category, generic name, description, requires_prescription). Input: { productId: string }',
     execute: async ({ actor }, input) => {
+      if (!hasPermission(actor, 'catalog.read') || !hasPermission(actor, 'inventory.read')) return { ok: false, error: 'Required inventory permission missing' }
       const pid = String(input.productId ?? '').trim()
       if (!pid) return { ok: false, error: 'productId is required' }
       const sb = await admin()
@@ -106,18 +145,17 @@ const TOOLS: Record<string, ToolDefinition> = {
           'id, name_ar, name_en, brand, manufacturer, generic_name, dosage_form, strength, active_ingredients, description_ar, sbdma_official_price, requires_prescription, agent_name, manufacturer_country, category_id',
         )
         .eq('id', pid)
+        .eq('organization_id', actor.organizationId)
         .maybeSingle()
       if (error) return { ok: false, error: error.message }
       if (!p) return { ok: false, error: 'product_not_found' }
-      const { data: batches } = await sb
-        .from('inv_stock_batches')
-        .select('qty_on_hand')
-        .eq('organization_id', actor.organizationId)
-        .eq('product_id', pid)
-      const stock_total = ((batches ?? []) as Array<{ qty_on_hand: number }>).reduce(
-        (s, r) => s + Number(r.qty_on_hand ?? 0),
-        0,
-      )
+      const { query } = await scopedBatchQuery(actor, 'qty_on_hand')
+      const stock = checkedBatchRows(await query.eq('product_id', pid), true)
+      if (!stock) return { ok: false, error: 'Stock total unavailable or incomplete' }
+      const totalMilli = stock.rows.reduce((sum, row) => sum + quantityMilli(row.qty_on_hand)!, 0)
+      if (!Number.isSafeInteger(totalMilli)) return { ok: false, error: 'Stock total exceeds safe precision' }
+      const stock_total = stock.count === 0 ? null : totalMilli / 1000
+      if (stock_total !== null && quantityMilli(stock_total) !== totalMilli) return { ok: false, error: 'Stock total exceeds safe decimal precision' }
       return {
         ok: true,
         data: {
@@ -134,6 +172,8 @@ const TOOLS: Record<string, ToolDefinition> = {
           price_yer: p.sbdma_official_price,
           requires_prescription: p.requires_prescription,
           stock_total,
+          stock_total_kind: 'on_hand_not_sellable_availability',
+          tracked_batch_count: stock.count,
         },
       }
     },
@@ -142,62 +182,57 @@ const TOOLS: Record<string, ToolDefinition> = {
     key: 'get_product_stock',
     description: 'Return on-hand stock per batch for a product. Input: { product_id: string }',
     execute: async ({ actor }, input) => {
+      if (!hasPermission(actor, 'inventory.read')) return { ok: false, error: 'Required inventory permission missing' }
       const pid = String(input.product_id ?? '').trim()
       if (!pid) return { ok: false, error: 'product_id is required' }
-      const sb = await admin()
-      const { data, error } = await sb
-        .from('inv_stock_batches')
-        .select('warehouse_id, qty_on_hand, qty_reserved, expiry_date')
-        .eq('organization_id', actor.organizationId)
-        .eq('product_id', pid)
-        .gt('qty_on_hand', 0)
-        .order('expiry_date', { ascending: true })
-        .limit(20)
-      if (error) return { ok: false, error: error.message }
-      return { ok: true, data }
+      const { query } = await scopedBatchQuery(actor, 'warehouse_id,qty_on_hand,qty_reserved,expiry_date')
+      const result = checkedBatchRows(await query.eq('product_id', pid).gt('qty_on_hand', 0)
+        .order('expiry_date', { ascending: true }).order('id').limit(20), false)
+      if (!result) return { ok: false, error: 'Stock batches unavailable' }
+      return { ok: true, data: { total_batches: result.count, returned_count: result.rows.length,
+        truncated: result.count > result.rows.length, batches: result.rows } }
     },
   },
   list_low_stock: {
     key: 'list_low_stock',
-    description: 'List products whose total on-hand is at or below a threshold. Input: { threshold?: number }',
+    description: 'List tracked batch products whose total on-hand is at or below a threshold (not products without batches). Input: { threshold?: number }',
     execute: async ({ actor }, input) => {
-      const threshold = Math.max(Number(input.threshold ?? 10), 0)
-      const sb = await admin()
-      const { data, error } = await sb
-        .from('inv_stock_batches')
-        .select('product_id, qty_on_hand')
-        .eq('organization_id', actor.organizationId)
-      if (error) return { ok: false, error: error.message }
+      if (!hasPermission(actor, 'inventory.read')) return { ok: false, error: 'Required inventory permission missing' }
+      const threshold = Number(input.threshold ?? 10)
+      if (!Number.isFinite(threshold) || threshold < 0) return { ok: false, error: 'Invalid stock threshold' }
+      const { query } = await scopedBatchQuery(actor, 'product_id,qty_on_hand')
+      const result = checkedBatchRows(await query, true)
+      if (!result) return { ok: false, error: 'Low-stock totals unavailable or incomplete' }
       const totals = new Map<string, number>()
-      for (const r of (data ?? []) as Array<{ product_id: string; qty_on_hand: number }>) {
-        totals.set(r.product_id, (totals.get(r.product_id) ?? 0) + Number(r.qty_on_hand ?? 0))
+      for (const r of result.rows) {
+        if (typeof r.product_id !== 'string' || !r.product_id) return { ok: false, error: 'Invalid stock product' }
+        const milli = (totals.get(r.product_id) ?? 0) + quantityMilli(r.qty_on_hand)!
+        if (!Number.isSafeInteger(milli) || quantityMilli(milli / 1000) !== milli) return { ok: false, error: 'Stock total exceeds safe precision' }
+        totals.set(r.product_id, milli)
       }
-      const low = Array.from(totals.entries())
-        .filter(([, q]) => q <= threshold)
+      const matching = Array.from(totals.entries())
+        .filter(([, milli]) => milli / 1000 <= threshold)
         .sort((a, b) => a[1] - b[1])
-        .slice(0, 25)
-        .map(([product_id, total_on_hand]) => ({ product_id, total_on_hand }))
-      return { ok: true, data: { threshold, count: low.length, items: low } }
+      const low = matching.slice(0, 25)
+        .map(([product_id, milli]) => ({ product_id, total_on_hand: milli / 1000 }))
+      return { ok: true, data: { threshold, tracked_only: true, total_matching: matching.length, returned_count: low.length, truncated: matching.length > low.length, items: low } }
     },
   },
   list_expiring_soon: {
     key: 'list_expiring_soon',
-    description: 'List batches expiring within N days. Input: { days?: number }',
+    description: 'List non-expired batches expiring within N days; returns a labelled preview. Input: { days?: number }',
     execute: async ({ actor }, input) => {
-      const days = Math.min(Math.max(Number(input.days ?? 60), 1), 365)
-      const sb = await admin()
+      if (!hasPermission(actor, 'inventory.read')) return { ok: false, error: 'Required inventory permission missing' }
+      const days = Number(input.days ?? 60)
+      if (!Number.isInteger(days) || days < 1 || days > 365) return { ok: false, error: 'Invalid expiry horizon' }
+      const today = new Date().toISOString().slice(0, 10)
       const cutoff = new Date(Date.now() + days * 86400 * 1000).toISOString().slice(0, 10)
-      const { data, error } = await sb
-        .from('inv_stock_batches')
-        .select('id, product_id, batch_no, expiry_date, qty_on_hand')
-        .eq('organization_id', actor.organizationId)
-        .not('expiry_date', 'is', null)
-        .lte('expiry_date', cutoff)
-        .gt('qty_on_hand', 0)
-        .order('expiry_date', { ascending: true })
-        .limit(50)
-      if (error) return { ok: false, error: error.message }
-      return { ok: true, data: { horizon_days: days, count: (data ?? []).length, items: data } }
+      const { query } = await scopedBatchQuery(actor, 'id,product_id,batch_no,expiry_date,qty_on_hand')
+      const result = checkedBatchRows(await query.gte('expiry_date', today).lte('expiry_date', cutoff)
+        .gt('qty_on_hand', 0).order('expiry_date', { ascending: true }).order('id').limit(50), false)
+      if (!result) return { ok: false, error: 'Expiry batches unavailable' }
+      return { ok: true, data: { horizon_days: days, total_batches: result.count,
+        returned_count: result.rows.length, truncated: result.count > result.rows.length, items: result.rows } }
     },
   },
   ops_snapshot: {
@@ -391,3 +426,4 @@ export function getTool(key: string): ToolDefinition | undefined {
 export function listTools(): ToolDefinition[] {
   return Object.values(TOOLS)
 }
+
