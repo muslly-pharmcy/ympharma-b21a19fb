@@ -855,5 +855,67 @@
         "sha256": "ad9d12f6d22337e1fd513c6258d67b8c5a3c3516f2171a5e475500dc4e417e61"
       }
     ]
+  },
+  "analytics_scoped_exact_counts": {
+    "predecessor": "ad9c2bf93871c5899b49267abd7919294a596090",
+    "production_touched": false,
+    "focused_passed": 12,
+    "native_pg_passed": 8,
+    "rest_ci_pending": true,
+    "diagnostic_fixture_repair": true,
+    "files": [
+      {
+        "path": "src/lib/analytics-contract.ts",
+        "sha256": "57dc2655557f4df3da3fd9ef611d01769763a8e6571639901ae6fda56366cf45"
+      },
+      {
+        "path": "src/lib/analytics-scoped.server.ts",
+        "sha256": "b3b6c13c047afa0c7392861dc0cec5214fd509d21f0c0b51dc1008e0ac300673"
+      },
+      {
+        "path": "src/lib/analytics.functions.ts",
+        "sha256": "1fe058cc001b48c708ddbc85ccb3763929dbfea2ee66c742bd7acaa9ada2160f"
+      },
+      {
+        "path": "src/routes/_authenticated/analytics.index.tsx",
+        "sha256": "fb1570f70822e61fbd957fff3de59c870ea6f174555bc3690df6711fd827003d"
+      },
+      {
+        "path": "src/components/admin/ScopedAnalyticsView.tsx",
+        "sha256": "720219d2d9de7407cffa758016737afbb32a241f52fc59142982427c4b8093c1"
+      },
+      {
+        "path": "tests/analytics-scope.test.ts",
+        "sha256": "f958789a7e73bd5caa47a8393a2f6604b47f1eb4f3d25897a7efbadbe405bc4e"
+      },
+      {
+        "path": "tests/analytics-scope-postgrest.test.ts",
+        "sha256": "2abe497e885cc347cda6d13c87fbe0d663aeb9cf2b5f2fc15443e74274216d97"
+      },
+      {
+        "path": ".github/workflows/ci.yml",
+        "sha256": "3b5d34ef9b61aea95aec891af2d9f7700d5bfeeb1a063ceba2c04a202d94ea16"
+      },
+      {
+        "path": "tests/client-credential-boundary.test.ts",
+        "sha256": "1687006f11c236e15f3dd952694fb169f4d74d29f42d7a88c860b781a61d37c8"
+      },
+      {
+        "path": "tests/checkout-inquiry-policy.test.ts",
+        "sha256": "9a1060579fc5a3be2b494ad8d1b0843e8e10b51561dc88d8e0aa1852bad62ce1"
+      },
+      {
+        "path": "docs/qa/analytics-native-proof-20261227.json",
+        "sha256": "83e5c06947635580c43a631eebe21ad3128f19f11244e15fb8a0025a9409fd5e"
+      },
+      {
+        "path": "docs/qa/analytics-scope-20261227.md",
+        "sha256": "ecd691992f185731224f37f8511555504bd50780fa5fa38134bbe4b6f08a9012"
+      },
+      {
+        "path": "docs/qa/skill-drafts/verified-scoped-analytics/SKILL.md",
+        "sha256": "25889702d3f57a4c769f3e4eace79df8697f2e587bceaea960f9af80e4ec1363"
+      }
+    ]
   }
 }

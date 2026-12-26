@@ -101,6 +101,44 @@ jobs:
             union all select 'org-b','a-one','submitted' from generate_series(1,13)
             union all select 'org-a','a-one','paid';
           grant select on public.purchase_orders,public.hc_prescriptions,public.insv2_claims to fixture_reader;
+          -- Analytics regression fixtures: separate UUID namespaces preserve older parser cases.
+          create table public.branches(id text primary key, organization_id text not null, is_active boolean not null default true);
+          insert into public.branches values ('a-one','org-a',true),('a-two','org-a',true),
+            ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0001','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',true),
+            ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0002','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',true),
+            ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbb0001','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',true);
+          alter table public.wh_warehouses add column is_active boolean not null default true;
+          alter table public.wh_warehouses add foreign key(branch_id) references public.branches(id);
+          insert into public.wh_warehouses values
+             ('analytics-a1','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0001',true),
+             ('analytics-a2','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0002',true),
+             ('analytics-b1','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0001',true),
+             ('analytics-corrupt','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbb0001',true),
+             ('analytics-inactive','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0001',false);
+          insert into public.inv_stock_batches(organization_id,warehouse_id,product_id,qty_on_hand,expiry_date)
+             select 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','analytics-a1','synthetic',3,'2027-01-01'::date from generate_series(1,1201)
+             union all select 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','analytics-a1','expired',2,'2026-12-26'
+             union all select 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','analytics-a1','empty',0,'2027-01-01'
+             union all select 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','analytics-a2','branch2',4,'2027-01-01'
+             union all select 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','analytics-b1','foreign warehouse',99,'2027-01-01'
+             union all select 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','analytics-corrupt','foreign branch',99,'2027-01-01'
+             union all select 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','analytics-inactive','inactive',99,'2027-01-01'
+             union all select 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','analytics-a1','foreign batch',99,'2027-01-01';
+          create table public.hc_dispenses(id bigint generated always as identity primary key,organization_id text not null,branch_id text, status text, created_at timestamptz,deleted_at timestamptz);
+          insert into public.hc_dispenses(organization_id,branch_id,status,created_at,deleted_at)
+             select 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0001','dispensed','2026-12-26T21:05:00Z'::timestamptz,null::timestamptz from generate_series(1,1101)
+             union all select 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0001','draft','2026-12-26T21:05:00Z',null
+             union all select 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0001','completed','2026-12-26T21:05:00Z','2026-12-26T21:06:00Z'
+             union all select 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0002','completed','2026-12-26T21:05:00Z',null
+             union all select 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0001','dispensed','2026-12-26T21:05:00Z',null
+             union all select 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbb0001','dispensed','2026-12-26T21:05:00Z',null;
+          create table public.crm_customers(id text primary key,organization_id text not null,created_at timestamptz);
+          create table public.crm_campaigns(id text primary key,organization_id text not null,name text,channel text,status text,audience_size integer,sent_count integer,delivered_count integer,failed_count integer,updated_at timestamptz);
+          create table public.air_runs(id text primary key,organization_id text not null,created_at timestamptz);
+          insert into public.crm_customers values ('ca','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','2026-12-26T21:05:00Z'),('cb','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','2026-12-26T21:05:00Z');
+          insert into public.crm_campaigns values ('a','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','Synthetic A','email','running',4,2,1,1,'2026-12-26T21:05:00Z'),('b','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','Synthetic B','email','running',9,8,7,1,'2026-12-26T21:05:00Z');
+          insert into public.air_runs values ('a','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','2026-12-26T21:05:00Z'),('b','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','2026-12-26T21:05:00Z');
+          grant select on public.branches,public.hc_dispenses,public.crm_customers,public.crm_campaigns,public.air_runs to fixture_reader;
           SQL
           docker run -d --name decimal-api --network decimal-fixture -p 127.0.0.1:3100:3000 \
             -e PGRST_DB_URI=postgres://postgres@decimal-db:5432/postgres \
@@ -110,7 +148,7 @@ jobs:
             sleep 1
           done
           curl -fsS http://127.0.0.1:3100/catalog_products >/dev/null
-          CATALOG_FIXTURE_POSTGREST=1 bunx vitest run tests/agent-decimal-postgrest.test.ts tests/ai-stock-postgrest.test.ts tests/ai-ops-snapshot-postgrest.test.ts tests/public-shop-range-postgrest.test.ts
+          CATALOG_FIXTURE_POSTGREST=1 bunx vitest run tests/agent-decimal-postgrest.test.ts tests/ai-stock-postgrest.test.ts tests/ai-ops-snapshot-postgrest.test.ts tests/public-shop-range-postgrest.test.ts tests/analytics-scope-postgrest.test.ts
 
       - name: Verify mandatory database gate rejects missing connection
         run: |
@@ -159,3 +197,4 @@ jobs:
           printf 'Commit: `%s`\n\n' "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
           printf 'Node and Cloudflare targets built; Cloudflare dry-run completed.\n' >> "$GITHUB_STEP_SUMMARY"
           printf 'No production release, DNS update, or credential provisioning was performed.\n' >> "$GITHUB_STEP_SUMMARY"
+

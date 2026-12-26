@@ -1,0 +1,17 @@
+{
+  "version": "PostgreSQL 17.6 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit",
+  "synthetic": true,
+  "production_touched": false,
+  "pass_count": 8,
+  "checks": [
+    "branch exact low-stock batch count beyond 1000",
+    "branch total excludes foreign warehouse and inactive branch",
+    "branch upcoming excludes expired and empty lots",
+    "branch depleted zero counts only authorized batch",
+    "org total excludes corrupt foreign branch/warehouse",
+    "org upcoming excludes wrong branch, warehouse, expired",
+    "branch dispense count exact, no draft/deleted or foreign tenant",
+    "org dispense count includes only verified active branch IDs"
+  ],
+  "fixture_sql_sha256": "1a6f2ba96d5e072cef023c8fd9aa4d92df2977e987d1e8acf55ae5fc6fb8cb62"
+}
