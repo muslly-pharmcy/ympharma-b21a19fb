@@ -19,6 +19,8 @@ describe('executive snapshot actual counts and errors',()=>{
  it('uses exact count instead of limited row length for every source',async()=>{
   const result=await getTool('ops_snapshot')!.execute({actor},{})
   expect(result).toEqual({ok:true,data:{open_purchase_orders:150,active_prescriptions:151,pending_claims:152}})
+  expect(queries.purchase_orders.select[0]).toContain('wh_warehouses!inner')
+  expect(queries.purchase_orders.eq).toContainEqual(['wh_warehouses.organization_id','org'])
   for(const table of tables){expect(queries[table].select[1]).toEqual({count:'exact',head:true});expect(queries[table].limit).toEqual([]);expect(queries[table].eq).toContainEqual(['organization_id','org'])}
  })
  it('does not fabricate zero on unavailable or malformed counts',async()=>{
