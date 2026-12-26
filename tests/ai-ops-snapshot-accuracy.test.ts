@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 const { db, replies, queries } = vi.hoisted(()=>{
  const replies:Record<string, {data:unknown; count:unknown;error:unknown}>={}
- const queries:Record<string,{select:unknown[]; eq:unknown[][]; limit:unknown[]}>={}
+ const queries:Record<string,{select:unknown[]; eq:unknown[][]; in:unknown[][]; limit:unknown[]}>={}
  const db={from:(table:string)=>{
-  const q={select:[],eq:[],limit:[]} as {select:unknown[];eq:unknown[][];limit:unknown[]};queries[table]=q
-  const chain={select:(...a:unknown[])=>{q.select=a;return chain},eq:(...a:unknown[])=>{q.eq.push(a);return chain},in:()=>chain,limit:(...a:unknown[])=>{q.limit=a;return chain},then:(resolve:(x:unknown)=>unknown)=>Promise.resolve(replies[table]).then(resolve)}
+  const q={select:[],eq:[],in:[],limit:[]} as {select:unknown[];eq:unknown[][];in:unknown[][];limit:unknown[]};queries[table]=q
+  const chain={select:(...a:unknown[])=>{q.select=a;return chain},eq:(...a:unknown[])=>{q.eq.push(a);return chain},in:(...a:unknown[])=>{q.in.push(a);return chain},limit:(...a:unknown[])=>{q.limit=a;return chain},then:(resolve:(x:unknown)=>unknown)=>Promise.resolve(replies[table]).then(resolve)}
   return chain
  }}
  return {db,replies,queries}
@@ -21,6 +21,9 @@ describe('executive snapshot actual counts and errors',()=>{
   expect(result).toEqual({ok:true,data:{open_purchase_orders:150,active_prescriptions:151,pending_claims:152}})
   expect(queries.purchase_orders.select[0]).toContain('wh_warehouses!inner')
   expect(queries.purchase_orders.eq).toContainEqual(['wh_warehouses.organization_id','org'])
+  expect(queries.purchase_orders.in).toEqual([['status',['draft','submitted','approved']]])
+  expect(queries.hc_prescriptions.in).toEqual([['status',['submitted','validated','approved']]])
+  expect(queries.insv2_claims.in).toEqual([['status',['submitted','in_review']]])
   for(const table of tables){expect(queries[table].select[1]).toEqual({count:'exact',head:true});expect(queries[table].limit).toEqual([]);expect(queries[table].eq).toContainEqual(['organization_id','org'])}
  })
  it('does not fabricate zero on unavailable or malformed counts',async()=>{
