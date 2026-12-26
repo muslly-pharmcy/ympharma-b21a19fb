@@ -1,28 +1,32 @@
 import assert from 'node:assert/strict'
-import { createHmac, randomBytes } from 'node:crypto'
+import { randomBytes } from 'node:crypto'
+import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { chromium } from '@playwright/test'
 
 assert.equal(process.env.AUTH_RECOVERY_ISOLATED, '1', 'Run only in disconnected test containers')
 const auth = 'http://127.0.0.1:9999', mail = 'http://127.0.0.1:8025', app = 'http://127.0.0.1:4175'
-const secret = process.env.AUTH_FIXTURE_JWT_SECRET
-assert(secret && secret.length >= 32 && process.env.AUTH_FIXTURE_BUNDLE)
-const time=Math.floor(Date.now()/1000),encode=x=>Buffer.from(JSON.stringify(x)).toString('base64url')
-const body=encode({alg:'HS256',typ:'JWT'})+'.'+encode({role:'service_role',iss:'supabase',iat:time,exp:time+300})
-const jwt=body+'.'+createHmac('sha256',secret).update(body).digest('base64url')
+assert(process.env.AUTH_FIXTURE_BUNDLE)
 const email='reset-fixture@example.test', oldPassword=randomBytes(18).toString('hex')+'!Aa1', newPassword=randomBytes(18).toString('hex')+'!Bb2'
 const branch='fixture-branch-a',staffRole='pharmacist'
-const api=async (path,data,admin=false)=>{
-  const response=await fetch(auth+path,{method:'POST',headers:{'content-type':'application/json',...(admin?{authorization:'Bearer '+jwt}:{})},body:JSON.stringify(data),redirect:'error'})
+const api=async (path,data)=>{
+  const response=await fetch(auth+path,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(data),redirect:'error'})
   return {ok:response.ok,status:response.status,data:await response.json()}
 }
 let checks=0;const check=(value,label)=>{assert(value,label);checks++}
-const signup=await api('/admin/users',{email,password:oldPassword,email_confirm:true,app_metadata:{branch_id:branch,staff_role:staffRole}},true)
-check(signup.ok,'fixture account creation');const userId=signup.data.id
+// Seed an ordinary confirmed account and an isolated DB membership (not a
+// production account or app_metadata-as-authorization shortcut).
+const signup=await api('/signup',{email,password:oldPassword})
+check(signup.ok,'fixture signup HTTP '+signup.status+' error '+String(signup.data?.error_code??signup.data?.code??'none'))
+const userId=signup.data.user?.id??signup.data.id
+check(typeof userId==='string'&&/^[0-9a-f-]{36}$/.test(userId),'fixture user identity')
+const sql=statement=>execFileSync('docker',['exec','qa-reset-db','psql','-U','postgres','-v','ON_ERROR_STOP=1','-Atc',statement],{encoding:'utf8'}).trim()
+sql("create table public.qa_fixture_members(user_id uuid primary key references auth.users(id), branch_id text not null, role text not null); insert into public.qa_fixture_members values ('"+userId+"','fixture-branch-a','pharmacist')")
+const membership=()=>sql("select branch_id || ':' || role from public.qa_fixture_members where user_id='"+userId+"'")
 const old=await api('/token?grant_type=password',{email,password:oldPassword})
 check(old.ok&&old.data.user.id===userId,'initial password works')
-check(old.data.user.app_metadata.branch_id===branch&&old.data.user.app_metadata.staff_role===staffRole,'initial branch and role')
+check(membership()===branch+':'+staffRole,'initial branch and role')
 const script=readFileSync(process.env.AUTH_FIXTURE_BUNDLE),html='<!doctype html><html><body><p id="status">boot</p><input id="password" type="password"><button id="update" disabled>Update</button><button id="recover">Recover</button><script type="module" src="/fixture.js"></script></body></html>'
 const server=createServer((req,res)=>{
   if(req.url==='/fixture.js'){res.setHeader('Content-Type','text/javascript');res.end(script)}
@@ -69,7 +73,7 @@ try {
  check(await page.locator('#update').isDisabled(),'recovery grant consumed after update')
  const newLogin=await api('/token?grant_type=password',{email,password:newPassword})
  check(newLogin.ok&&newLogin.data.user.id===userId,'new password works for same user')
- check(newLogin.data.user.app_metadata.branch_id===branch&&newLogin.data.user.app_metadata.staff_role===staffRole,'same synthetic branch and role')
+ check(membership()===branch+':'+staffRole,'same synthetic branch and role')
  const rejected=await api('/token?grant_type=password',{email,password:oldPassword})
  check(!rejected.ok,'old password rejected')
  const final=(await (await fetch(mail+'/api/v1/messages')).json()).messages??[]
