@@ -210,15 +210,15 @@ const TOOLS: Record<string, ToolDefinition> = {
       // Count on the server: limited result arrays cannot establish an exact total.
       // Branch-scoped staff may not read metrics from any other branch.
       let poQuery = sb.from('purchase_orders')
-        .select(branch ? 'id,wh_warehouses!inner(id)' : 'id', { count: 'exact', head: true })
-        .eq('organization_id', org)
+        .select('id,wh_warehouses!inner(id)', { count: 'exact', head: true })
+        .eq('organization_id', org).eq('wh_warehouses.organization_id', org)
         .in('status', ['draft', 'submitted', 'approved', 'received_partial'])
       let rxQuery = sb.from('hc_prescriptions').select('id', { count: 'exact', head: true })
         .eq('organization_id', org).in('status', ['submitted', 'validated', 'approved'])
       let claimsQuery = sb.from('insv2_claims').select('id', { count: 'exact', head: true })
         .eq('organization_id', org).in('status', ['submitted', 'in_review'])
       if (branch) {
-        poQuery = poQuery.eq('wh_warehouses.organization_id', org).eq('wh_warehouses.branch_id', branch)
+        poQuery = poQuery.eq('wh_warehouses.branch_id', branch)
         rxQuery = rxQuery.eq('branch_id', branch)
         claimsQuery = claimsQuery.eq('branch_id', branch)
       }
