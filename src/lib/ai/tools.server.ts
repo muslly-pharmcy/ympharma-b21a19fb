@@ -7,7 +7,7 @@ import { getPublicSupabaseConfig } from '@/integrations/supabase/public-config'
 import { publicCatalogSearchTerms } from '@/lib/public-catalog-search'
 import { ilikeContains, sanitizeFilterTerm } from '@/lib/security/postgrest-filter'
 import { decimalPublicProductLookup } from './public-product-decimal'
-import type { Actor } from '../session.server'
+import { hasPermission, type Actor } from '../session.server'
 
 export interface ToolContext {
   actor: Actor
@@ -202,28 +202,43 @@ const TOOLS: Record<string, ToolDefinition> = {
   },
   ops_snapshot: {
     key: 'ops_snapshot',
-    description: 'Snapshot of open POs, active prescriptions, and pending claims for the org.',
+    description: 'Snapshot of open POs, active prescriptions, and pending claims for the authorized org or branch.',
     execute: async ({ actor }) => {
+      if (!hasPermission(actor, 'purchase.read') || !hasPermission(actor, 'prescription.read') || !hasPermission(actor, 'insurance.read')) {
+        return { ok: false, error: 'Operational snapshot permission required' }
+      }
       const sb = await admin()
       const org = actor.organizationId
-      const [po, rx, cl] = await Promise.all([
-        sb.from('purchase_orders').select('id, status')
-          .eq('organization_id', org)
-          .in('status', ['draft', 'submitted', 'approved', 'received_partial']).limit(100),
-        sb.from('hc_prescriptions').select('id, status')
-          .eq('organization_id', org)
-          .in('status', ['submitted', 'validated', 'approved']).limit(100),
-        sb.from('insv2_claims').select('id, status')
-          .eq('organization_id', org)
-          .in('status', ['submitted', 'in_review']).limit(100),
-      ])
-      return {
-        ok: true,
-        data: {
-          open_purchase_orders: po.data?.length ?? 0,
-          active_prescriptions: rx.data?.length ?? 0,
-          pending_claims: cl.data?.length ?? 0,
-        },
+      const branch = actor.branchId
+      // Count on the server: limited result arrays cannot establish an exact total.
+      // Branch-scoped staff may not read metrics from any other branch.
+      let poQuery = sb.from('purchase_orders')
+        .select('id,wh_warehouses!inner(id)', { count: 'exact', head: true })
+        .eq('organization_id', org).eq('wh_warehouses.organization_id', org)
+        .in('status', ['draft', 'submitted', 'approved'])
+      let rxQuery = sb.from('hc_prescriptions').select('id', { count: 'exact', head: true })
+        .eq('organization_id', org).in('status', ['submitted', 'validated', 'approved'])
+      let claimsQuery = sb.from('insv2_claims').select('id', { count: 'exact', head: true })
+        .eq('organization_id', org).in('status', ['submitted', 'in_review'])
+      if (branch) {
+        poQuery = poQuery.eq('wh_warehouses.branch_id', branch)
+        rxQuery = rxQuery.eq('branch_id', branch)
+        claimsQuery = claimsQuery.eq('branch_id', branch)
+      }
+      try {
+        const [po, rx, cl] = await Promise.all([poQuery, rxQuery, claimsQuery])
+        for (const result of [po, rx, cl]) {
+          if (!result || result.error !== null || typeof result.count !== 'number' || !Number.isSafeInteger(result.count) || result.count < 0) {
+            return { ok: false, error: 'Operational snapshot unavailable' }
+          }
+        }
+        return { ok: true, data: {
+          open_purchase_orders: po.count,
+          active_prescriptions: rx.count,
+          pending_claims: cl.count,
+        } }
+      } catch {
+        return { ok: false, error: 'Operational snapshot unavailable' }
       }
     },
   },

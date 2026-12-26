@@ -65,16 +65,39 @@ jobs:
             ('int5', 'صنف اختبار 5', null, 'approved', true),
             ('hidden', 'صنف اختبار 2.5', null, 'approved', false),
             ('pending', 'صنف اختبار 2.5', null, 'pending', true);
+          create type public.po_status as enum ('draft','submitted','approved','received','cancelled');
+          create table public.wh_warehouses (id text primary key, organization_id text not null, branch_id text not null);
+          create table public.purchase_orders (id bigint generated always as identity primary key, organization_id text not null, warehouse_id text not null references public.wh_warehouses(id), status public.po_status not null);
+          create table public.hc_prescriptions (id bigint generated always as identity primary key, organization_id text not null, branch_id text not null, status text not null);
+          create table public.insv2_claims (id bigint generated always as identity primary key, organization_id text not null, branch_id text not null, status text not null);
+          grant select on public.wh_warehouses,public.purchase_orders,public.hc_prescriptions,public.insv2_claims to fixture_reader;
+          insert into public.wh_warehouses values ('a-wh1','org-a','a-one'),('a-wh2','org-a','a-two'),('b-wh1','org-b','a-one');
+          insert into public.purchase_orders(organization_id,warehouse_id,status)
+            select 'org-a','a-wh1','approved'::public.po_status from generate_series(1,1201)
+            union all select 'org-a','a-wh2','submitted'::public.po_status from generate_series(1,5)
+            union all select 'org-a','b-wh1','draft'::public.po_status from generate_series(1,9)
+            union all select 'org-b','b-wh1','draft'::public.po_status from generate_series(1,11)
+            union all select 'org-a','a-wh1','received'::public.po_status;
+          insert into public.hc_prescriptions(organization_id,branch_id,status)
+            select 'org-a','a-one','validated' from generate_series(1,1302)
+            union all select 'org-a','a-two','approved' from generate_series(1,6)
+            union all select 'org-b','a-one','submitted' from generate_series(1,12)
+            union all select 'org-a','a-one','cancelled';
+          insert into public.insv2_claims(organization_id,branch_id,status)
+            select 'org-a','a-one','submitted' from generate_series(1,1403)
+            union all select 'org-a','a-two','in_review' from generate_series(1,7)
+            union all select 'org-b','a-one','submitted' from generate_series(1,13)
+            union all select 'org-a','a-one','paid';
           SQL
           docker run -d --name decimal-api --network decimal-fixture -p 127.0.0.1:3100:3000 \
             -e PGRST_DB_URI=postgres://postgres@decimal-db:5432/postgres \
-            -e PGRST_DB_SCHEMAS=public -e PGRST_DB_ANON_ROLE=fixture_reader postgrest/postgrest:v16.8
+            -e PGRST_DB_SCHEMAS=public -e PGRST_DB_ANON_ROLE=fixture_reader -e PGRST_DB_MAX_ROWS=1000 postgrest/postgrest:v16.8
           for i in $(seq 1 45); do
             if curl -fsS http://127.0.0.1:3100/catalog_products >/dev/null; then break; fi
             sleep 1
           done
           curl -fsS http://127.0.0.1:3100/catalog_products >/dev/null
-          CATALOG_FIXTURE_POSTGREST=1 bunx vitest run tests/agent-decimal-postgrest.test.ts
+          CATALOG_FIXTURE_POSTGREST=1 bunx vitest run tests/agent-decimal-postgrest.test.ts tests/ai-ops-snapshot-postgrest.test.ts
 
       - name: Verify mandatory database gate rejects missing connection
         run: |
