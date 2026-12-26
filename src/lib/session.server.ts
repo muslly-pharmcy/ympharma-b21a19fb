@@ -9,6 +9,7 @@ import { getRequest, getRequestHeader } from '@tanstack/react-start/server'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database } from '@/integrations/supabase/types'
 import { createCallerSupabaseClient } from '@/lib/supabase-user.server'
+import { resolveActorBranchScope } from '@/lib/actor-branch-scope'
 
 export interface Actor {
   userId: string
@@ -77,11 +78,11 @@ export async function getActorFromSupabase(
   }
 
   const meta = extractRequestMeta()
-  const branchScope = (mem.branch_scope as unknown as string[] | null) ?? []
+  const branchId = resolveActorBranchScope(mem.branch_scope)
   return {
     userId,
     organizationId: mem.organization_id as unknown as string,
-    branchId: branchScope[0] ?? null,
+    branchId,
     roles: ((roles ?? []) as Array<{ role: string }>).map((r) => r.role),
     orgRole: mem.role as unknown as string,
     correlationId: crypto.randomUUID(),
