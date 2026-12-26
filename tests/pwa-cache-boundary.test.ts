@@ -14,12 +14,13 @@ function response(overrides: Record<string, string> = {}, redirected = false) {
 function request(url = asset, options: Record<string, unknown> = {}) {
   return { method: 'GET', mode: 'cors', destination: 'script', url, headers: new Headers(), cache: 'default', ...options }
 }
+type HarnessEvent = { request?: ReturnType<typeof request>; respondWith?: (response: Promise<Response>) => void; waitUntil: (work: Promise<unknown>) => void }
 function harness() {
-  const handlers = new Map<string, (event: any) => void>()
+  const handlers = new Map<string, (event: HarnessEvent) => void>()
   const cache = { match: vi.fn(async (_request: unknown): Promise<Response | undefined> => undefined), put: vi.fn(async () => {}), keys: vi.fn(async () => []), delete: vi.fn(async () => true), add: vi.fn(async () => {}) }
   const caches = { open: vi.fn(async () => cache), match: vi.fn(async () => undefined), keys: vi.fn(async () => ['muslly-assets-v4-ybhrmcdlgyccywpmiucz', 'muslly-offline-v4-ybhrmcdlgyccywpmiucz']), delete: vi.fn(async () => true) }
   const fetch = vi.fn(async (_r: unknown) => response())
-  runInNewContext(source, { self: { location: { origin }, addEventListener: (name: string, fn: (e: any) => void) => handlers.set(name, fn), clients: { claim: async () => {} }, skipWaiting: async () => {} }, URL, Response, caches, fetch })
+  runInNewContext(source, { self: { location: { origin }, addEventListener: (name: string, fn: (event: HarnessEvent) => void) => handlers.set(name, fn), clients: { claim: async () => {} }, skipWaiting: async () => {} }, URL, Response, caches, fetch })
   async function dispatch(r: ReturnType<typeof request>) {
     let provided: Promise<Response> | undefined
     const pending: Promise<unknown>[] = []
