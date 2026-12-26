@@ -1,0 +1,21 @@
+import { describe, expect, it, vi } from 'vitest'
+import { BudgetRegistryError, checkBudgetsWithStore, settleBudgetsWithStore } from '../src/lib/ai/runtime/budget-engine.server'
+const now=new Date('2026-12-26T03:00:00Z')
+const base={id:'budget',organization_id:'org-a',scope:'agent:a',period:'daily',is_active:true,token_limit:100,cost_limit_cents:10,latency_ms_limit:null,consumed_tokens:10,consumed_cost_cents:1,window_start:'2026-12-26T00:00:00Z'}
+const ok=(data:unknown)=>({data,error:null})
+function fake(){return {read:vi.fn(),compareAndSet:vi.fn()}}
+describe('budget registry fail-closed and compare-and-set',()=>{
+ it('distinguishes a successful absence from a failed or undefined response',async()=>{
+  const s=fake();s.read.mockResolvedValue(ok(null));expect(await checkBudgetsWithStore(s,'org-a','a',now)).toEqual({allowed:true,scope:'ok'})
+  s.read.mockResolvedValue({data:null,error:{message:'unavailable'}});expect(await checkBudgetsWithStore(s,'org-a','a',now)).toMatchObject({allowed:false,scope:'unavailable'})
+  s.read.mockResolvedValue({data:null});expect(await checkBudgetsWithStore(s,'org-a','a',now)).toMatchObject({allowed:false})
+ })
+ it('denies transport rejection rather than uncaught permissive behavior',async()=>{const s=fake();s.read.mockRejectedValue(new Error('network'));expect(await checkBudgetsWithStore(s,'org-a','a',now)).toMatchObject({allowed:false})})
+ it('denies malformed and cross-organization rows',async()=>{for(const bad of [{...base,organization_id:'org-b'},{...base,consumed_tokens:-1},{...base,token_limit:'100'},{...base,window_start:'invalid'},{...base,window_start:'2027-01-01T00:00:00Z'}]){const s=fake();s.read.mockResolvedValueOnce(ok(null)).mockResolvedValueOnce(ok(bad));expect(await checkBudgetsWithStore(s,'org-a','a',now)).toMatchObject({allowed:false,scope:'unavailable'})}})
+ it('rejects a window rotation database failure',async()=>{const s=fake();s.read.mockResolvedValueOnce(ok(null)).mockResolvedValueOnce(ok({...base,window_start:'2026-12-25T00:00:00Z'}));s.compareAndSet.mockResolvedValue({data:null,error:{message:'timeout'}});expect(await checkBudgetsWithStore(s,'org-a','a',now)).toMatchObject({allowed:false})})
+ it('uses the actual reread when another caller already rotated the window',async()=>{const s=fake();s.read.mockResolvedValueOnce(ok(null)).mockResolvedValueOnce(ok({...base,window_start:'2026-12-25T00:00:00Z'})).mockResolvedValueOnce(ok({...base,consumed_tokens:100}));s.compareAndSet.mockResolvedValue(ok(null));expect(await checkBudgetsWithStore(s,'org-a','a',now)).toMatchObject({allowed:false,scope:'agent:a'});expect(s.compareAndSet).toHaveBeenCalledTimes(1)})
+ it('denies a budget disappearing during a compare-and-set retry',async()=>{const s=fake();s.read.mockResolvedValueOnce(ok(null)).mockResolvedValueOnce(ok({...base,window_start:'2026-12-25T00:00:00Z'})).mockResolvedValueOnce(ok(null));s.compareAndSet.mockResolvedValue(ok(null));expect(await checkBudgetsWithStore(s,'org-a','a',now)).toMatchObject({allowed:false,scope:'unavailable'})})
+ it('does not report settlement success on a write error',async()=>{const s=fake();s.read.mockResolvedValue(ok(base));s.compareAndSet.mockResolvedValue({data:null,error:{message:'write failed'}});await expect(settleBudgetsWithStore(s,'org-a','a',5,1,now)).rejects.toThrow(BudgetRegistryError)})
+ it('retries settlement using updated counters without overwriting a concurrent debit',async()=>{const s=fake();s.read.mockResolvedValueOnce(ok(base)).mockResolvedValueOnce(ok({...base,consumed_tokens:20,consumed_cost_cents:2})).mockResolvedValue(ok(null));s.compareAndSet.mockResolvedValueOnce(ok(null)).mockResolvedValueOnce(ok({...base,consumed_tokens:25,consumed_cost_cents:3}));await settleBudgetsWithStore(s,'org-a','a',5,1,now);expect(s.compareAndSet.mock.calls[1][2]).toMatchObject({consumed_tokens:25,consumed_cost_cents:3})})
+ it('rejects malformed success receipts and invalid usage rather than clamping',async()=>{const s=fake();s.read.mockResolvedValue(ok(base));s.compareAndSet.mockResolvedValue(ok({...base,id:'different'}));await expect(settleBudgetsWithStore(s,'org-a','a',5,1,now)).rejects.toThrow(BudgetRegistryError);await expect(settleBudgetsWithStore(s,'org-a','a',-1,1,now)).rejects.toThrow(BudgetRegistryError)})
+})
