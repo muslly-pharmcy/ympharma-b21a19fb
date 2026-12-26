@@ -654,5 +654,80 @@
     "sql_sha": "7e7a331881bcbb3e34cf1dcbd87448a31c417862aea19338dfd9e2a5028953ea",
     "revert_sha": "847be6a1c6ecd299c8a94a08bafb8a7d5cd0904c60cfcb3ffbbf4a362da3df53",
     "no_migration": true
+  },
+  "legacy_executive_report_hold": {
+    "base": "a2f535cc219cdd9eb0e42c756907646be3d0455b",
+    "previous_exact_ci": {
+      "run": 51990940230,
+      "job": 160748771176,
+      "workflows": 8,
+      "unit_passed": 1130,
+      "unit_skipped": 26,
+      "native_http": 12,
+      "browser": 38
+    },
+    "scope": "close global report assembly, direct admin preview/send and cron false acknowledgment; Sun Core global telemetry status held; historical archive direct access SQL review only; independent scoped ERP reports unaffected",
+    "metadata": {
+      "global_report_archive": true,
+      "global_telemetry": true,
+      "unverified_source_tables": 8,
+      "untrusted_truncate_maintain": true
+    },
+    "red": 4,
+    "focused_new": 22,
+    "focused_with_prior_crm": 30,
+    "native_checks": 38,
+    "local_passed": 279,
+    "local_skipped": 1,
+    "no_live_rows_read": true,
+    "no_migration": true,
+    "no_delivery": true,
+    "status": "review only; scoped source and destination contract, separate AI health path, independent release verification outstanding",
+    "files": [
+      {
+        "path": "src/lib/reports/daily-dispatcher.server.ts",
+        "sha256": "9a7a7667515f281f6d81edbf8d97faab54a65ad45ae6d29ac7f4f394d90631ae"
+      },
+      {
+        "path": "src/lib/sun-core.functions.ts",
+        "sha256": "ab17952f2a044d88f3cf4504210d4d92e7fb2d10b016210c8bda9a9c9ac11e33"
+      },
+      {
+        "path": "src/routes/api/public/hooks/daily-report.ts",
+        "sha256": "58183a7c275a9ee215dace9f5e1921a9b77a0972cb365d451d906c433d84d63a"
+      },
+      {
+        "path": "src/routes/_authenticated/admin.sun-core.tsx",
+        "sha256": "2da6cd45aa6e9496944a447140bbe29fc1dd946e9cb6f6722cc498155a40e105"
+      },
+      {
+        "path": "src/components/admin/LegacyReportNotice.tsx",
+        "sha256": "20fe712a823a405f0a9e219fe554b95b4cc80d8827b1e7d3c49263b4955bc673"
+      },
+      {
+        "path": "tests/daily-report-boundary.test.ts",
+        "sha256": "454b35c646be87c38a7e0843d940c949d8850b1131e17448882b705694d35023"
+      },
+      {
+        "path": "scripts/sql/executive-reports-scope-review.sql",
+        "sha256": "209ef7cbdfb42197623eef80af8c874e915a4a423df86987d9beba1b18714926"
+      },
+      {
+        "path": "scripts/sql/executive-reports-scope-revert-review.sql",
+        "sha256": "4a000dce354b738ca86393fefb2aaeacaf170a689ebd523f3f716c4fa66dcd34"
+      },
+      {
+        "path": "docs/qa/executive-report-scope-20261226.md",
+        "sha256": "bbec4353b20d1b13cb487af9cbc74fd710d1beb7a250b6b14ef334109c5ef1dd"
+      },
+      {
+        "path": "docs/qa/executive-report-native-proof-20261226.json",
+        "sha256": "ea614b8468964c082a63fb29ffd1632d625269938b4f235f9b6b8cf6ba8f7684"
+      },
+      {
+        "path": "docs/qa/skill-drafts/verified-executive-report-boundary/SKILL.md",
+        "sha256": "2d74039e338a7546bb813f4e57c75984c42821415d4ead052a4a00380b741015"
+      }
+    ]
   }
 }
