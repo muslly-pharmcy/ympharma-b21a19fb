@@ -42,6 +42,11 @@ describe.skipIf(process.env.INVENTORY_RPC_FIXTURE!=='1')('actual server tool inv
   expect(items.find(x=>x.id===id(21))).toMatchObject({store_code:null,supplier_name_text:null})
   expect(await call('store_query',{productId:id(22)})).toMatchObject({ok:false})
  })
+ it('returns verified scoped batch and expiry previews without other tenant identities',async()=>{
+  expect(await call('get_product_stock',{product_id:id(20)})).toMatchObject({ok:true,data:{total_batches:100000,returned_count:20,truncated:true,on_hand_not_sellable:true}})
+  expect(await call('get_product_stock',{product_id:id(22)})).toMatchObject({ok:true,data:{total_batches:0,returned_count:0,batches:[]}})
+  expect(await call('list_expiring_soon',{days:60})).toMatchObject({ok:true,data:{total_batches:115001,returned_count:50,truncated:true,on_hand_not_sellable:true}})
+ })
  it('returns low-stock totals under real row cap and denies wrong actor or branch',async()=>{
   expect(await call('list_low_stock',{threshold:1})).toMatchObject({ok:true,data:{total_matching:15001,returned_count:25,truncated:true}})
   expect(await call('search_products',{query:'fixture'},{branchId:id(9)})).toMatchObject({ok:false})

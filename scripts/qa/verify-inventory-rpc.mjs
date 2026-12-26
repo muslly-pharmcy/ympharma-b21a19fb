@@ -36,4 +36,16 @@ for(const s of [{p_branch:null},{p_branch:id(9)},{p_organization:id(2)},{p_actor
  eq((await search('fixture',s)).ok,false);eq((await roll(id(20),null,s)).ok,false)
 }
 eq((await search('fixture',{}, {},false)).ok,false);eq((await roll(id(20),null,{},false)).ok,false)
+
+const previewCall=(p_product,p_as_of,p_days,p_limit=50,scopeOverride={},authorized=true)=>call('ai_scoped_stock_preview_v1',{...scope,...scopeOverride,p_product,p_as_of,p_days,p_limit},authorized)
+const scopedBatches=await ok(previewCall(id(20),null,null,20))
+eq(scopedBatches.total_batches,100000);eq(scopedBatches.returned_count,20);eq(scopedBatches.on_hand_not_sellable,true)
+eq((await ok(previewCall(id(22),null,null,20))).total_batches,0)
+const today=new Date().toISOString().slice(0,10)
+const expiring=await ok(previewCall(null,today,60))
+eq(expiring.total_batches,115001);eq(expiring.returned_count,50)
+eq(expiring.items.every(r=>r.product_id!==id(22)),true)
+eq((await previewCall(id(20),null,null,20,{p_branch:id(9)})).ok,false)
+eq((await previewCall(id(20),null,null,20,{},false)).ok,false)
+
 console.log(JSON.stringify({synthetic:true,production_touched:false,actual_postgrest_http:true,checks,stock_rows:115005,catalog_products:15005,native_exact_total:'12500.000',distinct_catalog_preview:50,public_identity_scoped:true}))

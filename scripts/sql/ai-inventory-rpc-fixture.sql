@@ -44,3 +44,6 @@ ADD COLUMN dosage_form text,ADD COLUMN strength text,ADD COLUMN active_ingredien
 ADD COLUMN description_ar text,ADD COLUMN sbdma_official_price numeric,
 ADD COLUMN requires_prescription boolean DEFAULT false,
 ADD COLUMN agent_name text,ADD COLUMN manufacturer_country text,ADD COLUMN category_id uuid;
+ALTER TABLE public.inv_stock_batches ADD COLUMN qty_reserved numeric(14,3) NOT NULL DEFAULT 0,
+ADD COLUMN expiry_date date, ADD COLUMN batch_no text;
+UPDATE public.inv_stock_batches SET expiry_date=current_date+30,batch_no='fixture';

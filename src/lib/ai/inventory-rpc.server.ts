@@ -72,3 +72,36 @@ export async function scopedCatalogSearch(client:RpcClient,actor:Source,filters:
  })
  return {source:x.source,stock_amount_claimed:false,retail_price_claimed:false,clinical_verified:false,total_matching:x.total_matching,returned_count:items.length,truncated:x.truncated,items}
 }
+
+function isoDate(x: unknown):x is string {
+ if(typeof x!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(x))return false
+ const d=new Date(x+'T00:00:00Z')
+ return Number.isFinite(d.getTime())&&d.toISOString().slice(0,10)===x
+}
+export async function scopedStockPreview(client:RpcClient,actor:Source,options:{product:string;limit:number}|{days:number;asOf:string;limit:number}){
+ const product='product' in options?options.product:null
+ const days='days' in options?options.days:null
+ const asOf='asOf' in options?options.asOf:null
+ const limit=options.limit
+ if(!Number.isSafeInteger(limit)||limit<1||limit>50||
+ (product!==null&&!isUuid(product))||
+ (days!==null&&(!Number.isSafeInteger(days)||days<1||days>365||!isoDate(asOf))))throw unavailable()
+ const x=await call(client,'ai_scoped_stock_preview_v1',{...scope(actor),p_product:product,p_as_of:asOf,p_days:days,p_limit:limit})
+ if(x.mode!==(product===null?'expiry':'product')||x.product_id!==product||x.as_of!==asOf||x.horizon_days!==days||x.on_hand_not_sellable!==true||
+ !count(x.total_batches)||!count(x.returned_count)||!Array.isArray(x.items)||x.returned_count!==Math.min(limit,x.total_batches)||x.items.length!==x.returned_count||x.truncated!==(x.total_batches>x.returned_count))throw unavailable()
+ const cutoff=days===null?null:new Date(Date.parse(asOf+'T00:00:00Z')+days*86400000).toISOString().slice(0,10)
+ const seen=new Set<string>();let lastDate='',lastId=''
+ const items=x.items.map(r=>{
+  if(!isObj(r)||!isUuid(r.id)||!isUuid(r.product_id)||!isUuid(r.warehouse_id)||seen.has(r.id)||(product!==null&&r.product_id!==product)||
+    (r.expiry_date!==null&&!isoDate(r.expiry_date))||!optionalText(r.batch_no))throw unavailable()
+  if(asOf!==null&&cutoff!==null&&(!isoDate(r.expiry_date)||r.expiry_date<asOf||r.expiry_date>cutoff))throw unavailable()
+  const sortDate=r.expiry_date===null?'9999-99-99':String(r.expiry_date)
+  if(sortDate<lastDate||(sortDate===lastDate&&r.id<lastId))throw unavailable()
+  const on=quantityMilli(r.qty_on_hand),reserved=quantityMilli(r.qty_reserved)
+  if(on<=0)throw unavailable()
+  lastDate=sortDate;lastId=r.id;seen.add(r.id)
+  return {id:r.id,product_id:r.product_id,warehouse_id:r.warehouse_id,qty_on_hand:on/1000,qty_reserved:reserved/1000,expiry_date:r.expiry_date,batch_no:r.batch_no}
+ })
+ const preview={total_batches:x.total_batches,returned_count:items.length,truncated:x.truncated,on_hand_not_sellable:true}
+ return product===null?{...preview,horizon_days:days,as_of:asOf,items}:{...preview,batches:items}
+}

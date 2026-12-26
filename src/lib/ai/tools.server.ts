@@ -8,7 +8,7 @@ import { publicCatalogSearchTerms } from '@/lib/public-catalog-search'
 import { ilikeContains, sanitizeFilterTerm } from '@/lib/security/postgrest-filter'
 import { decimalPublicProductLookup } from './public-product-decimal'
 import { hasPermission, type Actor } from '../session.server'
-import { inventoryRpcEnabled, scopedCatalogSearch, scopedLowStock, scopedProductRollup } from './inventory-rpc.server'
+import { inventoryRpcEnabled, scopedCatalogSearch, scopedLowStock, scopedProductRollup, scopedStockPreview } from './inventory-rpc.server'
 
 export interface ToolContext {
   actor: Actor
@@ -201,6 +201,10 @@ const TOOLS: Record<string, ToolDefinition> = {
       if (!hasPermission(actor, 'inventory.read')) return { ok: false, error: 'Required inventory permission missing' }
       const pid = String(input.product_id ?? '').trim()
       if (!pid) return { ok: false, error: 'product_id is required' }
+      if (inventoryRpcEnabled()) {
+        try { return { ok: true, data: await scopedStockPreview(await admin(), actor, { product: pid, limit: 20 }) } }
+        catch { return { ok: false, error: 'Scoped stock batches unavailable' } }
+      }
       const { query } = await scopedBatchQuery(actor, 'warehouse_id,qty_on_hand,qty_reserved,expiry_date')
       const result = checkedBatchRows(await query.eq('product_id', pid).gt('qty_on_hand', 0)
         .order('expiry_date', { ascending: true }).order('id').limit(20), false)

@@ -39,3 +39,25 @@ describe('scoped inventory RPC response gate',()=>{
   await expect(scopedLowStock(client({mode:'low_stock',tracked_only:true,threshold:'5.000',total_matching:3,items:[]}),actor,5)).rejects.toThrow()
  })
 })
+
+describe('scoped read-only batch and expiry preview',()=>{
+ const batch={id:id(21),product_id:product,warehouse_id:id(22),qty_on_hand:'2.125',qty_reserved:'1.000',expiry_date:'2027-01-15',batch_no:'fixture'}
+ const d={mode:'product',product_id:product,as_of:null,horizon_days:null,on_hand_not_sellable:true,total_batches:1,returned_count:1,truncated:false,items:[batch]}
+ it('keeps on-hand explicitly separate from sellable and validates exact product',async()=>{
+   const {scopedStockPreview}=await import('@/lib/ai/inventory-rpc.server')
+   const r=await scopedStockPreview(client(d),actor,{product,limit:20})
+   expect(r).toMatchObject({on_hand_not_sellable:true,batches:[{qty_on_hand:2.125,qty_reserved:1}]})
+   for(const data of [{...d,items:[{...batch,product_id:id(99)}]},{...d,items:[{...batch,qty_on_hand:'0.000'}]},{...d,items:[{...batch,qty_reserved:null}]},{...d,total_batches:2}]){
+     await expect(scopedStockPreview(client(data),actor,{product,limit:20})).rejects.toThrow()
+   }
+ })
+ it('rejects expired or beyond-window rows and reports only verified preview',async()=>{
+   const {scopedStockPreview}=await import('@/lib/ai/inventory-rpc.server')
+   const opt={days:30,asOf:'2027-01-01',limit:50}
+   const ex={...d,mode:'expiry',product_id:null,as_of:opt.asOf,horizon_days:opt.days}
+   expect(await scopedStockPreview(client(ex),actor,opt)).toMatchObject({as_of:opt.asOf,horizon_days:30,items:[{expiry_date:'2027-01-15'}]})
+   for(const expiry_date of ['2026-12-31','2027-02-01','2027-02-30',null]){
+     await expect(scopedStockPreview(client({...ex,items:[{...batch,expiry_date}]}),actor,opt)).rejects.toThrow()
+   }
+ })
+})

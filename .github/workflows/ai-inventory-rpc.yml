@@ -34,7 +34,7 @@ jobs:
             if docker exec qa-inventory-db pg_isready -U postgres; then break; fi
             sleep 1
           done
-          for f in ai-inventory-rpc-fixture.sql ai-inventory-rollup-review.sql ai-inventory-search-review.sql; do
+          for f in ai-inventory-rpc-fixture.sql ai-inventory-rollup-review.sql ai-inventory-search-review.sql ai-inventory-preview-review.sql; do
             docker exec -i qa-inventory-db psql -U postgres -v ON_ERROR_STOP=1 < "scripts/sql/$f"
           done
           docker run -d --name qa-inventory-api --network qa-inventory-net -p 127.0.0.1:3112:3000 \
