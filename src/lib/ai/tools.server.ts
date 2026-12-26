@@ -7,7 +7,7 @@ import { getPublicSupabaseConfig } from '@/integrations/supabase/public-config'
 import { publicCatalogSearchTerms } from '@/lib/public-catalog-search'
 import { ilikeContains, sanitizeFilterTerm } from '@/lib/security/postgrest-filter'
 import { decimalPublicProductLookup } from './public-product-decimal'
-import type { Actor } from '../session.server'
+import { hasPermission, type Actor } from '../session.server'
 
 export interface ToolContext {
   actor: Actor
@@ -204,6 +204,9 @@ const TOOLS: Record<string, ToolDefinition> = {
     key: 'ops_snapshot',
     description: 'Snapshot of open POs, active prescriptions, and pending claims for the authorized org or branch.',
     execute: async ({ actor }) => {
+      if (!hasPermission(actor, 'purchase.read') || !hasPermission(actor, 'prescription.read') || !hasPermission(actor, 'insurance.read')) {
+        return { ok: false, error: 'Operational snapshot permission required' }
+      }
       const sb = await admin()
       const org = actor.organizationId
       const branch = actor.branchId
