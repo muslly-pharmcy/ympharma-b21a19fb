@@ -1,0 +1,63 @@
+{
+  "schema": 1,
+  "baselineCommit": "b865012ee1aadcdb84b75ff09227ee455a2f8a70",
+  "qualification": "local reviewed delta: exact schema cases + concurrent/expired snapshot red-green",
+  "total": 148,
+  "suites": {
+    "analytics-scope.test.ts": {
+      "count": 12,
+      "caseNamesSha256": "2addc9985260958c058387842d9fa88fa38598ac0a450edf65ef3ee94a3e8608",
+      "fileSha256": "f958789a7e73bd5caa47a8393a2f6604b47f1eb4f3d25897a7efbadbe405bc4e"
+    },
+    "checkout-inquiry-policy.test.ts": {
+      "count": 6,
+      "caseNamesSha256": "6edaf11480d110c9b063c9608c49d1a1ce52258ccf0047d9cd03d04f4b44d4ee",
+      "fileSha256": "9a1060579fc5a3be2b494ad8d1b0843e8e10b51561dc88d8e0aa1852bad62ce1"
+    },
+    "client-credential-boundary.test.ts": {
+      "count": 3,
+      "caseNamesSha256": "3adcaae8d95fc1e8b282c70818f1b3bb3cb9458ba3f580d797bc7a299eaab506",
+      "fileSha256": "1687006f11c236e15f3dd952694fb169f4d74d29f42d7a88c860b781a61d37c8"
+    },
+    "daily-report-boundary.test.ts": {
+      "count": 22,
+      "caseNamesSha256": "f0b51279599fa210e7013f8062b1e2a80a1ecd601b05b07fcf700be5ff5244ff",
+      "fileSha256": "d50cd56fca5bc5f60bde65a7ad738124fe82ba5ff9c5c53c66cc6ce46d2dbac9"
+    },
+    "diagnostic-no-store.test.ts": {
+      "count": 4,
+      "caseNamesSha256": "b383ddc5f336d13b0ceeadb5996d20ee41357fef8ca82094fb33ac89aa9bcd72",
+      "fileSha256": "e858001ce8e1326b0b5441c6ce665b8516f1094ffb3ba0894373607e3d827047"
+    },
+    "diagnostic-status-panel.test.tsx": {
+      "count": 13,
+      "caseNamesSha256": "540662e9ffcd3eacb73b104d952953000b100add8e3b7780b5878b7a168da657",
+      "fileSha256": "ae497ec6ce912c9a9957dbc0269f4e883c46576992db9f463d83bc3dfaff9fa0"
+    },
+    "ephemeral-snapshot.test.tsx": {
+      "count": 5,
+      "caseNamesSha256": "1930c5204907f969193a1a3b053a75773ef20c01f546a5fe1277ac26ee0b5d74",
+      "fileSha256": "9f676725e10d9586ca6ebab85911cc43675c6e5e79735fa28f82d5d10f7a5d8f"
+    },
+    "legacy-diagnostics-boundary.test.ts": {
+      "count": 22,
+      "caseNamesSha256": "eeace622d03519d7b5f01e40ef232028aafcc12ad327dfd18b104975210833c1",
+      "fileSha256": "0d2f5399f87c4489926bd40cea56e16a801903d219ad29202c2e909671c1c4e2"
+    },
+    "pwa-cache-boundary.test.ts": {
+      "count": 20,
+      "caseNamesSha256": "52edbe0325f95d4aa549969752e390c1ff1dfcdbd14c7dfcc0bb414d6b7109e4",
+      "fileSha256": "a38aba2e6b1d42f49e5d8e0658fa5235a58b056c913501fbbb34b77b1454c3d2"
+    },
+    "telemetry-boundary.test.ts": {
+      "count": 23,
+      "caseNamesSha256": "f0e6d4587854c4feaf1b18a966da7cd5e201b445a4164671c5a0ae7b6eccacee",
+      "fileSha256": "21c0445322b64054ab6f0fb0324910d995d223058789ed6612b29658e335b667"
+    },
+    "whatsapp-inbound-boundary.test.ts": {
+      "count": 18,
+      "caseNamesSha256": "fe270761830fe1f76d468a5fa308d167d251f1acdc6fa065d7a243fafed859fa",
+      "fileSha256": "fb9c875481acd44925fc588f15ee57b71ce236887320cbc347ffbe57dd7bd4da"
+    }
+  }
+}

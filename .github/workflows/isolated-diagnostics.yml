@@ -31,11 +31,12 @@ jobs:
         run: |
           set -eu
           CLEAN="$(mktemp -d "$RUNNER_TEMP/diagnostics-clean-XXXXXX")"
-          rsync -a --exclude='.git' --exclude='.env*' --exclude='node_modules' --exclude='test-results' --exclude='.output' "$GITHUB_WORKSPACE/" "$CLEAN/"
+          node scripts/qa/diagnostics-source-attestation.mjs "$GITHUB_WORKSPACE" "$CLEAN"
           mkdir -p "$CLEAN/node_modules" "$GITHUB_WORKSPACE/test-results/isolated-diagnostics"
           docker run --rm --network none --cap-drop ALL --security-opt no-new-privileges \
             --user "$(id -u):$(id -g)" \
             --env "DIAGNOSTIC_SOURCE_COMMIT=$(git rev-parse HEAD)" \
+            --env "DIAGNOSTIC_SOURCE_ATTESTATION_SHA256=$(sha256sum "$CLEAN/.diagnostic-source-attestation.json" | cut -d' ' -f1)" \
             --mount "type=bind,source=$CLEAN,target=/repo" \
             --mount "type=bind,source=$GITHUB_WORKSPACE/node_modules,target=/repo/node_modules" \
             --mount "type=bind,source=$GITHUB_WORKSPACE/test-results/isolated-diagnostics,target=/repo/test-results/isolated-diagnostics" \

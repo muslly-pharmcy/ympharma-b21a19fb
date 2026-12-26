@@ -3,7 +3,7 @@ import { createElement } from 'react'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { DiagnosticStatusPanel } from '@/components/admin/DiagnosticStatusPanel'
-import { PHOENIX_PHASES, diagnosticPhase, type DiagnosticReport } from '@/lib/admin/diagnostic-status'
+import { PHOENIX_PHASES, TITANOS_PHASES, diagnosticPhase, type DiagnosticReport } from '@/lib/admin/diagnostic-status'
 afterEach(cleanup)
 const held:DiagnosticReport={scope:'administrator_authorization_only',phases:PHOENIX_PHASES.map(diagnosticPhase)}
 describe('manual diagnostic status panel',()=>{
@@ -43,7 +43,7 @@ describe('strict phase contract and stale authorization',()=>{
     fireEvent.click(screen.getByRole('button'))
     expect(await screen.findByText('تعذّر التحقق من الصلاحية.')).toBeTruthy()
   })
-  it('rejects altered titles, duplicate phases or the wrong report kind',async()=>{
+  it('rejects altered titles',async()=>{
     const load=vi.fn().mockResolvedValue({...held,phases:held.phases.map(p=>({...p,title:'forged'}))})
     render(createElement(DiagnosticStatusPanel,{title:'Phoenix',load,phases:PHOENIX_PHASES}))
     fireEvent.click(screen.getByRole('button'))
@@ -58,4 +58,21 @@ describe('strict phase contract and stale authorization',()=>{
     fireEvent(window,new Event('focus'))
     expect(screen.queryByText('تم التحقق من الصلاحية')).toBeNull()
   })
+  it.each([
+    ['duplicate phase',{...held,phases:[held.phases[0],...held.phases.slice(0,-1)]}],
+    ['reordered phases',{...held,phases:[...held.phases].reverse()}],
+    ['wrong report kind',{...held,phases:TITANOS_PHASES.map(diagnosticPhase)}],
+    ['missing phase',{...held,phases:held.phases.slice(1)}],
+    ['unknown phase status',{...held,phases:held.phases.map(p=>({...p,status:'unknown'}))}],
+    ['extra phase field',{...held,phases:held.phases.map(p=>({...p,secret:'synthetic datum'}))}],
+    ['extra report field',{...held,secret:'synthetic datum'}],
+  ])('rejects %s without disclosure',async(_name,payload)=>{
+    const load=vi.fn().mockResolvedValue(payload)
+    render(createElement(DiagnosticStatusPanel,{title:'Phoenix',load,phases:PHOENIX_PHASES}))
+    fireEvent.click(screen.getByRole('button'))
+    expect(await screen.findByText('تعذّر التحقق من الصلاحية.')).toBeTruthy()
+    expect(screen.queryByText('تم التحقق من الصلاحية')).toBeNull()
+    expect(screen.queryByText('synthetic datum')).toBeNull()
+  })
+
 })

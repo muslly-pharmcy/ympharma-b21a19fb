@@ -12,10 +12,12 @@ export function useEphemeralSnapshot<T>(load:()=>Promise<T>) {
   const generation=useRef(0)
   const timer=useRef<ReturnType<typeof setTimeout>|null>(null)
   const active=useRef(false)
+  const inFlight=useRef(false)
   useEffect(()=>{
     active.current=true
     const cancel=()=>{
       generation.current++
+      inFlight.current=false
       if(timer.current!==null)clearTimeout(timer.current)
       timer.current=null
     }
@@ -37,13 +39,15 @@ export function useEphemeralSnapshot<T>(load:()=>Promise<T>) {
     }
   },[])
   async function refresh(){
-    if(loading||!active.current||document.visibilityState==='hidden')return
+    if(inFlight.current||!active.current||document.visibilityState==='hidden')return
+    inFlight.current=true
     const request=++generation.current
     if(timer.current!==null)clearTimeout(timer.current)
     setLoading(true);setError(false);setData(null)
     const deadline=Date.now()+SNAPSHOT_TTL_MS
     timer.current=setTimeout(()=>{
       generation.current++
+      inFlight.current=false
       setData(null);setLoading(false);setError(false)
     },SNAPSHOT_TTL_MS)
     const current=()=>active.current&&request===generation.current&&Date.now()<deadline&&document.visibilityState!=='hidden'
@@ -51,7 +55,7 @@ export function useEphemeralSnapshot<T>(load:()=>Promise<T>) {
       const response=await load()
       if(current())setData(response)
     }catch{if(current())setError(true)}
-    finally{if(current())setLoading(false)}
+    finally{if(current()){inFlight.current=false;setLoading(false)}}
   }
   return {data,loading,error,refresh}
 }

@@ -38,4 +38,28 @@ describe('ephemeral scoped data',()=>{
     expect(result.current.error).toBe(true)
     expect(result.current.data).toBeNull()
   })
+  it('coalesces rapid refresh calls before React commits the loading state',async()=>{
+    let settle:(v:string)=>void=()=>{}
+    const load=vi.fn(()=>new Promise<string>(resolve=>{settle=resolve}))
+    const {result}=renderHook(()=>useEphemeralSnapshot(load))
+    const pending:Promise<void>[]=[]
+    act(()=>{pending.push(result.current.refresh());pending.push(result.current.refresh())})
+    expect(load).toHaveBeenCalledOnce()
+    await act(async()=>{settle('one snapshot');await Promise.all(pending)})
+    expect(result.current.data).toBe('one snapshot')
+  })
+  it('never restores an expired response even after a new successful refresh',async()=>{
+    vi.useFakeTimers()
+    let settle:(v:string)=>void=()=>{}
+    const load=vi.fn().mockImplementationOnce(()=>new Promise<string>(resolve=>{settle=resolve})).mockResolvedValueOnce('new scope')
+    const {result}=renderHook(()=>useEphemeralSnapshot(load))
+    let pending:Promise<void>|undefined
+    act(()=>{pending=result.current.refresh()})
+    act(()=>{vi.advanceTimersByTime(SNAPSHOT_TTL_MS)})
+    await act(async()=>{await result.current.refresh()})
+    expect(result.current.data).toBe('new scope')
+    await act(async()=>{settle('expired previous scope');await pending})
+    expect(result.current.data).toBe('new scope')
+  })
+
 })
