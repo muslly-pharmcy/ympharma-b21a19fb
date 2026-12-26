@@ -29,7 +29,7 @@ import type { KernelCall } from './types'
 import { classifyIntent, type IntentDecision } from './intent-router'
 import { loadClientRecord, renderClientRecordBlock, rememberForClient, type ClientRecord } from './ego-memory.server'
 import { extractDrugMentions, groundClinically } from './clinical-rag.server'
-import { runVolition, renderVolitionDirective, type VolitionTrace } from './volition.server'
+import { minimumClinicalRisk, runVolition, renderVolitionDirective, type VolitionTrace } from './volition.server'
 import { requestApproval, requiresApproval as hitlRequiresApproval, type HitlRisk } from './hitl.server'
 
 
@@ -263,7 +263,7 @@ export async function dispatch(actor: Actor, req: KernelDispatchInput): Promise<
       : null
 
   // 7d. Human-in-the-loop gate — high-risk actions never execute autonomously.
-  const riskLevel: HitlRisk = volition?.riskLevel ?? (intent.clinicalRisk ? 'moderate' : 'low')
+  const riskLevel: HitlRisk = volition?.riskLevel ?? minimumClinicalRisk(grounding.highestSeverity,intent.clinicalRisk)
   const needsApproval = hitlRequiresApproval({ actionKey: req.actionKey, riskLevel })
 
   // 8. Insert run
