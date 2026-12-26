@@ -18,9 +18,16 @@ function isPolicyRow(value: unknown): value is PolicyRow {
       !Number.isFinite(v.priority) || v.is_active !== true || !v.rule ||
       typeof v.rule !== 'object' || Array.isArray(v.rule)) return false
   const r = v.rule as Record<string, unknown>
+  if (!Object.keys(r).every(k => ['when','require','deny','reason'].includes(k))) return false
   if (r.deny !== undefined && typeof r.deny !== 'boolean') return false
   if (r.reason !== undefined && typeof r.reason !== 'string') return false
-  if (r.when !== undefined && (!r.when || typeof r.when !== 'object' || Array.isArray(r.when))) return false
+  if (r.when !== undefined) {
+    if (!r.when || typeof r.when !== 'object' || Array.isArray(r.when)) return false
+    if (!Object.entries(r.when).every(([key,value]) =>
+      /^[A-Za-z][A-Za-z0-9_]{0,63}$/.test(key) &&
+      (value === null || typeof value === 'boolean' || typeof value === 'string' || (typeof value === 'number' && Number.isFinite(value))),
+    )) return false
+  }
   if (r.require !== undefined && (!Array.isArray(r.require) || !r.require.every(
     (x: unknown) => typeof x === 'string' && (x === 'human_approval' || /^role:[a-z_]+$/.test(x)),
   ))) return false
@@ -59,6 +66,9 @@ export async function evaluatePolicyWithRegistry(actor: Actor, call: KernelCall,
     return { allowed: false, deniedReason: 'Policy registry unavailable or invalid', policyKey: 'policy_registry_unavailable' }
   }
   for (const row of rows) {
+    if (row.rule.when && Object.keys(row.rule.when).some(key => !Object.prototype.hasOwnProperty.call(call.context, key))) {
+      return { allowed: false, deniedReason: 'Policy context unavailable', policyKey: row.key }
+    }
     if (!matches(row.rule.when, call.context)) continue
     if (row.rule.deny) {
       return { allowed: false, deniedReason: row.rule.reason ?? 'denied by policy', policyKey: row.key }
