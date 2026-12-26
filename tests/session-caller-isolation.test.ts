@@ -56,7 +56,7 @@ beforeEach(() => {
     }
     if (url.pathname === '/rest/v1/organization_members') {
       if (membershipDenied) return json([])
-      return json([{ organization_id: `org-${userId}`, role: 'viewer', branch_scope: [`branch-${userId}`] }])
+      return json([{ organization_id: `org-${userId}`, role: 'viewer', branch_scope: [userId==='caller-a'?'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa':'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'] }])
     }
     if (url.pathname === '/rest/v1/user_roles') return json([{ role: 'staff' }])
     throw new Error(`Unexpected synthetic request path: ${url.pathname}`)
@@ -68,8 +68,8 @@ afterEach(() => vi.unstubAllGlobals())
 describe('caller-scoped actor resolution', () => {
   it('isolates simultaneous callers and trusts verified Auth user IDs over decoded claims', async () => {
     const [a, b] = await Promise.all([asCaller(tokenA, '192.0.2.1'), asCaller(tokenB, '192.0.2.2')])
-    expect(a).toMatchObject({ userId: 'caller-a', organizationId: 'org-caller-a', branchId: 'branch-caller-a', roles: ['staff'], orgRole: 'viewer', ip: '192.0.2.1' })
-    expect(b).toMatchObject({ userId: 'caller-b', organizationId: 'org-caller-b', branchId: 'branch-caller-b', roles: ['staff'], orgRole: 'viewer', ip: '192.0.2.2' })
+    expect(a).toMatchObject({ userId: 'caller-a', organizationId: 'org-caller-a', branchId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', roles: ['staff'], orgRole: 'viewer', ip: '192.0.2.1' })
+    expect(b).toMatchObject({ userId: 'caller-b', organizationId: 'org-caller-b', branchId: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', roles: ['staff'], orgRole: 'viewer', ip: '192.0.2.2' })
     for (const call of calls.filter((call) => call.path.startsWith('/rest/'))) {
       expect(call.userFilter).toBe(call.token === tokenA ? 'eq.caller-a' : 'eq.caller-b')
       expect(call.apiKey).toBe('sb_publishable_synthetic')
