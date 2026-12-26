@@ -42,10 +42,11 @@ async function admin() {
   return supabaseAdmin as any
 }
 
-export function requireApprovalReceipt(result: {data:unknown;error:unknown}, organizationId:string, status:HitlStatus, expectedId?:string):string {
+export function requireApprovalReceipt(result: {data:unknown;error:unknown}, organizationId:string, status:HitlStatus, expectedId?:string, expectedFields:Readonly<Record<string,unknown>>={}):string {
   if(!result||result.error!==null||!result.data||typeof result.data!=='object'||Array.isArray(result.data))throw new Error('Approval operation not confirmed')
   const row=result.data as Record<string,unknown>
   if(typeof row.id!=='string'||!row.id||row.organization_id!==organizationId||row.status!==status||(expectedId!==undefined&&row.id!==expectedId))throw new Error('Approval operation not confirmed')
+  for(const [key,value] of Object.entries(expectedFields))if(row[key]!==value)throw new Error('Approval operation not confirmed')
   return row.id
 }
 
@@ -55,6 +56,7 @@ export async function requestApproval(req: HitlRequest): Promise<string> {
     .from('air_hitl_approvals')
     .insert({
       organization_id: req.organizationId,
+      status: 'pending',
       run_id: req.runId ?? null,
       agent_key: req.agentKey,
       action_key: req.actionKey,
@@ -64,9 +66,9 @@ export async function requestApproval(req: HitlRequest): Promise<string> {
       requested_by: req.requestedBy ?? null,
       correlation_id: req.correlationId ?? null,
     })
-    .select('id,organization_id,status')
+    .select('id,organization_id,status,run_id,agent_key,action_key,risk_level,requested_by,correlation_id')
     .maybeSingle()
-  return requireApprovalReceipt({data,error},req.organizationId,'pending')
+  return requireApprovalReceipt({data,error},req.organizationId,'pending',undefined,{run_id:req.runId??null,agent_key:req.agentKey,action_key:req.actionKey,risk_level:req.riskLevel,requested_by:req.requestedBy??null,correlation_id:req.correlationId??null})
 }
 
 export async function listApprovals(orgId: string, status: HitlStatus | 'all' = 'pending', limit = 50) {
@@ -102,6 +104,6 @@ export async function decideApproval(args: {
     .eq('id', args.approvalId)
     .eq('organization_id', args.organizationId)
     .eq('status', 'pending')
-    .select('id,organization_id,status').maybeSingle()
-  requireApprovalReceipt({data,error},args.organizationId,args.approve?'approved':'rejected',args.approvalId)
+    .select('id,organization_id,status,decided_by').maybeSingle()
+  requireApprovalReceipt({data,error},args.organizationId,args.approve?'approved':'rejected',args.approvalId,{decided_by:args.decidedBy})
 }
