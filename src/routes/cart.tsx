@@ -1,3 +1,4 @@
+import { allowsDirectProductInquiryCart } from '@/lib/public-product-presentation'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { useAuth } from '@/context/AuthContext'
 import { GuestQuoteCart } from '@/components/store/GuestQuoteCart'
@@ -89,7 +90,7 @@ function AccountCart({ userId }: { userId: string }) {
     onSuccess: () => qc.invalidateQueries({ queryKey: ['cart'] }),
   })
 
-  const hasRestricted = items.some((it) => it.product?.requires_prescription)
+  const hasRestricted = items.some((it) => !allowsDirectProductInquiryCart(it.product?.requires_prescription, it.product_id))
   const canInquire = buildCheckoutInquiryNames(items, MAX_INQUIRY_NAMES) !== null
   const canHold = buildHoldItems(items) !== null
 
@@ -144,7 +145,7 @@ function AccountCart({ userId }: { userId: string }) {
           </div>
           <ul className="space-y-3">
             {items.map((it) => {
-              const restricted = it.product?.requires_prescription
+              const restricted = !allowsDirectProductInquiryCart(it.product?.requires_prescription, it.product_id)
               return (
                 <li
                   key={it.id}

@@ -18,6 +18,7 @@ import { addGuestLine } from '@/lib/guest-cart-store'
 import { toast } from 'sonner'
 import { ProductImage } from '@/components/store/ProductImage'
 import { ProductInquiryLink } from '@/components/store/ProductInquiryLink'
+import { publicProductPresentation } from '@/lib/public-product-presentation'
 import { ProductAiGuide } from '@/components/store/ProductAiGuide'
 import { PharmacologyPanel } from '@/components/store/PharmacologyPanel'
 
@@ -142,6 +143,7 @@ function ProductDetailPage() {
   }
 
   const { product } = data
+  const presentation = publicProductPresentation(product)
   const hero = images[0]?.url
 
   return (
@@ -218,13 +220,8 @@ function ProductDetailPage() {
             <ProductAiGuide
               key={productId}
               productId={productId}
-              canMatch={
-                (Array.isArray(product.active_ingredients)
-                  ? product.active_ingredients.length > 0
-                  : typeof product.active_ingredients === 'string' && product.active_ingredients.trim().length > 0)
-                && Boolean(product.strength && product.dosage_form && product.manufacturer)
-              }
-              showReviewNotice={product.requires_prescription === true}
+              canMatch={presentation.canMatch}
+              showReviewNotice={presentation.reviewOnly}
             />
 
             <div className="rounded-2xl bg-primary/5 p-4">
@@ -232,11 +229,10 @@ function ProductDetailPage() {
               <p className="mt-2 text-xs leading-5 text-gray-600">يُؤكَّد سعر البيع الفعلي وتوفر الصنف مع الصيدلية عند مراجعة الطلب.</p>
             </div>
 
-            {product.requires_prescription !== false ? (
+            {presentation.reviewOnly ? (
               <div className="space-y-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
                 <p>
-                  هذا المنتج يتطلب <b>وصفة طبية</b>. يرجى التواصل مع الصيدلي أو رفع
-                  الوصفة قبل الطلب — لا يمكن إضافته للسلة مباشرة.
+                  {presentation.notice}
                 </p>
                 <ProductInquiryLink productName={product.name_ar ?? product.name_en ?? 'المنتج'} />
               </div>
@@ -288,7 +284,7 @@ function ProductDetailPage() {
             )}
 
             <PharmacologyPanel
-              product={product}
+              product={presentation.canMatch ? product : {}}
               displayName={product.name_ar ?? product.name_en ?? 'المنتج'}
             />
 

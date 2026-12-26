@@ -57,11 +57,6 @@ export const getWhatsAppStatus = createServerFn({ method: 'GET' })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     if (!(await checkAppRole(context.supabase, context.userId, 'admin'))) throw new Error('صلاحيات المدير مطلوبة')
-    const phoneNumberId = process.env['WHATSAPP_PHONE_NUMBER_ID'] || '1261889173677539'
-    return {
-      configured: Boolean(process.env['WHATSAPP_ACCESS_TOKEN'] && phoneNumberId),
-      phoneNumberId,
-      wabaId: process.env['WHATSAPP_WABA_ID'] ?? '',
-      graphVersion: 'v20.0',
-    }
+    const { whatsappTransportStatus } = await import('./send.server')
+    return whatsappTransportStatus()
   })

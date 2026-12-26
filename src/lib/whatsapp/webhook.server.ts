@@ -33,8 +33,8 @@ export function safeEqual(a: string, b: string): boolean {
 }
 
 /** Verify Meta's `x-hub-signature-256` header against the exact raw body bytes. */
-export function verifySignature(rawBody: string, header: string | null, secret: string): boolean {
-  if (!header || !header.startsWith('sha256=')) return false
+export function verifySignature(rawBody: string | Uint8Array, header: string | null, secret: string): boolean {
+  if (!secret || !header || !/^sha256=[a-fA-F0-9]{64}$/.test(header)) return false
   const expected = createHmac('sha256', secret).update(rawBody).digest('hex')
   const a = Buffer.from(header.slice('sha256='.length), 'hex')
   const b = Buffer.from(expected, 'hex')
@@ -60,7 +60,7 @@ export function handleVerification(request: Request): Response {
   return new Response('forbidden', { status: 403 })
 }
 
-/** Flatten an envelope into idempotent `whatsapp_events` rows. */
+/** Legacy identity projection only; never stores the entire signed envelope. */
 export function toEventRows(
   envelope: WhatsAppEnvelope,
   correlationId: string,
@@ -79,7 +79,7 @@ export function toEventRows(
           direction: 'inbound',
           from_number: m.from ?? null,
           phone_number_id: meta.phone_number_id ?? null,
-          payload: change as unknown,
+          payload: { event_type: 'message', direction: 'inbound' },
           correlation_id: correlationId,
         })
       }
@@ -91,7 +91,7 @@ export function toEventRows(
           direction: 'outbound',
           from_number: s.recipient_id ?? null,
           phone_number_id: meta.phone_number_id ?? null,
-          payload: change as unknown,
+          payload: { event_type: 'status', direction: 'outbound', status: s.status ?? 'unknown' },
           correlation_id: correlationId,
         })
       }
@@ -100,34 +100,17 @@ export function toEventRows(
   return rows
 }
 
+/** The legacy table is global and lacks tenant/branch scope. Even a valid provider
+ * signature does not authorize writing customer information into it. */
 export async function persistEvents(
-  envelope: WhatsAppEnvelope,
-  correlationId: string,
-): Promise<{ inserted: number; duplicates: number }> {
-  const rows = toEventRows(envelope, correlationId)
-  if (rows.length === 0) return { inserted: 0, duplicates: 0 }
-  try {
-    const { supabaseAdmin } = await import('@/integrations/supabase/client.server')
-    // `message_id` is UNIQUE → idempotency for Meta re-deliveries.
-    const { data, error } = await supabaseAdmin
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      .from('whatsapp_events' as any)
-      .upsert(rows, { onConflict: 'message_id', ignoreDuplicates: true })
-      .select('id')
-    if (error) {
-      console.error('[whatsapp] persist error', { correlationId, error: error.message })
-      return { inserted: 0, duplicates: rows.length }
-    }
-    const inserted = data?.length ?? 0
-    return { inserted, duplicates: rows.length - inserted }
-  } catch (e) {
-    console.error('[whatsapp] persist threw', { correlationId, err: (e as Error).message })
-    return { inserted: 0, duplicates: rows.length }
-  }
+  _envelope: WhatsAppEnvelope,
+  _correlationId: string,
+): Promise<{ disposition: 'held_unscoped'; inserted: 0; duplicates: 0 }> {
+  return { disposition: 'held_unscoped', inserted: 0, duplicates: 0 }
 }
 
-// Tiny in-memory sliding window (per Worker instance). Meta call volume is low;
-// this only sheds obvious floods before doing HMAC math.
+// Tiny in-memory sliding window (per Worker instance); the caller uses a fixed
+// key after signature and scope validation, never a spoofable forwarded IP.
 const rlBuckets = new Map<string, number[]>()
 export function rateLimit(key: string, windowMs = 60_000, max = 120): boolean {
   const now = Date.now()
@@ -141,40 +124,110 @@ export function rateLimit(key: string, windowMs = 60_000, max = 120): boolean {
   return true
 }
 
-/**
- * Full POST pipeline: rate limit → HMAC verify → parse → persist.
- * Always returns 200 on success paths so Meta does not retry.
- */
+const MAX_WEBHOOK_BYTES = 1_048_576
+const numericId = /^[1-9]\d{4,24}$/
+const plainObject = (x: unknown): x is Record<string, unknown> =>
+  typeof x === 'object' && x !== null && !Array.isArray(x)
+const boundedText = (x: unknown): x is string =>
+  typeof x === 'string' && x.length > 0 && x.length <= 1024
+
+/** Bound the body before accumulating or decoding it. */
+async function readBoundedBody(request: Request): Promise<Uint8Array | null> {
+  const length = request.headers.get('content-length')
+  if (length !== null && (!/^\d+$/.test(length) || Number(length) > MAX_WEBHOOK_BYTES)) return null
+  if (!request.body) return new Uint8Array()
+  const reader = request.body.getReader()
+  const chunks: Uint8Array[] = []
+  let total = 0
+  try {
+    for (;;) {
+      const { done, value } = await reader.read()
+      if (done) break
+      total += value.byteLength
+      if (total > MAX_WEBHOOK_BYTES) {
+        // Do not wait for a potentially hostile source to finish.
+        void reader.cancel().catch(() => undefined)
+        return null
+      }
+      chunks.push(value)
+    }
+  } finally {
+    reader.releaseLock()
+  }
+  const raw = new Uint8Array(total)
+  let offset = 0
+  for (const chunk of chunks) {
+    raw.set(chunk, offset)
+    offset += chunk.byteLength
+  }
+  return raw
+}
+
+/** Signed identity check for all changes, not just the first entry. */
+function validateEnvelope(raw: unknown, wabaId: string, phoneNumberId: string): 'valid' | 'malformed' | 'forbidden' {
+  if (!plainObject(raw) || raw.object !== 'whatsapp_business_account' || !Array.isArray(raw.entry)
+    || raw.entry.length === 0 || raw.entry.length > 100) return 'malformed'
+  for (const entry of raw.entry) {
+    if (!plainObject(entry) || !boundedText(entry.id) || !Array.isArray(entry.changes)
+      || entry.changes.length === 0 || entry.changes.length > 200) return 'malformed'
+    if (entry.id !== wabaId) return 'forbidden'
+    for (const change of entry.changes) {
+      if (!plainObject(change) || change.field !== 'messages' || !plainObject(change.value)) return 'malformed'
+      const value = change.value
+      if (value.messaging_product !== 'whatsapp' || !plainObject(value.metadata)
+        || !boundedText(value.metadata.phone_number_id)) return 'malformed'
+      if (value.metadata.phone_number_id !== phoneNumberId) return 'forbidden'
+      for (const field of ['messages', 'statuses'] as const) {
+        const events = value[field]
+        if (events === undefined) continue
+        if (!Array.isArray(events) || events.length > 1000
+          || !events.every(event => plainObject(event) && boundedText(event.id))) return 'malformed'
+      }
+      const messages = Array.isArray(value.messages) ? value.messages.length : 0
+      const statuses = Array.isArray(value.statuses) ? value.statuses.length : 0
+      if (messages + statuses === 0) return 'malformed'
+    }
+  }
+  return 'valid'
+}
+
+function heldResponse() {
+  return new Response('delivery_not_committed', { status: 503, headers: {'retry-after':'60'} })
+}
+
+/** Never acknowledge a message unless its tenant-scoped durable receipt exists.
+ * The old global event table cannot provide that evidence, so all verified events
+ * remain on a retryable hold. This is not a functioning inbound bot yet. */
 export async function handleInboundPost(request: Request, correlationId: string): Promise<Response> {
   const secret = process.env['WHATSAPP_APP_SECRET'] ?? ''
-  if (!secret) {
-    console.error('[whatsapp] missing WHATSAPP_APP_SECRET', { correlationId })
-    return new Response('ok', { status: 200 })
+  const wabaId = process.env['WHATSAPP_WABA_ID'] ?? ''
+  const phoneNumberId = process.env['WHATSAPP_PHONE_NUMBER_ID'] ?? ''
+  if (!secret || !numericId.test(wabaId) || !numericId.test(phoneNumberId)) {
+    return heldResponse()
   }
-  const ipKey =
-    request.headers.get('cf-connecting-ip') ?? request.headers.get('x-forwarded-for') ?? 'unknown'
-  if (!rateLimit(`whatsapp:${ipKey}`)) {
-    return new Response('rate_limited', { status: 429, headers: { 'retry-after': '30' } })
+  let raw: Uint8Array | null
+  try {
+    raw = await readBoundedBody(request)
+  } catch {
+    return new Response('invalid request', {status:400})
   }
-  // Read raw body BEFORE parsing — HMAC is over exact bytes.
-  const raw = await request.text()
+  if (raw === null) return new Response('payload too large', {status:413})
   if (!verifySignature(raw, request.headers.get('x-hub-signature-256'), secret)) {
-    console.warn('[whatsapp] bad signature', { correlationId })
     return new Response('invalid signature', { status: 401 })
   }
-  let envelope: WhatsAppEnvelope
+  let envelope: unknown
   try {
-    envelope = JSON.parse(raw) as WhatsAppEnvelope
+    envelope = JSON.parse(new TextDecoder('utf-8', {fatal:true}).decode(raw))
   } catch {
-    console.warn('[whatsapp] bad json', { correlationId })
-    return new Response('ok', { status: 200 })
+    return new Response('invalid payload', {status:400})
   }
-  const result = await persistEvents(envelope, correlationId)
-  console.info('[whatsapp] processed', {
-    correlationId,
-    entries: envelope.entry?.length ?? 0,
-    inserted: result.inserted,
-    duplicates: result.duplicates,
-  })
-  return new Response('ok', { status: 200 })
+  const scope = validateEnvelope(envelope, wabaId, phoneNumberId)
+  if (scope === 'malformed') return new Response('invalid payload', {status:400})
+  if (scope === 'forbidden') return new Response('forbidden', {status:403})
+  if (!rateLimit('whatsapp:verified-account')) {
+    return new Response('rate_limited', { status: 429, headers: { 'retry-after': '30' } })
+  }
+  // Hold explicitly without logging payload, identifiers or raw database errors.
+  await persistEvents(envelope as WhatsAppEnvelope, correlationId)
+  return heldResponse()
 }

@@ -1,0 +1,42 @@
+name: Isolated diagnostics
+on:
+  pull_request:
+    paths:
+      - 'scripts/qa/**'
+      - 'src/**'
+      - 'tests/**'
+      - '.github/workflows/isolated-diagnostics.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.3
+      - run: bun install --frozen-lockfile
+      - run: node --test scripts/qa/isolated-diagnostics.test.mjs
+      # GitHub's hosted Ubuntu restricts unprivileged user namespaces.
+      # Never substitute ordinary network-enabled execution.
+      - name: Run allowlisted synthetic tests in network-isolated container
+        run: |
+          docker run --rm --network none --cap-drop ALL --security-opt no-new-privileges \
+            --user "$(id -u):$(id -g)" --mount "type=bind,source=$GITHUB_WORKSPACE,target=/repo" \
+            --workdir /repo node:22-bookworm node scripts/qa/isolated-diagnostics.mjs --inside-network-isolated-container
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: isolated-diagnostics-evidence
+          path: |
+            test-results/isolated-diagnostics/evidence.json
+            test-results/isolated-diagnostics/repair-skill-draft.json
+          if-no-files-found: warn

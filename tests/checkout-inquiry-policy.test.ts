@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs'
+import { diagnosticPhase } from '../src/lib/admin/diagnostic-status'
 import { describe, expect, it } from 'vitest'
 import { RETAIL_CHECKOUT_MODE, assertRetailCheckoutEnabled, buildCheckoutInquiryNames } from '../src/lib/checkout-policy'
 
@@ -38,7 +39,9 @@ describe('inquiry-only checkout', () => {
     for (const path of ['titanos', 'phoenix']) {
       const source = readFileSync(new URL('../src/lib/admin/' + path + '.functions.ts', import.meta.url), 'utf8')
       expect(source).not.toMatch(/\.rpc\s*\(\s*['"]checkout_cart_fefo/)
-      expect(source).toContain("status: 'not_tested'")
+      expect(source).toContain("readDiagnosticPhase(context,'fefo')")
+      expect(source).not.toMatch(/\.insert\(|\.update\(|ensure_user_organization/)
     }
+    expect(diagnosticPhase('fefo')).toMatchObject({status:'not_tested'})
   })
 })

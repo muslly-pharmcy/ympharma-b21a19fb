@@ -21,7 +21,8 @@ describe('public catalogue navigation wiring', () => {
   })
 
   it('breaks timestamp ties consistently before slicing pages', () => {
-    const catalog = read('src/lib/catalog.functions.ts')
+    expect(read('src/lib/catalog.functions.ts')).toContain('fetchPublicCatalogPage(supabase, data, PUBLIC_PRODUCT_COLUMNS)')
+    const catalog = read('src/lib/public-catalog-list.server.ts')
     expect(catalog).toMatch(/\.order\('updated_at', \{ ascending: false \}\)\s+\.order\('id', \{ ascending: true \}\)\s+\.range\(from, to\)/)
   })
 
@@ -31,8 +32,9 @@ describe('public catalogue navigation wiring', () => {
     expect(card).toContain('const strength = p.strength')
     expect(card).not.toContain('p.description_ar')
     expect(card).not.toContain('product.generic_name')
-    expect(card).toContain('<ProductGuideLink productId={product.id} name={name} />')
+    expect(card).toContain('<ProductGuideLink productId={product.id} name={name} medicalCandidate={presentation.medicalCandidate} />')
     expect(card).toContain('اسأل الصيدلية عن تفاصيل الصنف')
     expect(card).not.toContain('استشر الصيدلي لمعرفة الجرعة المناسبة')
   })
 })
+

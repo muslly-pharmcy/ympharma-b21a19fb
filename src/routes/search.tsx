@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Search, Package, Pill } from 'lucide-react'
 import { PHARMACY } from '@/shared/branding'
 import { ProductImage } from '@/components/store/ProductImage'
+import { publicProductPresentation } from '@/lib/public-product-presentation'
 import { ProductGuideLink } from '@/components/store/ProductGuideLink'
 import { z } from 'zod'
 import { listProducts } from '@/lib/catalog.functions'
@@ -178,7 +179,7 @@ function SearchPage() {
                     {p.brand && <p className="mt-1 text-xs text-primary">{p.brand}</p>}
                   </div>
                 </Link>
-                <ProductGuideLink productId={p.id} name={p.name_ar ?? p.name_en ?? 'الصنف'} />
+                <ProductGuideLink productId={p.id} name={p.name_ar ?? p.name_en ?? 'الصنف'} medicalCandidate={publicProductPresentation(p).medicalCandidate} />
               </article>
             ))}
           </div>
@@ -202,3 +203,4 @@ function SearchPage() {
     </div>
   )
 }
+

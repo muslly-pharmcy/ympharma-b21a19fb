@@ -34,7 +34,7 @@ export default defineTool({
         requirePermission(actor, "patient.read");
         requirePermission(actor, "prescription.read");
       }
-      const record = patient_id ? await loadClientRecord(actor.organizationId, patient_id) : null;
+      const record = patient_id ? await loadClientRecord(actor, patient_id) : null;
       const grounding = await groundClinically({ record, drugNames: drugs });
 
       if (!grounding.ran || grounding.confidence !== "verified" || !grounding.providerId) {

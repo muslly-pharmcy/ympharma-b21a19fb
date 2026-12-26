@@ -4,7 +4,6 @@ import { useQuery } from '@tanstack/react-query'
 import { CheckCircle2, Loader2, MessageCircle, Send, XCircle } from 'lucide-react'
 import { toast } from 'sonner'
 import { ControlTowerShell, GlassCard } from '@/components/admin/ControlTowerShell'
-import { useSystemSettings } from '@/hooks/useSystemSettings'
 import { getWhatsAppStatus, sendWhatsAppNotification } from '@/lib/whatsapp/notify.functions'
 
 export const Route = createFileRoute('/_authenticated/control-tower/whatsapp')({
@@ -25,8 +24,6 @@ interface SendState {
 }
 
 function WhatsAppPage() {
-  const { settings, updateSetting } = useSystemSettings()
-  const enabled = settings?.['customer_whatsapp_enabled'] === true
 
   const [phone, setPhone] = useState('')
   const [message, setMessage] = useState('')
@@ -39,15 +36,6 @@ function WhatsAppPage() {
     queryFn: () => getWhatsAppStatus(),
     staleTime: 300_000,
   })
-
-  const handleToggle = async () => {
-    try {
-      await updateSetting.mutateAsync({ key: 'customer_whatsapp_enabled', value: !enabled })
-      toast.success(!enabled ? 'تم تفعيل إشعارات واتساب' : 'تم إيقاف إشعارات واتساب')
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'تعذر التحديث')
-    }
-  }
 
   const handleSend = async () => {
     if (phone.trim().length < 6) {
@@ -79,7 +67,7 @@ function WhatsAppPage() {
   return (
     <ControlTowerShell
       title="إشعارات واتساب"
-      subtitle="ربط WhatsApp Business Cloud API لإشعار العملاء تلقائياً عند إنشاء الطلبات."
+      subtitle="إعداد WhatsApp Business Cloud API والاختبار المخصص للأرقام المعتمدة."
     >
       <div className="grid gap-4 lg:grid-cols-2">
         <GlassCard>
@@ -90,29 +78,25 @@ function WhatsAppPage() {
                 إشعارات الطلبات التلقائية
               </p>
               <p className="mt-1 text-xs text-slate-400">
-                عند إتمام أي طلب جديد تُرسل رسالة للعميل تتضمن رقم الطلب والإجمالي وعنوان التوصيل
-                والحالة.
+                تُحفظ الطلبات كالمعتاد، والإرسال التلقائي معلّق إلى أن يثبت التحقق من المستلم والموافقة وسجل الإرسال.
               </p>
             </div>
-            <button
-              type="button"
-              onClick={handleToggle}
-              disabled={updateSetting.isPending}
-              className={`shrink-0 rounded-full px-4 py-2 text-xs font-bold transition ${
-                enabled
-                  ? 'bg-emerald-500/20 text-emerald-300 ring-1 ring-emerald-500/40'
-                  : 'bg-slate-500/20 text-slate-300 ring-1 ring-slate-500/40'
-              }`}
-            >
-              {enabled ? 'مفعّلة' : 'متوقفة'}
-            </button>
+            <span className="shrink-0 rounded-full bg-amber-500/20 px-4 py-2 text-xs font-bold text-amber-300">
+              معلّقة للتحقق
+            </span>
           </div>
 
           <dl className="mt-4 space-y-2 text-xs text-slate-400">
             <div className="flex justify-between gap-2">
+              <dt>استقبال الرسائل</dt>
+              <dd className="text-amber-300">
+                {status.isLoading ? '…' : status.data?.inbound === 'held_unscoped' ? 'معلّق لحين تأمين التخزين' : 'غير متحقق'}
+              </dd>
+            </div>
+            <div className="flex justify-between gap-2">
               <dt>حالة الإعداد على الخادم</dt>
               <dd className={status.data?.configured ? 'text-emerald-400' : 'text-red-400'}>
-                {status.isLoading ? '…' : status.data?.configured ? 'مكتمل' : 'ناقص'}
+                {status.isLoading ? '…' : status.isError ? 'تعذر التحقق' : status.data?.configured ? 'مكتمل محليًا (لم يُختبر الاتصال)' : 'ناقص'}
               </dd>
             </div>
             <div className="flex justify-between gap-2">
@@ -183,7 +167,7 @@ function WhatsAppPage() {
             <button
               type="button"
               onClick={handleSend}
-              disabled={sending}
+              disabled={sending || status.data?.configured !== true}
               className="inline-flex items-center gap-2 rounded-xl bg-emerald-500 px-4 py-2 text-sm font-bold text-slate-950 transition hover:bg-emerald-400 disabled:opacity-60"
             >
               {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
