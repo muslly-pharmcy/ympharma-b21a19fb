@@ -1,7 +1,7 @@
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 import { Eye, EyeOff } from 'lucide-react'
-import { supabase } from '@/integrations/supabase/client'
+import { supabase, passwordRecoveryGate } from '@/integrations/supabase/client'
 
 export const Route = createFileRoute('/reset-password')({
   head: () => ({
@@ -20,27 +20,33 @@ function ResetPasswordPage() {
   const [error, setError] = useState<string | null>(null)
   const [info, setInfo] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
-  const [ready, setReady] = useState(false)
+  const recoveryState = useSyncExternalStore(passwordRecoveryGate.subscribe, passwordRecoveryGate.getState, () => 'pending' as const)
+  const ready = recoveryState === 'ready'
 
   useEffect(() => {
-    // Supabase drops `type=recovery` into the URL hash after the email link is clicked
-    if (typeof window === 'undefined') return
-    const hash = window.location.hash
-    if (hash.includes('type=recovery') || hash.includes('access_token')) {
-      setReady(true)
-    } else {
+    if (recoveryState === 'invalid' && !info) {
       setError('رابط استعادة كلمة المرور غير صالح أو منتهي.')
     }
-  }, [])
+    if (recoveryState !== 'pending') return
+    const timeout = window.setTimeout(() => passwordRecoveryGate.invalidate(), 15000)
+    return () => window.clearTimeout(timeout)
+  }, [recoveryState, info])
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
     setError(null); setInfo(null)
+    if (!ready || busy) return setError('رابط استعادة كلمة المرور غير صالح أو منتهي.')
     if (password.length < 8) return setError('كلمة المرور يجب أن تكون 8 أحرف على الأقل')
     setBusy(true)
     try {
+      const session = await supabase.auth.getSession()
+      if (session.error || !passwordRecoveryGate.isCurrent(session.data.session)) {
+        passwordRecoveryGate.invalidate()
+        throw new Error('رابط استعادة كلمة المرور غير صالح أو منتهي.')
+      }
       const { error } = await supabase.auth.updateUser({ password })
       if (error) throw error
+      passwordRecoveryGate.invalidate()
       setInfo('تم تحديث كلمة المرور. جاري التحويل...')
       setTimeout(() => navigate({ to: '/auth', replace: true }), 1500)
     } catch (err) {
@@ -78,6 +84,7 @@ function ResetPasswordPage() {
             </button>
           </div>
         </label>
+        {recoveryState === 'pending' && <p role="status">جارٍ التحقق من رابط الاستعادة…</p>}
         {error && <p className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>}
         {info && <p className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-700">{info}</p>}
         <button
