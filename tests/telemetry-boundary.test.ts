@@ -78,14 +78,14 @@ function actor(...receipts: {data:unknown,error:unknown}[]) {
 }
 const allowed={data:true,error:null}, denied={data:false,error:null}
 describe('authorized held status',()=>{
-  it.each([[allowed],[denied,allowed]])('returns hold to authorized admin or owner',async(...receipts)=>{
+  it.each([[allowed],[denied,allowed]])('returns hold to authorized admin or owner [case %#]',async(...receipts)=>{
     const a=actor(...receipts)
     expect(await getAiHealthForActor(a.context,6)).toEqual({disposition:'held_unverified_scope',windowHours:6,totals:null})
     expect(a.rpc).toHaveBeenCalledTimes(receipts.length)
     expect(a.actorFrom).not.toHaveBeenCalled()
     expect(from).not.toHaveBeenCalled()
   })
-  it.each([[denied,denied],[{data:null,error:{message:secret}}]])('fails closed on denied or unknown role',async(...receipts)=>{
+  it.each([[denied,denied],[{data:null,error:{message:secret}}]])('fails closed on denied or unknown role [case %#]',async(...receipts)=>{
     const a=actor(...receipts)
     await expect(getAiHealthForActor(a.context,24)).rejects.toThrow()
     expect(a.actorFrom).not.toHaveBeenCalled()

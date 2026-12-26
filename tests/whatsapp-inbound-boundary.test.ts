@@ -34,7 +34,7 @@ describe('inbound webhook refuses unscoped persistence and false acknowledgement
   expect((await handleInboundPost(req(JSON.stringify(sample())),'test')).status).toBe(503)
   expect(from).not.toHaveBeenCalled()
  })
- it.each([['123456789099',sender],[account,'123456789099']])('rejects signed but different account or sender',async(waba,phone)=>{
+ it.each([['123456789099',sender],[account,'123456789099']])('rejects signed but different account or sender [case %#]',async(waba,phone)=>{
   expect((await handleInboundPost(req(JSON.stringify(sample(waba,phone))),'test')).status).toBe(403)
   expect(from).not.toHaveBeenCalled()
  })

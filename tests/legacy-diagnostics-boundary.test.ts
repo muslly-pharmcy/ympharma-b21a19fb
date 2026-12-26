@@ -15,7 +15,7 @@ function actor(...results:{data:unknown;error:unknown}[]) {
 }
 const allowed={data:true,error:null},denied={data:false,error:null}
 describe('diagnostic authorization and no live probes',()=>{
-  it.each([[PHOENIX_PHASES],[TITANOS_PHASES]])('only verifies the current actor role for a whole report',async(ids)=>{
+  it.each([[PHOENIX_PHASES],[TITANOS_PHASES]])('only verifies the current actor role for a whole report [case %#]',async(ids)=>{
     const a=actor(allowed)
     const result=await readDiagnosticReport(a.context,ids)
     expect(result.scope).toBe('administrator_authorization_only')
@@ -29,7 +29,7 @@ describe('diagnostic authorization and no live probes',()=>{
     expect(await readDiagnosticPhase(a.context,id)).toMatchObject({id,status:'not_tested'})
     expect(a.rpc).toHaveBeenCalledOnce();expect(a.from).not.toHaveBeenCalled();expect(a.storage).not.toHaveBeenCalled()
   })
-  it.each([denied,{data:null,error:null},{data:true,error:{message:'synthetic secret'}},{data:'true',error:null}])('denies absent/failed/malformed authorization',async r=>{
+  it.each([denied,{data:null,error:null},{data:true,error:{message:'synthetic secret'}},{data:'true',error:null}])('denies absent/failed/malformed authorization [case %#]',async r=>{
     const a=actor(r)
     await expect(readDiagnosticReport(a.context,PHOENIX_PHASES)).rejects.toThrow()
     expect(a.from).not.toHaveBeenCalled();expect(a.storage).not.toHaveBeenCalled()
@@ -50,7 +50,7 @@ describe('diagnostic authorization and no live probes',()=>{
 describe('diagnostic read-only UI and actual entrypoint bindings',()=>{
   it('renders manual verification with no fabricated score or automatic requests',()=>{
     const load=vi.fn()
-    const html=renderToStaticMarkup(createElement(DiagnosticStatusPanel,{title:'Phoenix',load}))
+    const html=renderToStaticMarkup(createElement(DiagnosticStatusPanel,{title:'Phoenix',load,phases:PHOENIX_PHASES}))
     expect(html).toContain('لم يبدأ التحقق');expect(html).toContain('تحقق من الصلاحية')
     expect(html).not.toContain('Production-Grade');expect(load).not.toHaveBeenCalled()
   })

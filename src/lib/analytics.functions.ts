@@ -2,6 +2,8 @@ import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
 export type { ExecutiveKpis,SeriesPoint,CampaignPerf,InventoryHealth,AiUsage,AnalyticsSnapshot } from './analytics-contract'
 async function authorized() {
+  const {setResponseHeader}=await import('@tanstack/react-start/server')
+  setResponseHeader('Cache-Control','private, no-store')
   try {
     const {getActor,requirePermission}=await import('./session.server')
     const actor=await getActor()

@@ -1,0 +1,37 @@
+name: Isolated diagnostics
+on:
+  pull_request:
+    paths:
+      - 'scripts/qa/**'
+      - 'src/**'
+      - 'tests/**'
+      - '.github/workflows/isolated-diagnostics.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.3
+      - run: bun install --frozen-lockfile
+      - run: node --test scripts/qa/isolated-diagnostics.test.mjs
+      - name: Run allowlisted synthetic tests in network-isolated namespace
+        run: node scripts/qa/isolated-diagnostics.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: isolated-diagnostics-evidence
+          path: |
+            test-results/isolated-diagnostics/evidence.json
+            test-results/isolated-diagnostics/repair-skill-draft.json
+          if-no-files-found: warn

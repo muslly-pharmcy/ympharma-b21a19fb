@@ -85,7 +85,7 @@ function actor(...results: { data: unknown; error: unknown }[]) {
 const allowed = { data: true, error: null }, denied = { data: false, error: null }
 
 describe('preview/send/status preserve explicit role checks', () => {
-  it.each([previewDailyReportForActor,sendDailyReportForActor])('authorized admin receives held no-data result', async fn => {
+  it.each([previewDailyReportForActor,sendDailyReportForActor])('authorized admin receives held no-data result [case %#]', async fn => {
     const a=actor(allowed)
     expect(await fn(a.context)).toEqual(held)
     expect(a.actorRpc).toHaveBeenCalledOnce()
@@ -100,13 +100,13 @@ describe('preview/send/status preserve explicit role checks', () => {
     expect(planetaryStatus).not.toHaveBeenCalled()
     expect(from).not.toHaveBeenCalled()
   })
-  it.each([previewDailyReportForActor,sendDailyReportForActor,getLegacyPlanetaryStatusForActor])('ordinary actor rejected',async fn=>{
+  it.each([previewDailyReportForActor,sendDailyReportForActor,getLegacyPlanetaryStatusForActor])('ordinary actor rejected [case %#]',async fn=>{
     const a=actor(denied,denied)
     await expect(fn(a.context)).rejects.toThrow('صلاحيات المدير')
     expect(a.actorFrom).not.toHaveBeenCalled()
     expect(from).not.toHaveBeenCalled()
   })
-  it.each([{data:true,error:{code:'XX000'}},{data:'true',error:null}])('fails closed on malformed role decision',async receipt=>{
+  it.each([{data:true,error:{code:'XX000'}},{data:'true',error:null}])('fails closed on malformed role decision [case %#]',async receipt=>{
     const a=actor(receipt)
     await expect(sendDailyReportForActor(a.context)).rejects.toThrow('التحقق')
     expect(a.actorRpc).toHaveBeenCalledOnce()
