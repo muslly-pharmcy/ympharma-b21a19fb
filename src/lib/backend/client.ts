@@ -3,6 +3,7 @@ import type { Database } from '@/integrations/supabase/types'
 import { brokeredPreviewStorage } from '@/integrations/supabase/previewAuthStorage'
 import { getPublicSupabaseConfig } from '@/integrations/supabase/public-config'
 import { PUBLIC_BACKEND } from '../../../config/public-backend'
+import { createPasswordRecoveryGate } from '@/lib/auth/password-recovery-gate'
 
 export function publicKeyFetch(key: string): typeof fetch {
   return (input, init) => {
@@ -29,9 +30,16 @@ export function createPublicClient(persistSession = false) {
   })
 }
 
+// Capture recovery callback before the lazy SDK first consumes the URL.
+export const passwordRecoveryGate = createPasswordRecoveryGate(typeof window !== 'undefined' ? window.location.href : undefined)
 let client: ReturnType<typeof createPublicClient> | undefined
 export function getSupabaseClient() {
-  if (!client) client = createPublicClient(typeof window !== 'undefined')
+  if (!client) {
+    client = createPublicClient(typeof window !== 'undefined')
+    if (typeof window !== 'undefined') {
+      client.auth.onAuthStateChange((event, session) => passwordRecoveryGate.observe(event, session))
+    }
+  }
   return client
 }
 // Imports are inert. Configuration and browser storage are read only on use.
