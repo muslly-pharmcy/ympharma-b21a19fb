@@ -1,0 +1,30 @@
+import {test,expect} from '@playwright/test'
+
+test('invalid shop page recovers and SSR navigation advances distinct product pages',async({page})=>{
+  const resp=await page.goto('/shop?page=0')
+  expect(resp?.ok()).toBe(true)
+  await expect(page.getByRole('heading',{name:'متجر صيدلية المصلي'})).toBeVisible()
+  const nav=page.getByRole('navigation',{name:'صفحات المتجر'})
+  await expect(nav.getByText('صفحة 1 من 3')).toBeVisible()
+  await expect(page.getByText('صنف صفحة اختبار 01',{exact:true})).toBeVisible()
+  const next=nav.getByRole('link',{name:'التالي'})
+  await expect(next).toHaveAttribute('href',/page=2/)
+  await next.click()
+  await expect(page).toHaveURL(/page=2/)
+  await expect(nav.getByText('صفحة 2 من 3')).toBeVisible()
+  await expect(page.getByText('صنف صفحة اختبار 25',{exact:true})).toBeVisible()
+  await expect(page.getByText('صنف صفحة اختبار 01',{exact:true})).toHaveCount(0)
+  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href','https://muslly.com/shop?page=2')
+  await nav.getByRole('link',{name:'التالي'}).click()
+  await expect(nav.getByText('صفحة 3 من 3')).toBeVisible()
+  await expect(page.getByText('صنف صفحة اختبار 49',{exact:true})).toBeVisible()
+})
+
+test('out-of-range URL can recover without reporting missing stock',async({page})=>{
+  const resp=await page.goto('/shop?page=700')
+  expect(resp?.ok()).toBe(true)
+  await expect(page.getByRole('heading',{name:'هذه الصفحة غير متاحة'})).toBeVisible()
+  await expect(page.getByText('لا توجد منتجات حالياً',{exact:true})).toHaveCount(0)
+  await page.getByRole('link',{name:'العودة إلى أول صفحة'}).click()
+  await expect(page.getByText('صنف صفحة اختبار 01',{exact:true})).toBeVisible()
+})

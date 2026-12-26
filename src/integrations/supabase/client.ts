@@ -1,6 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
 import type { Database } from './types';
 import { brokeredPreviewStorage } from './previewAuthStorage';
+import { createPasswordRecoveryGate } from '@/lib/auth/password-recovery-gate';
 
 function isNewSupabaseApiKey(value: string): boolean {
   return value.startsWith('sb_publishable_') || value.startsWith('sb_secret_');
@@ -44,6 +45,11 @@ function createSupabaseClient() {
   });
 }
 
+// Capture the callback before auth-js consumes and clears its fragment.
+export const passwordRecoveryGate = createPasswordRecoveryGate(typeof window !== 'undefined' ? window.location.href : undefined);
 const _supabase = createSupabaseClient();
+if (typeof window !== 'undefined') {
+  _supabase.auth.onAuthStateChange((event, session) => passwordRecoveryGate.observe(event, session));
+}
 export const supabase = _supabase;
 export const getSupabaseClient = () => _supabase;

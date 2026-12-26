@@ -1,0 +1,434 @@
+{
+  "schema": 1,
+  "base": "191c45a14eca686fe0854bc76c0a04aeff87c9a2",
+  "source_prs": {
+    "197": "fcb6eaecbecd9c64efed19b64c3eae41d3ad4528",
+    "203": "45a6730a1a24195a7955d1f8bbd57c1f44c2c66c",
+    "204": "1c45f30e9b8e8e689b0f49cd88f76e9af0f3f9ad",
+    "205": "d9233f8c582f5b6b3537ad2bd68053d4b2f242de",
+    "206": "107c3e59e077a0e930cd88b396e8646f81ef8eb8",
+    "207": "edc1b2f697288eefc357654318c21a823e608ae2",
+    "208": "f3c058706ccfac8609720a83adbe2a02797d76fc"
+  },
+  "exact_files": [
+    {
+      "pr": 207,
+      "path": ".agents/skills/adaptive-ambient-rendering/SKILL.md",
+      "sha": "d9c517d63eb48c2b234ab1e22e9ed027f62d49bc"
+    },
+    {
+      "pr": 203,
+      "path": ".agents/skills/auth-recovery-rehearsal/SKILL.md",
+      "sha": "4d6d670a7748790c36be4a79859a009487c3e9b0"
+    },
+    {
+      "pr": 206,
+      "path": ".agents/skills/catalog-navigation-recovery/SKILL.md",
+      "sha": "b56d2be50e044b1883950b7c7d3378d357826d55"
+    },
+    {
+      "pr": 208,
+      "path": ".agents/skills/offline-cache-boundary/SKILL.md",
+      "sha": "73c13095117b4099c5260ced53795ac50321acc7"
+    },
+    {
+      "pr": 205,
+      "path": ".agents/skills/responses-transport-verification/SKILL.md",
+      "sha": "b19038c0ab7899ce2e1b034782d2e5bd88cad496"
+    },
+    {
+      "pr": 204,
+      "path": ".github/workflows/ai-inventory-rpc.yml",
+      "sha": "18c37dc6f2d9771b9607031e593151549920fccd"
+    },
+    {
+      "pr": 203,
+      "path": ".github/workflows/auth-recovery-isolated.yml",
+      "sha": "468da313e2047bc74c9f792d7d6c429760cfa237"
+    },
+    {
+      "pr": 204,
+      "path": "docs/ops/AI-INVENTORY-RELEASE-GATE.md",
+      "sha": "1d19b0ba2eebd2d14604839a343cb960d1cfbab5"
+    },
+    {
+      "pr": 208,
+      "path": "docs/pwa-cache-boundary-review.md",
+      "sha": "1ab48878fe3a4b604702f090385ed40de5b0fd87"
+    },
+    {
+      "pr": 207,
+      "path": "docs/qa/adaptive-ambient-rendering-20261226.md",
+      "sha": "1018e105933256700d9d097dcae8ab345dc88880"
+    },
+    {
+      "pr": 205,
+      "path": "docs/qa/responses-transport-contract-20261226.md",
+      "sha": "024fb9387ad2cda52bde49597452db9a6a4b752a"
+    },
+    {
+      "pr": 206,
+      "path": "e2e/shop-paging.e2e.ts",
+      "sha": "28742e01f77e4336bc4f16974dae7c0b0ae70a99"
+    },
+    {
+      "pr": 208,
+      "path": "public/sw.js",
+      "sha": "0caa0d76e398119743f069436f0ad434ff9a4f95"
+    },
+    {
+      "pr": 203,
+      "path": "scripts/auth-recovery/auth-recovery-browser.ts",
+      "sha": "b2b76946ddbc3822e35aea1b63eed447b10260f3"
+    },
+    {
+      "pr": 203,
+      "path": "scripts/auth-recovery/rehearse-auth-recovery.mjs",
+      "sha": "af60f7ca8b5edba994939cb306d56fb2e75c2753"
+    },
+    {
+      "pr": 206,
+      "path": "scripts/e2e-mocks.mjs",
+      "sha": "02160e84a46e31dc875c430ae4969db16b3ff66e"
+    },
+    {
+      "pr": 204,
+      "path": "scripts/qa/verify-inventory-rpc.mjs",
+      "sha": "6ab643879730d58a2beed5dec3c3b4d94b93bbbf"
+    },
+    {
+      "pr": 204,
+      "path": "scripts/sql/ai-inventory-preview-review.sql",
+      "sha": "a45cc7e79c15115c9651ecfeb2973a59561c67c4"
+    },
+    {
+      "pr": 204,
+      "path": "scripts/sql/ai-inventory-rollup-review.sql",
+      "sha": "7b2a9af0cf4d186ea2f538152ac75c33d2b06eeb"
+    },
+    {
+      "pr": 204,
+      "path": "scripts/sql/ai-inventory-rpc-fixture.sql",
+      "sha": "c5ef0d14334fd57c48f7d154a0fc54ebadb079ea"
+    },
+    {
+      "pr": 204,
+      "path": "scripts/sql/ai-inventory-search-review.sql",
+      "sha": "140ad183621a7f7e191c01ac8a6210ae0f375bca"
+    },
+    {
+      "pr": 206,
+      "path": "src/domain/catalog/schemas.ts",
+      "sha": "5f581bdf4cfe01abd450a5b9abaa27b1b4c42573"
+    },
+    {
+      "pr": 203,
+      "path": "src/integrations/supabase/client.ts",
+      "sha": "53605a4233b1b206e916774ee1579a01c44925da"
+    },
+    {
+      "pr": 204,
+      "path": "src/lib/ai/inventory-rpc.server.ts",
+      "sha": "e93ca4eaed3f66f0dd326d4b3c5bad57463a4f7a"
+    },
+    {
+      "pr": 205,
+      "path": "src/lib/ai/provider.server.ts",
+      "sha": "5dcced58fca492388b9d52a4c7ca80a089948eef"
+    },
+    {
+      "pr": 197,
+      "path": "src/lib/ai/runtime/client-record-guard.ts",
+      "sha": "b9d49065a542b54035d825e81cd832f2845c7fdc"
+    },
+    {
+      "pr": 197,
+      "path": "src/lib/ai/runtime/clinical-rag.server.ts",
+      "sha": "6a9a2cfc79937c2a01ee141bb735b733aaed629a"
+    },
+    {
+      "pr": 197,
+      "path": "src/lib/ai/runtime/ego-memory.server.ts",
+      "sha": "434ca8337c2cbc90338c11dac0026bceec9932ba"
+    },
+    {
+      "pr": 197,
+      "path": "src/lib/ai/runtime/kernel.server.ts",
+      "sha": "e9fb46143e88dd9940d6415db7f42bdf439eefed"
+    },
+    {
+      "pr": 197,
+      "path": "src/lib/ai/runtime/memory-manager.server.ts",
+      "sha": "16b27ba19f6008241ad28c65ea9f2be85f50588b"
+    },
+    {
+      "pr": 204,
+      "path": "src/lib/ai/tools.server.ts",
+      "sha": "c76471ad4132ea69bb223512e01e768cb3bdec56"
+    },
+    {
+      "pr": 203,
+      "path": "src/lib/auth/password-recovery-gate.ts",
+      "sha": "6dc5837381e838240f3fb9924b41fa141e67f718"
+    },
+    {
+      "pr": 203,
+      "path": "src/lib/backend/client.ts",
+      "sha": "35e857132837cb33e9f7df02bcf2e1a7eef86ddb"
+    },
+    {
+      "pr": 206,
+      "path": "src/lib/catalog.functions.ts",
+      "sha": "ce5fbdfe3cf5aed4703890811a44b04e0f669dd2"
+    },
+    {
+      "pr": 197,
+      "path": "src/lib/clinical/engine.server.ts",
+      "sha": "17f03fc10096862ae8bf9c7aab0b2d7531b0917a"
+    },
+    {
+      "pr": 197,
+      "path": "src/lib/clinical/local-db-provider.server.ts",
+      "sha": "4819507c259a0a5efd55b46b8e353053f62b90ec"
+    },
+    {
+      "pr": 197,
+      "path": "src/lib/mcp/tools/clinical-check.ts",
+      "sha": "c0c0a90a9d81cb140fd1a60454eeb9999f227584"
+    },
+    {
+      "pr": 206,
+      "path": "src/lib/public-catalog-list.server.ts",
+      "sha": "5214f7454ab163503191707964d4517fc630b645"
+    },
+    {
+      "pr": 206,
+      "path": "src/lib/public-catalog-page.ts",
+      "sha": "937cf287260fa01b46fed31617bb8a0fede3fe23"
+    },
+    {
+      "pr": 206,
+      "path": "src/lib/shop-navigation.ts",
+      "sha": "b218fe20dc34a05cab63c5a2e8158a33221c2ecb"
+    },
+    {
+      "pr": 203,
+      "path": "src/routes/reset-password.tsx",
+      "sha": "72cf01cf50849334749cb47fb3d140a408727bee"
+    },
+    {
+      "pr": 206,
+      "path": "src/routes/shop.tsx",
+      "sha": "c94bb43f54ba00e5722153eeea7240764abc0791"
+    },
+    {
+      "pr": 207,
+      "path": "src/shared/components/AmbientBackdrop.tsx",
+      "sha": "35f49e273ebd1f7f85c5230c35108c069f001d8a"
+    },
+    {
+      "pr": 197,
+      "path": "tests/agent-memory-scope.test.ts",
+      "sha": "2d777d9af5559c1d9fd28f80b2fe1dfef9d33b4e"
+    },
+    {
+      "pr": 197,
+      "path": "tests/ai-client-record-guard.test.ts",
+      "sha": "4ac3bc08f006974af0a64b3f31e8cd773c1d8251"
+    },
+    {
+      "pr": 204,
+      "path": "tests/ai-crm-read-accuracy.test.ts",
+      "sha": "3fc0f6dc50ace5dcf8d157a6761cc81c856e3003"
+    },
+    {
+      "pr": 204,
+      "path": "tests/ai-inventory-rpc-adapter.test.ts",
+      "sha": "da45a0650a1a2fda2c598632edd7b747ddc574ee"
+    },
+    {
+      "pr": 204,
+      "path": "tests/ai-inventory-rpc-postgrest.test.ts",
+      "sha": "c543ee9654f3f29938144625efa56bf66237c4d1"
+    },
+    {
+      "pr": 204,
+      "path": "tests/ai-inventory-rpc-routing.test.ts",
+      "sha": "b15a78c1949bca2e0689436b114b28e2166509b4"
+    },
+    {
+      "pr": 204,
+      "path": "tests/ai-ops-snapshot-accuracy.test.ts",
+      "sha": "591f677a2e146c1593999a2d6036b0422e96a816"
+    },
+    {
+      "pr": 204,
+      "path": "tests/ai-ops-snapshot-postgrest.test.ts",
+      "sha": "b6e09f816f4a90fb3826b1f95e72fd0ef133c32f"
+    },
+    {
+      "pr": 204,
+      "path": "tests/ai-product-discovery-routing.test.ts",
+      "sha": "5006c4e97157a46dddd4f9d3aab08141a5b8c8b1"
+    },
+    {
+      "pr": 205,
+      "path": "tests/ai-provider-contract.test.ts",
+      "sha": "5bf19ebf5aacd51da871e65fcc72bc8737bc54ba"
+    },
+    {
+      "pr": 204,
+      "path": "tests/ai-stock-postgrest.test.ts",
+      "sha": "594e71180d72a8029e714c8f476e13b196dfa55a"
+    },
+    {
+      "pr": 204,
+      "path": "tests/ai-stock-scope.test.ts",
+      "sha": "7901e838a675c4fff4c65a7f434e99b2bce3f149"
+    },
+    {
+      "pr": 207,
+      "path": "tests/ambient-network-performance.test.tsx",
+      "sha": "15990cffe46897c8e19406d4fc062bf1598c1a55"
+    },
+    {
+      "pr": 197,
+      "path": "tests/clinical-evidence-completeness.test.ts",
+      "sha": "a8c15b35fccc464293cf0d40ba22055c999e22ca"
+    },
+    {
+      "pr": 197,
+      "path": "tests/clinical-patient-egress.test.ts",
+      "sha": "0db6159bbb2324cad0ee266ebe2646dcc29de738"
+    },
+    {
+      "pr": 208,
+      "path": "tests/guest-sections-menu.test.ts",
+      "sha": "8abef55ca4f0d3784b879eefe6d8fd9d23d5f39c"
+    },
+    {
+      "pr": 203,
+      "path": "tests/password-recovery-gate.test.ts",
+      "sha": "d0f25bb3162e8ff628b8b2b6bb3b852fecd70ddd"
+    },
+    {
+      "pr": 206,
+      "path": "tests/public-catalog-navigation.test.ts",
+      "sha": "87753226041a2b205c6a52a577c0496ef62b3274"
+    },
+    {
+      "pr": 206,
+      "path": "tests/public-shop-range-postgrest.test.ts",
+      "sha": "d7e06118fda76c0b4398396cbd73b40eaf02bed1"
+    },
+    {
+      "pr": 206,
+      "path": "tests/public-shop-range-recovery.test.ts",
+      "sha": "563bced4ac2be4b83848c2ade3193b2144219b9b"
+    },
+    {
+      "pr": 208,
+      "path": "tests/pwa-cache-boundary.test.ts",
+      "sha": "6d667fa8b12bd95182270dbbc0ed7769970b337c"
+    },
+    {
+      "pr": 203,
+      "path": "tests/reset-password-wiring.test.ts",
+      "sha": "493a89b18b2f54f85dc99c9a9199ce082bb1774d"
+    },
+    {
+      "pr": 206,
+      "path": "tests/seo-public-indexability.test.ts",
+      "sha": "aa2a4263e805d68c4b982bb0c28629e80c711320"
+    },
+    {
+      "pr": 206,
+      "path": "tests/shop-navigation-recovery.test.ts",
+      "sha": "4784c4d66c5b78c5f7f900a56f1f65f9f46c080a"
+    }
+  ],
+  "reconciled": [
+    {
+      "path": ".github/workflows/ci.yml",
+      "pr": [
+        204,
+        206
+      ],
+      "resolution": "Preserve stock/ops fixture and max rows, append public range test and dedicated shop browser suite."
+    },
+    {
+      "path": "e2e/connection-repair.e2e.ts",
+      "pr": [
+        207,
+        208
+      ],
+      "resolution": "Identical base, append both independent scenarios."
+    }
+  ],
+  "status": "REVIEW_ONLY",
+  "no_deploy": true,
+  "activation_blocked": [
+    "independent integrated review",
+    "qualified exact CI",
+    "protected staging",
+    "approved roles and data sources",
+    "provider/secret and clinical gates",
+    "owner-authorized release cycle"
+  ],
+  "notes": "SQL review files remain outside migrations; feature flags and live credentials are unchanged. No production data, routing or deployment.",
+  "additional_targeted_repair": {
+    "scope": "lovable-compatible shared SDK redirect credential boundary",
+    "base_commit": "2f1994c2e340da6394170e7f649a7f343c7ec283",
+    "base_blob": "21f008ab10ae5f7610ee36cb6e7bdd185399b84b",
+    "local_red": 5,
+    "local_green": 6,
+    "local_suite_passed": 109,
+    "local_suite_skipped": 1,
+    "files": [
+      {
+        "path": "src/lib/ai/gateway.server.ts",
+        "sha256": "aa0deabdc54468bcfc1c7874c49d8e38621ad4a4a2adf7dcf45a543927e173fd"
+      },
+      {
+        "path": "tests/lovable-gateway-redirect.test.ts",
+        "sha256": "80ee81a364107089d773781c530e8f1c0fde67d2169905edeaa6c8f5c23ca0dd"
+      },
+      {
+        "path": "docs/qa/gateway-credential-boundary-20261226.md",
+        "sha256": "82cf5964dc1b9adfe480379afdbe1dbdd17e39049a2fc2dffe35e842683561bf"
+      },
+      {
+        "path": ".agents/skills/gateway-credential-boundary/SKILL.md",
+        "sha256": "fe3828b9a4b3630da886ff5e986c3e59cc71f0125c37aa3bf92d01fd2d90b41c"
+      }
+    ],
+    "status": "candidate only; exact CI and independent review pending"
+  },
+  "crm_export_transport_repair": {
+    "base_commit": "fcee43339140d2eb8e51935ed722e61d641b2002",
+    "base_blob": "a536661f89337f8e75b04d026dbe2ffe6f1e6941",
+    "local_red": 10,
+    "local_green": 11,
+    "local_suite_passed": 120,
+    "local_suite_skipped": 1,
+    "files": [
+      {
+        "path": "src/lib/integrations/google-sheets/client.server.ts",
+        "sha256": "b89b0c2be08a56b27ec12732a2af520ecdf1cfea0b9472015dabc9de88349735"
+      },
+      {
+        "path": "tests/crm-sheets-transport-boundary.test.ts",
+        "sha256": "2d56fab1b94757bb54f80eb000f0a13737f192eb36f9c942b7d69cd0c0677a43"
+      },
+      {
+        "path": "docs/qa/crm-sheets-transport-contract-20261226.md",
+        "sha256": "8a366931e04c36027d7bfee0b8a2c56c161a36440c1b4167ac8874c2140d72fc"
+      },
+      {
+        "path": ".agents/skills/crm-export-transport-verification/SKILL.md",
+        "sha256": "6ffa6e367e3002030016b46979b71a6617c86da35c3666f72ecf1f785e7a281e"
+      }
+    ],
+    "status": "review-only; privacy/durable delivery gates remain before activation"
+  }
+}
