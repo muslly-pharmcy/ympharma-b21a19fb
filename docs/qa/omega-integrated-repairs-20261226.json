@@ -729,5 +729,66 @@
         "sha256": "2d74039e338a7546bb813f4e57c75984c42821415d4ead052a4a00380b741015"
       }
     ]
+  },
+  "legacy_telemetry_scope_hold": {
+    "predecessor": "7930d5da671e88548c8dd140a9eac77bc3896569",
+    "source_held": true,
+    "production_touched": false,
+    "focused_passed": 23,
+    "native_pg_passed": 39,
+    "files": [
+      {
+        "path": "src/lib/ai/observability.server.ts",
+        "sha256": "c397ec07a394a54914c64a7db8205258d749fa8b312fbf1f8ae388b7d19891a5"
+      },
+      {
+        "path": "src/lib/ai/ai-health.functions.ts",
+        "sha256": "23371d7d014f6e6fe67d90ba893be34d1dad8b5f0468d53bf7e383be13ea7454"
+      },
+      {
+        "path": "src/lib/ai/runtime/telemetry.server.ts",
+        "sha256": "431cc54046f8b1e37ccf05d27e061a57720364150b3e66e0019a6a299372a523"
+      },
+      {
+        "path": "src/lib/ai/telemetry-boundary.server.ts",
+        "sha256": "f9d1a6ff2fbfc6d41ee8cabaffbfc2d1c64ec1dd5d8470de0c2859ce1649ca25"
+      },
+      {
+        "path": "src/lib/ai/ai-health-boundary.server.ts",
+        "sha256": "2c07bc852809d8944606ba2e43b837e1959c4576fd19ed6a82ef0444c8522d0c"
+      },
+      {
+        "path": "src/routes/_authenticated/control-tower.ai-health.tsx",
+        "sha256": "a62efe8ef2be331dda048350efbab2f2c9f1679958408a9f9e32b0b8f42d16a0"
+      },
+      {
+        "path": "src/components/admin/LegacyAiHealthNotice.tsx",
+        "sha256": "a0d7a1696d4a81f79624e22f8fe073004c8de118b563011704e401c91fb32c23"
+      },
+      {
+        "path": "tests/telemetry-boundary.test.ts",
+        "sha256": "81c866418a7aa1a9484baf2f3216f548517df7d6a948f83392a07c3b50340aa8"
+      },
+      {
+        "path": "scripts/sql/telemetry-scope-review.sql",
+        "sha256": "27a5dfc6a9e765f3c089305187be4300e3d1ddae31a4c25dc395b185552957be"
+      },
+      {
+        "path": "scripts/sql/telemetry-scope-revert-review.sql",
+        "sha256": "43b227bf8f819bb38ef3376c620e05860478534c821a0b1595d905edf06305f1"
+      },
+      {
+        "path": "docs/qa/telemetry-boundary-20261226.md",
+        "sha256": "3d7c86f7b02b9d3b1ff3069aff2e0e2e5e540561395c64eeeb75d6abe10af83d"
+      },
+      {
+        "path": "docs/qa/telemetry-native-proof-20261226.json",
+        "sha256": "b5f07ff4cbf12959d355774697d04f4f99c100a4f265db008f4722f5d9bddc24"
+      },
+      {
+        "path": "docs/qa/skill-drafts/verified-telemetry-boundary/SKILL.md",
+        "sha256": "23776434c75f321356023704f9778f5cd41a1e8dffe52611585cc810118e897c"
+      }
+    ]
   }
 }
