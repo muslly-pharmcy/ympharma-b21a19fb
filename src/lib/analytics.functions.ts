@@ -1,9 +1,10 @@
 import { createServerFn } from '@tanstack/react-start'
+import { applyPrivateSnapshotHeader } from '@/lib/security/private-snapshot-header'
 import { z } from 'zod'
 export type { ExecutiveKpis,SeriesPoint,CampaignPerf,InventoryHealth,AiUsage,AnalyticsSnapshot } from './analytics-contract'
 async function authorized() {
   const {setResponseHeader}=await import('@tanstack/react-start/server')
-  setResponseHeader('Cache-Control','private, no-store')
+  applyPrivateSnapshotHeader(setResponseHeader)
   try {
     const {getActor,requirePermission}=await import('./session.server')
     const actor=await getActor()

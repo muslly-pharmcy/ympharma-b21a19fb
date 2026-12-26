@@ -50,13 +50,16 @@ function run() {
   const out = resolve(ROOT, 'test-results/isolated-diagnostics')
   const scratch = mkdtempSync(resolve(tmpdir(), 'musally-isolated-'))
   let result = {status:'held',reason:'isolation_unavailable',passed:0,failed:0,suites:[]}
+  let stage='dotenv_guard'
   let networkNamespace = false
   let source = null
   let suiteSha256 = {}
   try {
     if (readdirSync(ROOT).some(name => /^\.env(?:$|\.)/.test(name) && name !== '.env.example')) throw new Error('env_file')
+    stage='source_path_guard'
     const project = realpathSync(ROOT)
     if (!SUITES.every(id => realpathSync(resolve(ROOT,'tests',id)).startsWith(project+sep))) throw new Error('suite_path')
+    stage='dependency_guard'
     const vitest = realpathSync(resolve(ROOT,'node_modules/vitest/vitest.mjs'))
     if (!vitest.startsWith(realpathSync(resolve(ROOT,'node_modules'))+sep)) throw new Error('dependency_path')
     suiteSha256 = Object.fromEntries(SUITES.map(id => [id,createHash('sha256').update(readFileSync(resolve(ROOT,'tests',id))).digest('hex')]))
@@ -67,6 +70,7 @@ function run() {
     if (sha.status===0 && top.status===0 && resolve(top.stdout.trim())===ROOT && tracked.status===0 && /^[a-f0-9]{40}$/.test(sha.stdout.trim())) source=sha.stdout.trim()
     // Local runner creates a kernel network namespace. The CI container
     // is launched with --network=none and all capabilities dropped.
+    stage='namespace_guard'
     const inside=process.argv.length===3&&process.argv[2]==='--inside-network-isolated-container'
     if (process.argv.length>2&&!inside) throw new Error('invalid_mode')
     if(inside) {
@@ -81,6 +85,7 @@ function run() {
       if(probe.status!==0||probe.stdout!=='isolated')throw new Error('network_namespace')
     }
     networkNamespace=true
+    stage='subprocess_report'
     const rawPath=resolve(scratch,'raw.json')
     const args=[vitest,'run',...SUITES.map(id=>'tests/'+id),'--reporter=json','--outputFile',rawPath]
     const child=inside
@@ -89,6 +94,7 @@ function run() {
     if (!existsSync(rawPath)) throw new Error('report_missing')
     result=evidence(JSON.parse(readFileSync(rawPath,'utf8')),child.status)
   } catch {
+    result.reason=stage
     // No raw exception, test names, provider response, credential or stack is exported.
   } finally { rmSync(scratch,{recursive:true,force:true}) }
   mkdirSync(out,{recursive:true})
@@ -101,7 +107,7 @@ function run() {
     allowedNextStep:'reproduce in isolation, propose source patch, test and request review',
     forbidden:['production writes','permission changes','external provider calls','automatic deployment']}
   writeFileSync(resolve(out,'repair-skill-draft.json'),JSON.stringify(draft,null,2)+'\n')
-  process.stdout.write(JSON.stringify({status:result.status,passed:result.passed,failed:result.failed,networkNamespace})+'\n')
+  process.stdout.write(JSON.stringify({status:result.status,passed:result.passed,failed:result.failed,networkNamespace,reason:result.reason})+'\n')
   if(result.status!=='verified_in_isolation')process.exitCode=1
 }
 if (process.argv[1] && resolve(process.argv[1])===fileURLToPath(import.meta.url)) run()

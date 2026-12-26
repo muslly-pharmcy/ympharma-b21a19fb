@@ -1,24 +1,27 @@
 import { describe,expect,it,vi } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { applyPrivateSnapshotHeader } from '@/lib/security/private-snapshot-header'
 
-const mocks=vi.hoisted(()=>({header:vi.fn(),deny:vi.fn(),core:vi.fn()}))
-vi.mock('@tanstack/react-start',()=>({createServerFn:()=>({
-  middleware:()=>({handler:(fn:unknown)=>fn}),
-  validator:()=>({handler:(fn:unknown)=>fn}),
-  handler:(fn:unknown)=>fn,
-})}))
-vi.mock('@tanstack/react-start/server',()=>({setResponseHeader:mocks.header}))
-vi.mock('@/integrations/supabase/auth-middleware',()=>({requireSupabaseAuth:{}}))
-vi.mock('@/lib/admin/diagnostics-boundary.server',()=>({readDiagnosticPhase:mocks.deny,readDiagnosticReport:mocks.deny}))
-vi.mock('@/lib/session.server',()=>({getActor:mocks.deny,requirePermission:mocks.core}))
-import { getScopedAnalyticsSnapshot } from '@/lib/analytics.functions'
-import { getPhoenixDiagnosticReport } from '@/lib/admin/phoenix.functions'
-import { getTitanosDiagnosticReport } from '@/lib/admin/titanos.functions'
-describe('sensitive snapshot response headers',()=>{
-  it.each([['analytics',getScopedAnalyticsSnapshot],['phoenix',getPhoenixDiagnosticReport],['titanos',getTitanosDiagnosticReport]])('sets no-store even for denied %s response',async(_name,fn)=>{
-    mocks.header.mockClear()
-    mocks.deny.mockReset().mockRejectedValue(new Error('denied'))
-    await expect((fn as unknown as (v:unknown)=>Promise<unknown>)({context:{}})).rejects.toThrow()
-    expect(mocks.header).toHaveBeenCalledExactlyOnceWith('Cache-Control','private, no-store')
-    expect(mocks.header.mock.invocationCallOrder[0]).toBeLessThan(mocks.deny.mock.invocationCallOrder[0])
+describe('sensitive snapshot header contract',()=>{
+  it('sets strict cache policy with the actual shared function',()=>{
+    const set=vi.fn()
+    applyPrivateSnapshotHeader(set)
+    expect(set).toHaveBeenCalledExactlyOnceWith('Cache-Control','private, no-store')
+  })
+  it.each(['phoenix','titanos'])('all %s compatibility handlers apply header before scoped authorization',name=>{
+    const code=readFileSync('src/lib/admin/'+name+'.functions.ts','utf8')
+    const handlers=code.split('.handler(async ({context}) => {').slice(1)
+    expect(handlers.length).toBe(name==='phoenix'?12:6)
+    for(const handler of handlers){
+      expect(handler.indexOf('applyPrivateSnapshotHeader(setResponseHeader)')).toBeGreaterThanOrEqual(0)
+      expect(handler.indexOf('applyPrivateSnapshotHeader(setResponseHeader)')).toBeLessThan(handler.indexOf("import('./diagnostics-boundary.server')"))
+    }
+  })
+  it('analytics applies no-store before resolving the actor on all legacy and current endpoints',()=>{
+    const code=readFileSync('src/lib/analytics.functions.ts','utf8')
+    expect(code.indexOf('applyPrivateSnapshotHeader(setResponseHeader)')).toBeLessThan(code.indexOf('await getActor()'))
+    const handlers=code.split('.handler(async').slice(1)
+    expect(handlers).toHaveLength(7)
+    expect(handlers.every(h=>h.includes('await authorized()'))).toBe(true)
   })
 })
