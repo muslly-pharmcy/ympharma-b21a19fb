@@ -250,6 +250,10 @@ const TOOLS: Record<string, ToolDefinition> = {
       const days = Number(input.days ?? 60)
       if (!Number.isInteger(days) || days < 1 || days > 365) return { ok: false, error: 'Invalid expiry horizon' }
       const today = new Date().toISOString().slice(0, 10)
+      if (inventoryRpcEnabled()) {
+        try { return { ok: true, data: await scopedStockPreview(await admin(), actor, { days, asOf: today, limit: 50 }) } }
+        catch { return { ok: false, error: 'Scoped expiry batches unavailable' } }
+      }
       const cutoff = new Date(Date.now() + days * 86400 * 1000).toISOString().slice(0, 10)
       const { query } = await scopedBatchQuery(actor, 'id,product_id,batch_no,expiry_date,qty_on_hand')
       const result = checkedBatchRows(await query.gte('expiry_date', today).lte('expiry_date', cutoff)

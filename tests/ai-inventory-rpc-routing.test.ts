@@ -23,6 +23,15 @@ describe('inventory RPC only on explicit gate',()=>{
   expect(await call('list_low_stock',{})).toMatchObject({ok:false})
   expect(from).not.toHaveBeenCalled()
  })
+ it('routes expiry previews through the catalog-scoped RPC, never a legacy view',async()=>{
+  const today=new Date().toISOString().slice(0,10)
+  rpc.mockResolvedValueOnce({error:null,data:{mode:'expiry',product_id:null,as_of:today,horizon_days:60,on_hand_not_sellable:true,total_batches:1,returned_count:1,truncated:false,items:[{id:id(11),product_id:shared.id,warehouse_id:id(12),expiry_date:today,batch_no:'fixture',qty_on_hand:'1.000',qty_reserved:'0.000'}]}})
+  expect(await call('list_expiring_soon',{days:60})).toMatchObject({ok:true,data:{total_batches:1,returned_count:1,on_hand_not_sellable:true,items:[{product_id:shared.id}]}})
+  expect(rpc).toHaveBeenCalledWith('ai_scoped_stock_preview_v1',{p_actor_user:actor.userId,p_organization:actor.organizationId,p_branch:actor.branchId,p_product:null,p_as_of:today,p_days:60,p_limit:50})
+  rpc.mockResolvedValueOnce({error:{message:'failed'},data:null})
+  expect(await call('list_expiring_soon',{days:60})).toMatchObject({ok:false})
+  expect(from).not.toHaveBeenCalled()
+ })
  it('never invokes candidate RPC with flag absent and branch search remains safely denied',async()=>{
   vi.stubEnv('AI_INVENTORY_RPC_V1','')
   expect(await call('search_products',{query:'fixture'})).toMatchObject({ok:false})
