@@ -790,5 +790,70 @@
         "sha256": "23776434c75f321356023704f9778f5cd41a1e8dffe52611585cc810118e897c"
       }
     ]
+  },
+  "diagnostics_readonly_boundary": {
+    "predecessor": "1145b0c44be0fc799876d0e0d6902b2a47d15084",
+    "production_touched": false,
+    "focused_passed": 25,
+    "native_pg_passed": 20,
+    "legacy_unsafe_probes_held": true,
+    "files": [
+      {
+        "path": "src/lib/admin/phoenix.functions.ts",
+        "sha256": "75c6b79ab259c260659e8969cf8eda8ab00a0704aa3905e17b7e8c7c3cae08c1"
+      },
+      {
+        "path": "src/lib/admin/titanos.functions.ts",
+        "sha256": "61993438c8b9da69f2bc7783c97794c8cb00315f85355cc3d82746f7d7874de0"
+      },
+      {
+        "path": "src/lib/admin/diagnostics-boundary.server.ts",
+        "sha256": "26d9294b34dc48ec82497fd53777ad9f9c8bc47dc90f7f79ee5ed20b01dc30aa"
+      },
+      {
+        "path": "src/lib/admin/diagnostic-status.ts",
+        "sha256": "1e9ec9fb50845e2d7988faee864b19912f07d7fb38d4067b8ef4fe2d1bf3c9e8"
+      },
+      {
+        "path": "src/routes/_authenticated/admin.phoenix-report.tsx",
+        "sha256": "754cec6b0d74d9848b4a8a92fc7a46aa2090f31fae99145f132d3fbc431c0f90"
+      },
+      {
+        "path": "src/routes/_authenticated/admin.titanos-report.tsx",
+        "sha256": "e8b7f09957d51e5f2747138bf51cdf72e1b17c28310b9a73af26db5659583fee"
+      },
+      {
+        "path": "src/components/admin/DiagnosticStatusPanel.tsx",
+        "sha256": "9b46fdca9ab28b572316e618bc42ee67e45e1ad28c2957ed30a1c13ab36997ca"
+      },
+      {
+        "path": "tests/legacy-diagnostics-boundary.test.ts",
+        "sha256": "1b1c2d82329c2ccea85dab9ad3a20a44355e51df933eea5e9e98f06e95b4f498"
+      },
+      {
+        "path": "tests/diagnostic-status-panel.test.tsx",
+        "sha256": "881f1528bf55ab4e3d7b5fd469ca94184efb85a73a2c3d2fc7b91f036385ac14"
+      },
+      {
+        "path": "scripts/sql/ensure-organization-scope-review.sql",
+        "sha256": "bc50f66bf6dc1620b0003413e4eda5ca8a6e8f0dccb7d3bc62528ae976a2f0c2"
+      },
+      {
+        "path": "scripts/sql/ensure-organization-scope-revert-review.sql",
+        "sha256": "785880b97d807de85c4fb98627685b0c91e1f3986966270ed8995a4a8dc44d93"
+      },
+      {
+        "path": "docs/qa/diagnostics-boundary-20261227.md",
+        "sha256": "2287aea836922a184e7ed0162b1cadd9684f71ccbcc242ff43f1967a25ceb8e1"
+      },
+      {
+        "path": "docs/qa/diagnostic-organization-native-proof-20261227.json",
+        "sha256": "e1f2ae77cfc2b94ff8aaef261c463f39c5627cae1e1ab1b4f3483a63922ce2e0"
+      },
+      {
+        "path": "docs/qa/skill-drafts/verified-readonly-diagnostics/SKILL.md",
+        "sha256": "ad9d12f6d22337e1fd513c6258d67b8c5a3c3516f2171a5e475500dc4e417e61"
+      }
+    ]
   }
 }

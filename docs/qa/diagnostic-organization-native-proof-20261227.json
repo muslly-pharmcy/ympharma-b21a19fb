@@ -1,0 +1,31 @@
+{
+  "synthetic": true,
+  "production_touched": false,
+  "version": "PostgreSQL 17.6 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit",
+  "source_sha256": "e39b9c5a6fe7f29ec098e3b280a1f7625391fb64c0bdf197ebacba9562b7e659",
+  "sql_sha256": "bc50f66bf6dc1620b0003413e4eda5ca8a6e8f0dccb7d3bc62528ae976a2f0c2",
+  "inverse_sha256": "785880b97d807de85c4fb98627685b0c91e1f3986966270ed8995a4a8dc44d93",
+  "pass_count": 20,
+  "checks": [
+    "legacy existing active member remains in own organization",
+    "legacy unassigned user linked to arbitrary earliest organization",
+    "legacy unassigned user inserted as owner",
+    "legacy suspended member linked to earliest organization",
+    "legacy suspended membership reactivated",
+    "legacy creates default organization when none active",
+    "legacy created organization grants owner",
+    "synthetic baseline attempts rolled back exactly",
+    "anon execute revoked",
+    "anon unauthorized call denied",
+    "authenticated execute revoked",
+    "authenticated unauthorized call denied",
+    "service_role execute revoked",
+    "service_role unauthorized call denied",
+    "no rows changed after blocked calls",
+    "original function owner retains authority",
+    "inverse restores exact service grant",
+    "anon remain without execute",
+    "authenticated remain without execute",
+    "rows unchanged on rollback of grants"
+  ]
+}
