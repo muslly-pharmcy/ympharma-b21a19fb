@@ -87,7 +87,7 @@ function run() {
     networkNamespace=true
     stage='subprocess_report'
     const rawPath=resolve(scratch,'raw.json')
-    const args=[vitest,'run',...SUITES.map(id=>'tests/'+id),'--reporter=json','--outputFile',rawPath]
+    const args=[vitest,'run','--config','scripts/qa/diagnostics.vitest.config.ts',...SUITES.map(id=>'tests/'+id),'--reporter=json','--outputFile',rawPath]
     const child=inside
       ?spawnSync(process.execPath,args,{cwd:ROOT,env,encoding:'utf8',timeout:180000,maxBuffer:1024*1024})
       :spawnSync('unshare',['-Urn','--',process.execPath,...args],{cwd:ROOT,env,encoding:'utf8',timeout:180000,maxBuffer:1024*1024})
@@ -98,7 +98,8 @@ function run() {
     // No raw exception, test names, provider response, credential or stack is exported.
   } finally { rmSync(scratch,{recursive:true,force:true}) }
   mkdirSync(out,{recursive:true})
-  const report={schema:1,sourceCommit:source,suiteSha256,networkNamespaceProbe:networkNamespace,
+  const declaredCheckoutCommit=/^[a-f0-9]{40}$/.test(process.env.DIAGNOSTIC_SOURCE_COMMIT??'')?process.env.DIAGNOSTIC_SOURCE_COMMIT:null
+  const report={schema:1,sourceCommit:source,declaredCheckoutCommit,suiteSha256,networkNamespaceProbe:networkNamespace,
     scope:'synthetic_only',productionReadiness:'not_tested',...result}
   writeFileSync(resolve(out,'evidence.json'),JSON.stringify(report,null,2)+'\n')
   // Draft only: a failing suite ID (not arbitrary error text) is the task input.

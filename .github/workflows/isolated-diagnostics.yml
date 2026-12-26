@@ -24,13 +24,21 @@ jobs:
         with:
           bun-version: 1.4.3
       - run: bun install --frozen-lockfile
-      - run: node --test scripts/qa/isolated-diagnostics.test.mjs
-      # GitHub's hosted Ubuntu restricts unprivileged user namespaces.
-      # Never substitute ordinary network-enabled execution.
+      - run: node --test scripts/qa/isolated-diagnostics-checks.mjs
+      # Run from an ephemeral source copy without dotenv files. The original
+      # checkout and its tracked files are neither edited nor read as credentials.
       - name: Run allowlisted synthetic tests in network-isolated container
         run: |
+          set -eu
+          CLEAN="$(mktemp -d "$RUNNER_TEMP/diagnostics-clean-XXXXXX")"
+          rsync -a --exclude='.git' --exclude='.env*' --exclude='node_modules' --exclude='test-results' --exclude='.output' "$GITHUB_WORKSPACE/" "$CLEAN/"
+          mkdir -p "$CLEAN/node_modules" "$GITHUB_WORKSPACE/test-results/isolated-diagnostics"
           docker run --rm --network none --cap-drop ALL --security-opt no-new-privileges \
-            --user "$(id -u):$(id -g)" --mount "type=bind,source=$GITHUB_WORKSPACE,target=/repo" \
+            --user "$(id -u):$(id -g)" \
+            --env "DIAGNOSTIC_SOURCE_COMMIT=$(git rev-parse HEAD)" \
+            --mount "type=bind,source=$CLEAN,target=/repo" \
+            --mount "type=bind,source=$GITHUB_WORKSPACE/node_modules,target=/repo/node_modules" \
+            --mount "type=bind,source=$GITHUB_WORKSPACE/test-results/isolated-diagnostics,target=/repo/test-results/isolated-diagnostics" \
             --workdir /repo node:22-bookworm node scripts/qa/isolated-diagnostics.mjs --inside-network-isolated-container
       - uses: actions/upload-artifact@v4
         if: always()
