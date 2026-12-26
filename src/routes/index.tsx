@@ -1,5 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router'
 import Storefront from '@/pages/Storefront'
+import { PHARMACY_ADDRESS_SCHEMA, PHARMACY_GEO_SCHEMA, PHARMACY_ENTITY_ID } from '@/shared/pharmacy-location'
 import { PHARMACY } from '@/shared/branding'
 import { listProducts, listCategories } from '@/lib/catalog.functions'
 import { loadStorefrontCatalog } from '@/lib/storefront-catalog-loader'
@@ -12,7 +13,7 @@ export const Route = createFileRoute('/')({
   ),
   head: () => ({
     meta: [
-      { title: 'صيدلية المصلي — توصيل أدوية في عدن' },
+      { title: 'صيدلية المصلي — المنصورة، عدن | توصيل الأدوية' },
       {
         name: 'description',
         content:
@@ -34,19 +35,17 @@ export const Route = createFileRoute('/')({
         children: JSON.stringify({
           '@context': 'https://schema.org',
           '@type': 'Pharmacy',
+          '@id': PHARMACY_ENTITY_ID,
           name: PHARMACY.nameAr,
-          alternateName: PHARMACY.nameEn,
+          alternateName: [PHARMACY.nameEn, 'AL-MOSALI Pharmacy', 'Al Musali Pharmacy'],
           description: PHARMACY.description,
           url: 'https://muslly.com/',
           telephone: PHARMACY.phone,
           email: PHARMACY.email,
           hasMap: PHARMACY.mapsUrl,
-          address: {
-            '@type': 'PostalAddress',
-            streetAddress: 'كريتر',
-            addressLocality: 'عدن',
-            addressCountry: 'YE',
-          },
+          address: PHARMACY_ADDRESS_SCHEMA,
+          geo: PHARMACY_GEO_SCHEMA,
+          image: 'https://muslly.com/icon-512.png',
           areaServed: { '@type': 'City', name: 'عدن' },
           openingHoursSpecification: [
             {

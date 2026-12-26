@@ -9,6 +9,7 @@ import {
   ArrowLeft,
 } from 'lucide-react'
 import { ADEN_DELIVERY_DISTRICTS as DISTRICTS } from '@/lib/aden-delivery'
+import { PHARMACY_ADDRESS_SCHEMA, PHARMACY_GEO_SCHEMA, PHARMACY_ENTITY_ID } from '@/shared/pharmacy-location'
 import { PHARMACY } from '@/shared/branding'
 import { Reveal, Stagger, RevealItem } from '@/shared/components/motion/Reveal'
 
@@ -57,17 +58,14 @@ export const Route = createFileRoute('/delivery/aden')({
         children: JSON.stringify({
           '@context': 'https://schema.org',
           '@type': 'Pharmacy',
+          '@id': PHARMACY_ENTITY_ID,
           name: PHARMACY.nameAr,
-          alternateName: PHARMACY.nameEn,
-          url: CANONICAL,
+          alternateName: [PHARMACY.nameEn, 'AL-MOSALI Pharmacy', 'Al Musali Pharmacy'],
+          url: 'https://muslly.com/',
           telephone: PHARMACY.phone,
           email: PHARMACY.email,
-          address: {
-            '@type': 'PostalAddress',
-            streetAddress: 'كريتر',
-            addressLocality: 'عدن',
-            addressCountry: 'YE',
-          },
+          address: PHARMACY_ADDRESS_SCHEMA,
+          geo: PHARMACY_GEO_SCHEMA,
           hasMap: PHARMACY.mapsUrl,
           makesOffer: {
             '@type': 'Offer',
@@ -75,7 +73,7 @@ export const Route = createFileRoute('/delivery/aden')({
               '@type': 'Service',
               name: 'توصيل الأدوية داخل عدن',
               serviceType: 'Medication delivery',
-              provider: { '@type': 'Pharmacy', name: PHARMACY.nameAr },
+              provider: { '@id': PHARMACY_ENTITY_ID },
             },
             description:
               'يُراجع التوصيل لكل طلب وتؤكَّد التغطية والرسوم والمدة قبل الإرسال.',
@@ -180,7 +178,7 @@ function AdenDeliveryPage() {
       <section className="mt-10 grid gap-3 sm:grid-cols-2">
         <div className="glass-card p-5">
           <h2 className="mb-3 inline-flex items-center gap-2 text-sm font-bold text-gray-900">
-            <Clock className="h-4 w-4 text-primary" aria-hidden /> ساعات فتح صيدلية كريتر
+            <Clock className="h-4 w-4 text-primary" aria-hidden /> ساعات عمل الصيدلية
           </h2>
           <ul className="space-y-2 text-sm text-gray-600">
             {PHARMACY.hoursAr.map((h) => (
@@ -193,7 +191,7 @@ function AdenDeliveryPage() {
         </div>
         <div className="glass-card p-5">
           <h2 className="mb-3 inline-flex items-center gap-2 text-sm font-bold text-gray-900">
-            <ShieldCheck className="h-4 w-4 text-primary" aria-hidden /> فرع كريتر والتواصل
+            <ShieldCheck className="h-4 w-4 text-primary" aria-hidden /> موقع الصيدلية والتواصل
           </h2>
           <ul className="space-y-2 text-sm text-gray-600">
             <li className="flex items-center gap-2">
@@ -213,6 +211,10 @@ function AdenDeliveryPage() {
               <a href={PHARMACY.mapsUrl} target="_blank" rel="noreferrer">
                 {PHARMACY.addressAr}
               </a>
+            </li>
+            <li className="flex items-start gap-2">
+              <MapPin className="mt-0.5 h-4 w-4 text-primary" aria-hidden />
+              <a href={PHARMACY.directionsUrl} target="_blank" rel="noreferrer">الاتجاهات من موقعك الحالي (GPS)</a>
             </li>
           </ul>
         </div>
