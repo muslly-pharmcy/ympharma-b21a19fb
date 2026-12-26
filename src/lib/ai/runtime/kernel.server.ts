@@ -27,7 +27,7 @@ import { recordEvaluation } from './evaluation-engine.server'
 import { buildContextBlock, remember } from './memory-manager.server'
 import type { KernelCall } from './types'
 import { classifyIntent, type IntentDecision } from './intent-router'
-import { loadClientRecord, renderClientRecordBlock, rememberForClient, type ClientRecord } from './ego-memory.server'
+import { loadClientRecord, renderClientRecordBlock, type ClientRecord } from './ego-memory.server'
 import { extractDrugMentions, groundClinically } from './clinical-rag.server'
 import { runVolition, renderVolitionDirective, type VolitionTrace } from './volition.server'
 import { requestApproval, requiresApproval as hitlRequiresApproval, type HitlRisk } from './hitl.server'
@@ -191,9 +191,10 @@ export async function dispatch(actor: Actor, req: KernelDispatchInput): Promise<
   let clientRecord: ClientRecord | null = null
   if (req.clientId) {
     try {
-      clientRecord = await loadClientRecord(actor.organizationId, req.clientId)
-    } catch (err) {
-      console.warn('[Kernel] ego-memory unavailable:', (err as Error).message)
+      clientRecord = await loadClientRecord(actor, req.clientId)
+    } catch {
+      await auditKernelCall(actor, call, false, { policyKey: 'clinical_record_required', deniedReason: 'Patient record unavailable or inaccessible' })
+      throw new Error('تعذّر التحقق من سجل المريض وصلاحية الوصول إليه. راجع الصيدلي المخوّل.')
     }
   }
   const egoBlock = clientRecord ? renderClientRecordBlock(clientRecord) : ''
@@ -349,7 +350,7 @@ export async function dispatch(actor: Actor, req: KernelDispatchInput): Promise<
     const costCents = totalTokens ? Math.ceil((totalTokens / 1_000_000) * routed.estimatedCostPerMTokenCents) : 0
 
     // Exclude raw inputs and clinical exchanges from reusable learning memory.
-    const learningInput = !intent.clinicalRisk ? safety.redactedInput : undefined
+    const learningInput = !intent.clinicalRisk && !req.clientId ? safety.redactedInput : undefined
 
     // 9. Run existing settlement work before recording durable success.
     await Promise.all([
@@ -371,16 +372,6 @@ export async function dispatch(actor: Actor, req: KernelDispatchInput): Promise<
             layer: 'short',
             content: `Q: ${learningInput.slice(0, 200)} | A: ${output.slice(0, 200)}`,
             importance: 0.6,
-          })
-        : Promise.resolve(),
-      caps.can_learn && clientRecord && learningInput
-        ? rememberForClient({
-            organizationId: actor.organizationId,
-            clientId: clientRecord.clientId,
-            agentKey: agent.key,
-            content: `[${intent.intent}] ${learningInput.slice(0, 160)} → ${output.slice(0, 200)}`,
-            importance: intent.clinicalRisk ? 0.85 : 0.6,
-            layer: 'long',
           })
         : Promise.resolve(),
     ])
