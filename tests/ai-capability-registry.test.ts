@@ -7,11 +7,15 @@ import {
 describe('AI capability registry boundary', () => {
   const agentKey = 'clinical-assistant'
 
-  it('keeps the legacy fresh-organization defaults only for a confirmed absent row', () => {
+  it('denies all capabilities when no explicit organization row exists', () => {
     expect(resolveCapabilityLookup(agentKey, { data: null, error: null })).toMatchObject({
       agent_key: agentKey,
-      can_execute: true,
-      can_call_tools: true,
+      can_execute: false,
+      can_call_tools: false,
+      can_read: false,
+      can_learn: false,
+      can_approve: false,
+      can_write: false,
     })
   })
 
