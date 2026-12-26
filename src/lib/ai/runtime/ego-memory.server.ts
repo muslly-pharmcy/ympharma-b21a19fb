@@ -35,19 +35,19 @@ export async function loadClientRecord(actor: Actor, clientId: string): Promise<
     verifyPatientRow(patient, actor, clientId)
     // The legacy patient table has no branch field. A scoped employee needs evidence of a prescription in that branch.
     if (actor.branchId) {
-      const evidence = await sb.from('hc_prescriptions').select('id, organization_id, branch_id, patient_id')
-        .eq('patient_id', clientId).eq('organization_id', actor.organizationId).eq('branch_id', actor.branchId)
+      const evidence = await sb.from('hc_prescriptions').select('id, organization_id, branch_id, patient_id, status')
+        .eq('patient_id', clientId).eq('organization_id', actor.organizationId).eq('branch_id', actor.branchId).in('status', ['validated','approved'])
         .limit(1).maybeSingle()
       verifyBranchEvidence(evidence, actor, clientId)
     }
     let rxQuery = sb.from('hc_prescription_items')
-      .select('medication_name, hc_prescriptions!inner(patient_id, organization_id, branch_id)')
+      .select('medication_name, hc_prescriptions!inner(patient_id, organization_id, branch_id, status)')
       .eq('hc_prescriptions.patient_id', clientId)
-      .eq('hc_prescriptions.organization_id', actor.organizationId)
+      .eq('hc_prescriptions.organization_id', actor.organizationId).in('hc_prescriptions.status', ['validated','approved'])
     if (actor.branchId) rxQuery = rxQuery.eq('hc_prescriptions.branch_id', actor.branchId)
     const [allergies, conditions, rx] = await Promise.all([
       sb.from('patient_allergies').select('allergen').eq('patient_id', clientId).limit(101),
-      sb.from('patient_conditions').select('condition_name').eq('patient_id', clientId).limit(101),
+      sb.from('patient_conditions').select('condition_name').eq('patient_id', clientId).in('status', ['active','chronic']).limit(101),
       rxQuery.limit(101),
     ])
     return {
