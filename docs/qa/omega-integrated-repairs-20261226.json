@@ -473,5 +473,55 @@
       }
     ],
     "status": "review-only explicit hold; no live change; authorized scoped receipt/idempotency protocol remains required before reactivation"
+  },
+  "crm_intake_notification_repair": {
+    "base_commit": "2088a505d350381db1a19890eb0286554f491b11",
+    "previous_ci": {
+      "run": 51961324068,
+      "job": 160655048287,
+      "passed": 1053,
+      "failed": 4,
+      "skipped": 26,
+      "conclusion": "failure"
+    },
+    "medical_regression_red": 3,
+    "focused_green": 11,
+    "local_suite_passed": 139,
+    "local_suite_skipped": 1,
+    "files": [
+      {
+        "path": "src/lib/store-requests.functions.ts",
+        "sha256": "6bca07764648a182bba885477ae379a35192d8468998cf78097c4a52f18929db"
+      },
+      {
+        "path": "src/lib/store-requests.server.ts",
+        "sha256": "ad3cbc087b6d08ff7c7e0ba2fa51c61ecc51637271369adb6ff59c6aa5063922"
+      },
+      {
+        "path": "src/lib/store-request-schemas.ts",
+        "sha256": "f1b2022837302c9a425c005d29c9c900476f70a9f0f0f9770a5871813d76fd71"
+      },
+      {
+        "path": "src/lib/medical-requests.functions.ts",
+        "sha256": "9df9e94adbf27b4e51295798d1ac966e6c2fecc33d2a042fdd78a2eaf14828a1"
+      },
+      {
+        "path": "src/lib/medical-requests.server.ts",
+        "sha256": "2cac962c801b941d20198e1400569e1a21de3a224c06351e5ed0de7967410ea3"
+      },
+      {
+        "path": "src/lib/medical-request-schema.ts",
+        "sha256": "8b8e0a0b3c919c251593ce29a0d0053e3213ed1ced0b70b27ce5b3945ac87931"
+      },
+      {
+        "path": "tests/crm-sheets-intake-continuity.test.ts",
+        "sha256": "39c70ad7d206ded95b75eb7640c69f8333a72382b13ee323b94f88b7a8c8264a"
+      },
+      {
+        "path": "docs/qa/crm-intake-notification-contract-20261226.md",
+        "sha256": "a47157f50f1550576a43fb33cb23221768f93c846a17cd3a72cb1456f8d6e06c"
+      }
+    ],
+    "status": "review-only; actual RPC/hosted RLS and recipient verification outstanding; no deployment"
   }
 }

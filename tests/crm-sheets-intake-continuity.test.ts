@@ -12,24 +12,15 @@ const { calls, from, append, rpc } = vi.hoisted(() => {
     }
     return chain
   })
-  return { calls, from, append: vi.fn(), rpc: vi.fn(async () => ({ data: 1, error: null })) }
+  return { calls, from, append: vi.fn(), rpc: vi.fn(async (..._args: unknown[]) => ({ data: 1, error: null })) }
 })
-vi.mock('@tanstack/react-start', () => ({
-  createServerFn: () => {
-    let validate = (x: unknown) => x
-    const chain = {
-      validator: (fn: typeof validate) => { validate = fn; return chain },
-      handler: (fn: (ctx: { data: unknown }) => unknown) => (args: { data: unknown }) => fn({ data: validate(args.data) }),
-    }
-    return chain
-  },
-}))
 vi.mock('@tanstack/react-router', () => ({ createFileRoute: () => (options: unknown) => options }))
 vi.mock('@/integrations/supabase/client.server', () => ({ supabaseAdmin: { from, rpc } }))
+vi.mock('@/lib/backend/admin.server', () => ({ supabaseAdmin: { from, rpc } }))
 vi.mock('@/lib/supabase-public.server', () => ({ getPublicSupabase: () => ({ from }) }))
 vi.mock('@/lib/integrations/google-sheets/client.server', () => ({ appendSheetRow: append, DEFAULT_SPREADSHEET_ID: 'synthetic-sheet', DEFAULT_SHEET_RANGE: 'A:E' }))
-import { submitPrescriptionUpload, subscribeRefillReminder, orderHealthBundle } from '@/lib/store-requests.functions'
-import { submitMedicalRequest } from '@/lib/medical-requests.functions'
+import { submitPrescriptionUploadServer, subscribeRefillReminderServer, orderHealthBundleServer } from '@/lib/store-requests.server'
+import { submitMedicalRequestServer } from '@/lib/medical-requests.server'
 import { Route } from '@/routes/api/public/hooks/crm-sync-retry'
 const id = '00000000-0000-4000-8000-000000000001'
 const person = { fullName: 'Synthetic Person', phone: '001234567' }
@@ -37,28 +28,63 @@ const hook = (Route as unknown as { server: { handlers: { POST: (ctx: { request:
 const post = (secret = '') => hook({ request: new Request('http://localhost/api/public/hooks/crm-sync-retry', { method: 'POST', headers: { 'x-cron-secret': secret } }) })
 beforeEach(() => { calls.length = 0; vi.clearAllMocks() })
 afterEach(() => vi.unstubAllEnvs())
-describe('registered intake handlers remain local while unverified CRM export is held', () => {
+describe('actual server intake handlers remain local while unverified CRM export is held', () => {
   it('prescription request retains its original local record and response', async () => {
-    const result = await submitPrescriptionUpload({ data: { ...person, notes: 'synthetic notes' } })
+    const result = await submitPrescriptionUploadServer({ ...person, notes: 'synthetic notes' })
     expect(result.id).toBe(id)
     expect(calls).toEqual([{ table: 'store_prescription_uploads', values: expect.objectContaining({ full_name: person.fullName, notes: 'synthetic notes' }) }])
     expect(append).not.toHaveBeenCalled()
   })
   it('refill subscription is retained locally', async () => {
-    expect(await subscribeRefillReminder({ data: { ...person, productName: 'synthetic medicine' } })).toEqual({ ok: true })
+    expect(await subscribeRefillReminderServer({ ...person, productName: 'synthetic medicine' })).toEqual({ ok: true })
     expect(calls).toEqual([{ table: 'store_refill_subscriptions', values: expect.objectContaining({ phone: person.phone, product_name: 'synthetic medicine' }) }])
     expect(append).not.toHaveBeenCalled()
   })
   it('bundle order is retained using the canonical bundle title', async () => {
-    expect(await orderHealthBundle({ data: { ...person, bundleId: id, notes: 'synthetic order' } })).toEqual({ ok: true })
+    expect(await orderHealthBundleServer({ ...person, bundleId: id, notes: 'synthetic order' })).toEqual({ ok: true })
     expect(calls).toEqual([{ table: 'store_bundle_orders', values: expect.objectContaining({ bundle_id: id, bundle_title: 'synthetic bundle' }) }])
     expect(append).not.toHaveBeenCalled()
   })
-  it('medical request is retained locally; its pre-existing separate notification queue is unchanged', async () => {
-    expect(await submitMedicalRequest({ data: { full_name: person.fullName, phone: person.phone, request_type: 'consultation', note: 'synthetic note' } })).toEqual({ id, ok: true })
+  it('medical request stays local when the medical inbox is not explicitly verified', async () => {
+    vi.stubEnv('PHARMACY_INBOX_EMAIL', 'synthetic@example.invalid')
+    vi.stubEnv('VERIFIED_MEDICAL_NOTIFICATION_INBOX', '')
+    expect(await submitMedicalRequestServer({ full_name: person.fullName, phone: person.phone, request_type: 'consultation', note: 'synthetic note' })).toEqual({ id, ok: true })
     expect(calls).toEqual([{ table: 'medical_requests', values: expect.objectContaining({ full_name: person.fullName, note: 'synthetic note' }) }])
-    expect(rpc).toHaveBeenCalledTimes(1)
+    expect(rpc).not.toHaveBeenCalled()
     expect(append).not.toHaveBeenCalled()
+  })
+  it('medical notification is withheld if the configured recipient differs from the verified inbox', async () => {
+    vi.stubEnv('PHARMACY_INBOX_EMAIL', 'other@example.invalid')
+    vi.stubEnv('VERIFIED_MEDICAL_NOTIFICATION_INBOX', 'approved@example.invalid')
+    await submitMedicalRequestServer({ full_name: person.fullName, phone: person.phone, request_type: 'consultation', note: 'synthetic sensitive note' })
+    expect(calls).toHaveLength(1)
+    expect(rpc).not.toHaveBeenCalled()
+  })
+  it('verified configured medical inbox receives only a generic alert, never identifying details', async () => {
+    vi.stubEnv('PHARMACY_INBOX_EMAIL', 'approved@example.invalid')
+    vi.stubEnv('VERIFIED_MEDICAL_NOTIFICATION_INBOX', 'approved@example.invalid')
+    await submitMedicalRequestServer({ full_name: person.fullName, phone: person.phone, request_type: 'medication', note: 'synthetic sensitive note' })
+    expect(rpc).toHaveBeenCalledTimes(1)
+    const call = rpc.mock.calls[0] as unknown[]
+    const body = JSON.stringify(call)
+    expect(body).toContain('approved@example.invalid')
+    for (const secret of [person.fullName, person.phone, 'synthetic sensitive note', 'medication', id]) expect(body).not.toContain(secret)
+    expect(calls).toHaveLength(1)
+  })
+  it('never queues a matching but multi-recipient mailbox string', async () => {
+    vi.stubEnv('PHARMACY_INBOX_EMAIL', 'first@example.invalid,other@example.invalid')
+    vi.stubEnv('VERIFIED_MEDICAL_NOTIFICATION_INBOX', 'first@example.invalid,other@example.invalid')
+    await submitMedicalRequestServer({ full_name: person.fullName, phone: person.phone, request_type: 'other' })
+    expect(calls).toHaveLength(1)
+    expect(rpc).not.toHaveBeenCalled()
+  })
+  it('revalidates direct server input before any source write', async () => {
+    await expect(submitPrescriptionUploadServer({ fullName: '', phone: 'bad' })).rejects.toThrow()
+    await expect(subscribeRefillReminderServer({ fullName: person.fullName, phone: 'bad' })).rejects.toThrow()
+    await expect(orderHealthBundleServer({ ...person, bundleId: 'bad' })).rejects.toThrow()
+    await expect(submitMedicalRequestServer({ full_name: person.fullName, phone: person.phone, request_type: 'unexpected' })).rejects.toThrow()
+    expect(from).not.toHaveBeenCalled()
+    expect(rpc).not.toHaveBeenCalled()
   })
   it('cron without configured secret cannot act', async () => {
     vi.stubEnv('CRON_SECRET', '')
