@@ -1,0 +1,58 @@
+name: Isolated password recovery delivery
+on:
+  pull_request:
+    paths:
+      - 'src/lib/auth/password-recovery-gate.ts'
+      - 'src/integrations/supabase/client.ts'
+      - 'src/routes/reset-password.tsx'
+      - 'scripts/auth-recovery/**'
+      - '.github/workflows/auth-recovery-isolated.yml'
+permissions:
+  contents: read
+jobs:
+  isolated-recovery:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - run: bunx playwright install --with-deps chromium
+      - name: Actual auth reset through isolated SMTP capture and browser
+        run: |
+          set -euo pipefail
+          fixture="$(mktemp -d)"
+          trap 'docker rm -f qa-reset-auth qa-reset-mail qa-reset-db >/dev/null 2>&1 || true; docker network rm qa-reset-net >/dev/null 2>&1 || true; rm -rf "$fixture"' EXIT
+          export AUTH_RECOVERY_ISOLATED=1
+          export AUTH_FIXTURE_JWT_SECRET="$(openssl rand -hex 32)"
+          echo "::add-mask::$AUTH_FIXTURE_JWT_SECRET"
+          docker network create qa-reset-net
+          docker run -d --name qa-reset-db --network qa-reset-net -e POSTGRES_PASSWORD=synthetic-local-fixture postgres:17
+          docker run -d --name qa-reset-mail --network qa-reset-net -p 127.0.0.1:8025:8025 axllent/mailpit:v1.30.1
+          for i in $(seq 1 45); do
+            if docker exec qa-reset-db pg_isready -U postgres; then break; fi
+            sleep 1
+          done
+          docker exec qa-reset-db psql -U postgres -v ON_ERROR_STOP=1 -c 'create schema if not exists auth'
+          docker run -d --name qa-reset-auth --network qa-reset-net -p 127.0.0.1:9999:9999 \
+            -e GOTRUE_API_HOST=0.0.0.0 -e GOTRUE_API_PORT=9999 -e PORT=9999 \
+            -e API_EXTERNAL_URL=http://127.0.0.1:9999 \
+            -e GOTRUE_DB_DRIVER=postgres -e DB_NAMESPACE=auth \
+            -e GOTRUE_DB_DATABASE_URL='postgres://postgres:synthetic-local-fixture@qa-reset-db:5432/postgres?sslmode=disable' \
+            -e GOTRUE_SITE_URL=http://127.0.0.1:4175 -e GOTRUE_URI_ALLOW_LIST=http://127.0.0.1:4175/reset-password \
+            -e GOTRUE_JWT_SECRET="$AUTH_FIXTURE_JWT_SECRET" -e GOTRUE_JWT_ADMIN_ROLES=service_role -e GOTRUE_JWT_AUD=authenticated -e GOTRUE_JWT_DEFAULT_GROUP_NAME=authenticated \
+            -e GOTRUE_EXTERNAL_EMAIL_ENABLED=true -e GOTRUE_MAILER_AUTOCONFIRM=true \
+            -e GOTRUE_SMTP_HOST=qa-reset-mail -e GOTRUE_SMTP_PORT=1025 -e GOTRUE_SMTP_ADMIN_EMAIL=reset-sender@example.test \
+            -e GOTRUE_MAILER_URLPATHS_RECOVERY=/verify -e GOTRUE_SMTP_MAX_FREQUENCY=1s \
+            supabase/gotrue:v2.199.0
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:9999/health >/dev/null; then break; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:9999/health >/dev/null
+          export AUTH_FIXTURE_BUNDLE="$fixture/fixture.js"
+          bun build scripts/auth-recovery/auth-recovery-browser.ts --target browser --outfile "$AUTH_FIXTURE_BUNDLE"
+          node scripts/auth-recovery/rehearse-auth-recovery.mjs
