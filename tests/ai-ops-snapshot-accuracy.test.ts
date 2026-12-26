@@ -12,10 +12,13 @@ const { db, replies, queries } = vi.hoisted(()=>{
 vi.mock('@/integrations/supabase/client.server',()=>({supabaseAdmin:db}))
 import { getTool } from '../src/lib/ai/tools.server'
 import type { Actor } from '../src/lib/session.server'
-const actor={organizationId:'org',branchId:null} as Actor
+const actor={organizationId:'org',branchId:null,roles:[],orgRole:'manager'} as Actor
 const tables=['purchase_orders','hc_prescriptions','insv2_claims']
 describe('executive snapshot actual counts and errors',()=>{
  beforeEach(()=>{for(const [i,table] of tables.entries())replies[table]={data:[],count:150+i,error:null}})
+ it('requires the relevant existing operational read permissions',async()=>{
+  expect(await getTool('ops_snapshot')!.execute({actor:{...actor,orgRole:'customer'}},{})).toEqual({ok:false,error:'Operational snapshot permission required'})
+ })
  it('uses exact count instead of limited row length for every source',async()=>{
   const result=await getTool('ops_snapshot')!.execute({actor},{})
   expect(result).toEqual({ok:true,data:{open_purchase_orders:150,active_prescriptions:151,pending_claims:152}})
