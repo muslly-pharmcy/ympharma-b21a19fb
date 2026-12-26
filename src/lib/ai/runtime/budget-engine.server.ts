@@ -45,11 +45,12 @@ function boundary(period:Period,now:Date):string|null{
   return start.toISOString()
 }
 async function updateBudget(store:BudgetStore,orgId:string,scope:string,period:Period,now:Date,delta?:{tokens:number;cost:number}):Promise<BudgetRow|null>{
-  let previouslyFound=false
+  let priorId:string|null=null
   for(let attempt=0;attempt<retryLimit;attempt++){
     const row=decode(await store.read(orgId,scope,period),orgId,scope,period)
-    if(!row){if(previouslyFound)throw new BudgetRegistryError();return null} // Explicit absent row until reviewed mandatory-budget rollout.
-    previouslyFound=true
+    if(!row){if(priorId!==null)throw new BudgetRegistryError();return null} // Explicit absent row until reviewed mandatory-budget rollout.
+    if(priorId!==null&&priorId!==row.id)throw new BudgetRegistryError()
+    priorId=row.id
     const start=boundary(period,now)
     if(Date.parse(row.window_start)>now.getTime())throw new BudgetRegistryError()
     const rotate=start!==null&&Date.parse(row.window_start)<Date.parse(start)
