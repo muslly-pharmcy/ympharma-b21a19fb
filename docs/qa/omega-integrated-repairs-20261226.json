@@ -403,5 +403,32 @@
       }
     ],
     "status": "candidate only; exact CI and independent review pending"
+  },
+  "crm_export_transport_repair": {
+    "base_commit": "fcee43339140d2eb8e51935ed722e61d641b2002",
+    "base_blob": "a536661f89337f8e75b04d026dbe2ffe6f1e6941",
+    "local_red": 10,
+    "local_green": 11,
+    "local_suite_passed": 120,
+    "local_suite_skipped": 1,
+    "files": [
+      {
+        "path": "src/lib/integrations/google-sheets/client.server.ts",
+        "sha256": "b89b0c2be08a56b27ec12732a2af520ecdf1cfea0b9472015dabc9de88349735"
+      },
+      {
+        "path": "tests/crm-sheets-transport-boundary.test.ts",
+        "sha256": "2d56fab1b94757bb54f80eb000f0a13737f192eb36f9c942b7d69cd0c0677a43"
+      },
+      {
+        "path": "docs/qa/crm-sheets-transport-contract-20261226.md",
+        "sha256": "8a366931e04c36027d7bfee0b8a2c56c161a36440c1b4167ac8874c2140d72fc"
+      },
+      {
+        "path": ".agents/skills/crm-export-transport-verification/SKILL.md",
+        "sha256": "6ffa6e367e3002030016b46979b71a6617c86da35c3666f72ecf1f785e7a281e"
+      }
+    ],
+    "status": "review-only; privacy/durable delivery gates remain before activation"
   }
 }

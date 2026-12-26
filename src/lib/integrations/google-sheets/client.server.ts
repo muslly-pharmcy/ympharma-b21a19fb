@@ -55,13 +55,13 @@ export async function appendSheetRow(
     try {
       const r = await fetch(opts.webhookUrl, {
         method: 'POST',
+        redirect: 'error',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ values, row }),
       })
-      const text = r.ok ? '' : await r.text()
-      return { ok: r.ok, status: r.status, error: r.ok ? undefined : text.slice(0, 500), via: 'webhook' }
-    } catch (e) {
-      return { ok: false, status: 0, error: (e as Error).message, via: 'webhook' }
+      return { ok: r.ok, status: r.status, error: r.ok ? undefined : 'Webhook rejected the append', via: 'webhook' }
+    } catch {
+      return { ok: false, status: 0, error: 'Webhook delivery not confirmed', via: 'webhook' }
     }
   }
 
@@ -73,11 +73,16 @@ export async function appendSheetRow(
 
   const spreadsheetId = opts?.spreadsheetId || DEFAULT_SPREADSHEET_ID
   const range = opts?.range || DEFAULT_SHEET_RANGE
-  const url = `${GATEWAY_URL}/spreadsheets/${spreadsheetId}/values/${range}:append?valueInputOption=USER_ENTERED&insertDataOption=INSERT_ROWS`
+  if (!/^[A-Za-z0-9_-]{1,200}$/.test(spreadsheetId)) {
+    return { ok: false, status: 0, error: 'Invalid spreadsheet identifier', via: 'gateway' }
+  }
+  // CRM values are text, not formulas or typed spreadsheet values.
+  const url = `${GATEWAY_URL}/spreadsheets/${spreadsheetId}/values/${encodeURIComponent(range)}:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`
 
   try {
     const r = await fetch(url, {
       method: 'POST',
+      redirect: 'error',
       headers: {
         Authorization: `Bearer ${lovableKey}`,
         'X-Connection-Api-Key': connKey,
@@ -86,12 +91,11 @@ export async function appendSheetRow(
       body: JSON.stringify({ values: [values] }),
     })
     if (!r.ok) {
-      const body = await r.text()
-      console.error(`[google-sheets] append failed [${r.status}]: ${body}`)
-      return { ok: false, status: r.status, error: body.slice(0, 500), via: 'gateway' }
+      console.error(`[google-sheets] append failed [${r.status}]`)
+      return { ok: false, status: r.status, error: 'Google Sheets rejected the append', via: 'gateway' }
     }
     return { ok: true, status: r.status, via: 'gateway' }
-  } catch (e) {
-    return { ok: false, status: 0, error: (e as Error).message, via: 'gateway' }
+  } catch {
+    return { ok: false, status: 0, error: 'Google Sheets delivery not confirmed', via: 'gateway' }
   }
 }
