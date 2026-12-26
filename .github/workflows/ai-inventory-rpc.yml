@@ -1,0 +1,44 @@
+name: Isolated inventory RPC contracts
+on:
+  pull_request:
+    paths:
+      - 'scripts/sql/ai-inventory-*.sql'
+      - 'scripts/qa/verify-inventory-rpc.mjs'
+      - '.github/workflows/ai-inventory-rpc.yml'
+permissions:
+  contents: read
+jobs:
+  rpc:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Test actual PostgREST against read-only RPC candidates and disposable PostgreSQL
+        run: |
+          set -euo pipefail
+          export INVENTORY_RPC_FIXTURE=1
+          export INVENTORY_FIXTURE_JWT="$(openssl rand -hex 32)"
+          echo "::add-mask::$INVENTORY_FIXTURE_JWT"
+          docker network create qa-inventory-net
+          trap 'docker rm -f qa-inventory-api qa-inventory-db >/dev/null 2>&1 || true; docker network rm qa-inventory-net >/dev/null 2>&1 || true' EXIT
+          docker run -d --name qa-inventory-db --network qa-inventory-net -e POSTGRES_HOST_AUTH_METHOD=trust postgres:17
+          for i in $(seq 1 45); do
+            if docker exec qa-inventory-db pg_isready -U postgres; then break; fi
+            sleep 1
+          done
+          for f in ai-inventory-rpc-fixture.sql ai-inventory-rollup-review.sql ai-inventory-search-review.sql; do
+            docker exec -i qa-inventory-db psql -U postgres -v ON_ERROR_STOP=1 < "scripts/sql/$f"
+          done
+          docker run -d --name qa-inventory-api --network qa-inventory-net -p 127.0.0.1:3112:3000 \
+            -e PGRST_DB_URI=postgres://postgres@qa-inventory-db:5432/postgres \
+            -e PGRST_DB_SCHEMAS=public -e PGRST_DB_ANON_ROLE=anon -e PGRST_DB_MAX_ROWS=1000 \
+            -e PGRST_JWT_SECRET="$INVENTORY_FIXTURE_JWT" postgrest/postgrest:v16.8
+          for i in $(seq 1 45); do
+            if curl -fsS http://127.0.0.1:3112/ >/dev/null; then break; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:3112/ >/dev/null
+          node scripts/qa/verify-inventory-rpc.mjs
