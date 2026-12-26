@@ -4,6 +4,9 @@ on:
     paths:
       - 'scripts/sql/ai-inventory-*.sql'
       - 'scripts/qa/verify-inventory-rpc.mjs'
+      - 'src/lib/ai/inventory-rpc.server.ts'
+      - 'src/lib/ai/tools.server.ts'
+      - 'tests/ai-inventory-rpc-postgrest.test.ts'
       - '.github/workflows/ai-inventory-rpc.yml'
 permissions:
   contents: read
@@ -16,6 +19,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
       - name: Test actual PostgREST against read-only RPC candidates and disposable PostgreSQL
         run: |
           set -euo pipefail
@@ -42,3 +47,4 @@ jobs:
           done
           curl -fsS http://127.0.0.1:3112/ >/dev/null
           node scripts/qa/verify-inventory-rpc.mjs
+          INVENTORY_RPC_FIXTURE=1 bunx vitest run tests/ai-inventory-rpc-postgrest.test.ts

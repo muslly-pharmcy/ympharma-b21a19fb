@@ -38,3 +38,9 @@ INSERT INTO public.catalog_products(id,organization_id,name_ar,status,is_public)
 SELECT gen_random_uuid(),'00000000-0000-4000-8000-000000000001','bulk product '||lpad(n::text,5,'0'),'approved',true FROM generate_series(1,15000) n;
 INSERT INTO public.inv_stock_batches(organization_id,warehouse_id,product_id,qty_on_hand)
 SELECT '00000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000010',id,1 FROM public.catalog_products WHERE name_ar LIKE 'bulk product %';
+-- Minimal actual catalog columns for the existing server agent projection.
+ALTER TABLE public.catalog_products ADD COLUMN manufacturer text,
+ADD COLUMN dosage_form text,ADD COLUMN strength text,ADD COLUMN active_ingredients jsonb,
+ADD COLUMN description_ar text,ADD COLUMN sbdma_official_price numeric,
+ADD COLUMN requires_prescription boolean DEFAULT false,
+ADD COLUMN agent_name text,ADD COLUMN manufacturer_country text,ADD COLUMN category_id uuid;
