@@ -1,7 +1,7 @@
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { Eye, EyeOff } from 'lucide-react'
-import { supabase, passwordRecoveryGate } from '@/integrations/supabase/client'
+import { supabase, passwordRecoveryGate, getSupabaseClient } from '@/integrations/supabase/client'
 
 export const Route = createFileRoute('/reset-password')({
   head: () => ({
@@ -28,6 +28,8 @@ function ResetPasswordPage() {
       setError('رابط استعادة كلمة المرور غير صالح أو منتهي.')
     }
     if (recoveryState !== 'pending') return
+    // Runtime builds alias the browser client to a lazy canonical backend.
+    getSupabaseClient()
     const timeout = window.setTimeout(() => passwordRecoveryGate.invalidate(), 15000)
     return () => window.clearTimeout(timeout)
   }, [recoveryState, info])
