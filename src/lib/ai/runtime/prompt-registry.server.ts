@@ -19,6 +19,16 @@ async function admin() {
   return supabaseAdmin
 }
 
+export function validateApprovedPrompt(key: string, data: unknown): RegisteredPrompt {
+  if (!data || typeof data !== 'object') throw new Error('prompt-registry: prompt not found')
+  const prompt=data as Partial<RegisteredPrompt>
+  if (prompt.key !== key || prompt.status !== 'approved' || !Number.isSafeInteger(prompt.version) ||
+      (prompt.version ?? 0) < 1 || typeof prompt.system_prompt !== 'string' || !prompt.system_prompt.trim()) {
+    throw new Error('prompt-registry: approved exact version required')
+  }
+  return prompt as RegisteredPrompt
+}
+
 export async function loadApprovedPrompt(key: string): Promise<RegisteredPrompt> {
   const sb = await admin()
   const { data, error } = await sb
@@ -27,15 +37,11 @@ export async function loadApprovedPrompt(key: string): Promise<RegisteredPrompt>
     .eq('key', key)
     .maybeSingle()
   if (error) throw new Error(`prompt-registry: ${error.message}`)
-  if (!data) throw new Error(`prompt-registry: prompt not found: ${key}`)
-  if (data.status === 'deprecated') throw new Error(`prompt-registry: prompt deprecated: ${key}`)
-  return data as RegisteredPrompt
+  return validateApprovedPrompt(key,data)
 }
 
-export async function rollbackPrompt(key: string): Promise<void> {
-  const sb = await admin()
-  const { data } = await sb.from('air_prompts').select('rollback_version').eq('key', key).maybeSingle()
-  const target = data?.rollback_version
-  if (!target) throw new Error(`prompt-registry: no rollback target for ${key}`)
-  await sb.from('air_prompts').update({ version: target, status: 'approved' }).eq('key', key)
+export async function rollbackPrompt(_key: string): Promise<void> {
+  // The current store has no independently verified immutable historical body.
+  // Changing only a version number is not a rollback; require reviewed restore.
+  throw new Error('prompt-registry: immutable reviewed historical prompt required for rollback')
 }
