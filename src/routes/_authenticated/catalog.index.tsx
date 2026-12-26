@@ -5,6 +5,7 @@ import { listProducts, listCategories } from '@/lib/catalog.functions'
 import type { CatalogProduct } from '@/domain/catalog/schemas'
 
 import { Pill, Search } from 'lucide-react'
+import { GuideReferenceReview } from '@/components/catalog/GuideReferenceReview'
 import { z } from 'zod'
 
 const YER = new Intl.NumberFormat('ar-YE', {
@@ -100,6 +101,8 @@ function CatalogPage() {
           إجمالي {total.toLocaleString('ar-EG')} منتج
         </p>
       </header>
+
+      <GuideReferenceReview />
 
       <div className="glass-panel flex flex-col gap-3 rounded-2xl p-4 sm:flex-row">
         <div className="relative flex-1">
