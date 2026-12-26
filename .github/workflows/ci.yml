@@ -101,7 +101,22 @@ jobs:
       - name: Connection and offline browser regression tests
         run: E2E_MOCK_SERVER=1 bunx playwright test e2e/connection-repair.e2e.ts e2e/clinical-safety.e2e.ts --fail-on-flaky-tests
 
-      - name: Validate Cloudflare Worker bundle (no deployment)
+      - name: Build independent Cloudflare Worker bundle
+        run: WORKERS_CI=1 bun run build
+
+      - name: Verify Cloudflare artifacts before dry-run (no deployment)
         run: |
-          WORKERS_CI=1 bun run build
+          test -d dist/client && test -d dist/server
+          node scripts/check-no-secrets.mjs dist --strict
+          if find dist/client -type f -name '*.map' -print -quit | grep -q .; then
+            echo 'Unexpected browser-visible source map'
+            exit 1
+          fi
           bunx wrangler deploy --dry-run
+
+      - name: Record independent hosting build evidence
+        run: |
+          printf '### Independent hosting build (not deployed)\n' >> "$GITHUB_STEP_SUMMARY"
+          printf 'Commit: `%s`\n\n' "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+          printf 'Node and Cloudflare targets built; Cloudflare dry-run completed.\n' >> "$GITHUB_STEP_SUMMARY"
+          printf 'No production release, DNS update, or credential provisioning was performed.\n' >> "$GITHUB_STEP_SUMMARY"
