@@ -630,5 +630,29 @@
     "old_ui_failures": 2,
     "stale_cache_failure": 1,
     "actual_browser_pending": true
+  },
+  "whatsapp_inbound_hold": {
+    "base": "6d69f84d42774c5b8fb40cc7c320b350c3ad8459",
+    "prior_ci": {
+      "workflows": 8,
+      "passed": 1112,
+      "skipped": 26,
+      "native_http": 12,
+      "browser": 38
+    },
+    "metadata": {
+      "legacy_global_table": true,
+      "admin_select": true,
+      "untrusted_truncate_maintain": true
+    },
+    "scope": "strict raw byte HMAC, bounded request/read/JSON, full batch configured provider account/sender checks, retryable hold until durable tenant-scoped persistence. No actual customer rows or provider communications.",
+    "focused": 23,
+    "red": 17,
+    "native_checks": 27,
+    "local_passed": 257,
+    "local_skipped": 1,
+    "sql_sha": "7e7a331881bcbb3e34cf1dcbd87448a31c417862aea19338dfd9e2a5028953ea",
+    "revert_sha": "847be6a1c6ecd299c8a94a08bafb8a7d5cd0904c60cfcb3ffbbf4a362da3df53",
+    "no_migration": true
   }
 }

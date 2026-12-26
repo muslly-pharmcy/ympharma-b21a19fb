@@ -223,5 +223,6 @@ export function whatsappTransportStatus() {
     wabaId: process.env['WHATSAPP_WABA_ID'] ?? '',
     graphVersion: GRAPH_VERSION,
     automatic: 'held_recipient_unverified' as const,
+    inbound: 'held_unscoped' as const,
   }
 }

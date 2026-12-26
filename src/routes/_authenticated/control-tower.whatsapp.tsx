@@ -88,6 +88,12 @@ function WhatsAppPage() {
 
           <dl className="mt-4 space-y-2 text-xs text-slate-400">
             <div className="flex justify-between gap-2">
+              <dt>استقبال الرسائل</dt>
+              <dd className="text-amber-300">
+                {status.isLoading ? '…' : status.data?.inbound === 'held_unscoped' ? 'معلّق لحين تأمين التخزين' : 'غير متحقق'}
+              </dd>
+            </div>
+            <div className="flex justify-between gap-2">
               <dt>حالة الإعداد على الخادم</dt>
               <dd className={status.data?.configured ? 'text-emerald-400' : 'text-red-400'}>
                 {status.isLoading ? '…' : status.isError ? 'تعذر التحقق' : status.data?.configured ? 'مكتمل محليًا (لم يُختبر الاتصال)' : 'ناقص'}

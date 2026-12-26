@@ -70,9 +70,9 @@ describe('WhatsApp delivery boundary', () => {
   it('reports unverified config and held automatic status without claiming delivery', () => {
     setup()
     vi.stubEnv('WHATSAPP_PHONE_NUMBER_ID','')
-    expect(whatsappTransportStatus()).toMatchObject({configured:false,phoneNumberId:'',automatic:'held_recipient_unverified'})
+    expect(whatsappTransportStatus()).toMatchObject({configured:false,phoneNumberId:'',automatic:'held_recipient_unverified',inbound:'held_unscoped'})
     vi.stubEnv('WHATSAPP_PHONE_NUMBER_ID','1234567890123')
-    expect(whatsappTransportStatus()).toMatchObject({configured:true,automatic:'held_recipient_unverified'})
+    expect(whatsappTransportStatus()).toMatchObject({configured:true,automatic:'held_recipient_unverified',inbound:'held_unscoped'})
   })
   it('a malformed success without a message id is unknown and not retried', async () => {
     const fetcher = setup()
