@@ -34,20 +34,6 @@ export function extractDrugMentions(input: string, record: ClientRecord | null):
   return Array.from(new Set(fromHistory)).slice(0, 12)
 }
 
-function renderGroundingBlock(providerId: string, warnings: ClinicalWarning[]): string {
-  const lines = [`### clinical-rag (provider: ${providerId})`]
-  if (warnings.length === 0) {
-    lines.push('- no warnings returned by the clinical knowledge provider for the drugs supplied.')
-    lines.push('- do NOT state that the combination is safe; state only that no warning was returned.')
-  } else {
-    for (const w of warnings.slice(0, 20)) {
-      lines.push(`- [${w.severity.toUpperCase()}][${w.category}] ${w.message} (source: ${w.source})`)
-    }
-  }
-  lines.push('- ground every clinical claim in the lines above; label anything else as unverified.')
-  return lines.join('\n')
-}
-
 /**
  * Run the clinical engine for a client + a set of drug names.
  * Fail-soft: an engine error degrades to `unverified`, never throwing into the
@@ -83,15 +69,15 @@ export async function groundClinically(args: {
 
   try {
     const { runClinicalCheck } = await import('@/lib/clinical/engine.server')
-    const res = await runClinicalCheck(input)
+    const res = await runClinicalCheck(input, 'local-db')
     const highest = SEVERITY_ORDER.find((s) => res.warnings.some((w) => w.severity === s)) ?? null
     return {
       ran: true,
       providerId: res.providerId,
       warnings: res.warnings,
       highestSeverity: highest,
-      confidence: res.providerId === 'null' ? 'partial' : 'verified',
-      block: renderGroundingBlock(res.providerId, res.warnings),
+      confidence: 'partial', // The built-in provider lacks full reviewed dosage, contraindication and other clinical coverage.
+      block: '', // Unreviewed provider text is never injected into an external model.
     }
   } catch (err) {
     console.warn('[clinical-rag] engine failed:', (err as Error).message)
