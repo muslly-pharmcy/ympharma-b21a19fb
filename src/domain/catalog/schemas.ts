@@ -80,7 +80,7 @@ export type CatalogMedia = z.infer<typeof catalogMediaSchema>
 export const listProductsInputSchema = z.object({
   search: z.string().trim().max(200).optional(),
   categoryId: z.string().uuid().optional(),
-  page: z.number().int().min(1).default(1),
+  page: z.number().int().min(1).max(10_000).default(1),
   pageSize: z.number().int().min(1).max(100).default(24),
   publicOnly: z.boolean().default(true),
 })
@@ -93,3 +93,4 @@ export interface ListProductsResult {
   page: number
   pageSize: number
 }
+

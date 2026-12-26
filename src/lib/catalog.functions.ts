@@ -7,6 +7,7 @@ import {
   type ListProductsResult,
 } from '@/domain/catalog/schemas'
 import { publicCatalogSearchTerms } from './public-catalog-search'
+import { readPublicCatalogPage } from './public-catalog-page'
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware'
 import { signCatalogMedia, type CatalogMediaReference } from './catalog-media-policy'
 
@@ -56,29 +57,29 @@ export const listProducts = createServerFn({ method: 'GET' })
     const from = (data.page - 1) * data.pageSize
     const to = from + data.pageSize - 1
 
-    let q = supabase
-      .from('catalog_products')
-      .select(PUBLIC_PRODUCT_COLUMNS, { count: 'exact' })
-      .eq('is_public', true)
-      .eq('status', 'approved')
+    const terms = data.search ? publicCatalogSearchTerms(data.search) : []
+    if (data.search && !terms.length) return { items: [], total: 0, page: data.page, pageSize: data.pageSize }
+    const fields = ['name_ar', 'name_en', 'generic_name', 'brand', 'barcode']
+    const filtered = (head = false) => {
+      let q = supabase
+        .from('catalog_products')
+        .select(head ? 'id' : PUBLIC_PRODUCT_COLUMNS, { count: 'exact', head })
+        .eq('is_public', true)
+        .eq('status', 'approved')
+      if (data.categoryId) q = q.eq('category_id', data.categoryId)
+      if (terms.length) q = q.or(terms.flatMap((term) => fields.map((field) => `${field}.ilike.%${term}%`)).join(','))
+      return q
+    }
+    const reply = await filtered()
       .order('updated_at', { ascending: false })
       .order('id', { ascending: true })
       .range(from, to)
-
-    if (data.categoryId) q = q.eq('category_id', data.categoryId)
-    if (data.search) {
-      const terms = publicCatalogSearchTerms(data.search)
-      if (!terms.length) return { items: [], total: 0, page: data.page, pageSize: data.pageSize }
-      const fields = ['name_ar', 'name_en', 'generic_name', 'brand', 'barcode']
-      q = q.or(terms.flatMap((term) => fields.map((field) => `${field}.ilike.%${term}%`)).join(','))
-    }
-
-    const { data: rows, error, count } = await q
-    if (error) {
-      console.error('[listProducts]', error)
+    const result = await readPublicCatalogPage(reply, from, data.pageSize, () => filtered(true))
+    if (result.unavailable) {
+      console.error('[listProducts] public page unavailable', reply.error?.code ?? 'COUNT_OR_RANGE_NOT_VERIFIED')
       return { items: [], total: 0, page: data.page, pageSize: data.pageSize, unavailable: true }
     }
-    const items = (rows ?? []) as unknown as Array<CatalogProduct & { primary_image_url?: string }>
+    const items = result.rows as unknown as Array<CatalogProduct & { primary_image_url?: string }>
 
     // Bulk-fetch primary image (or first media) per product and sign URLs.
     if (items.length > 0) {
@@ -113,7 +114,7 @@ export const listProducts = createServerFn({ method: 'GET' })
 
     return {
       items: items as unknown as CatalogProduct[],
-      total: count ?? 0,
+      total: result.total,
       page: data.page,
       pageSize: data.pageSize,
     }
@@ -210,3 +211,4 @@ export const listCategories = createServerFn({ method: 'GET' }).handler(
     return (data ?? []) as unknown as CatalogCategory[]
   },
 )
+
