@@ -1,7 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useServerFn } from '@tanstack/react-start'
-import { useState } from 'react'
 import { toast } from 'sonner'
 import {
   getCrmSyncLog,
@@ -9,7 +8,6 @@ import {
   getSheetsSettings,
   previewDailyReport,
   sendDailyReportNow,
-  updateSheetsSettings,
 } from '@/lib/sun-core.functions'
 
 export const Route = createFileRoute('/_authenticated/admin/sun-core')({
@@ -54,31 +52,12 @@ function SunCoreAdmin() {
   const logFn = useServerFn(getCrmSyncLog)
   const previewFn = useServerFn(previewDailyReport)
   const settingsFn = useServerFn(getSheetsSettings)
-  const saveFn = useServerFn(updateSheetsSettings)
   const sendFn = useServerFn(sendDailyReportNow)
 
   const status = useQuery({ queryKey: ['sun-core', 'status'], queryFn: () => statusFn({}) })
   const log = useQuery({ queryKey: ['sun-core', 'sync-log'], queryFn: () => logFn({}) })
   const preview = useQuery({ queryKey: ['sun-core', 'report'], queryFn: () => previewFn({}) })
   const settings = useQuery({ queryKey: ['sun-core', 'settings'], queryFn: () => settingsFn({}) })
-
-  const [webhookUrl, setWebhookUrl] = useState<string | null>(null)
-  const [spreadsheetId, setSpreadsheetId] = useState<string | null>(null)
-
-  const save = useMutation({
-    mutationFn: () =>
-      saveFn({
-        data: {
-          spreadsheetId: spreadsheetId ?? settings.data?.spreadsheetId ?? '',
-          webhookUrl: webhookUrl ?? settings.data?.webhookUrl ?? '',
-        },
-      }),
-    onSuccess: () => {
-      toast.success('تم حفظ إعدادات المزامنة')
-      void qc.invalidateQueries({ queryKey: ['sun-core', 'settings'] })
-    },
-    onError: (e: Error) => toast.error(e.message),
-  })
 
   const send = useMutation({
     mutationFn: () => sendFn({}),
@@ -157,75 +136,20 @@ function SunCoreAdmin() {
         )}
       </section>
 
-      {/* Sheets settings */}
       <section className="glass-card space-y-3 rounded-2xl border border-border p-5">
-        <h2 className="text-lg font-semibold">إعدادات مزامنة Google Sheets</h2>
-        <p role="status" className="rounded-xl border border-amber-500/40 p-3 text-sm">
-          التصدير الخارجي وإعادة المحاولة معلّقان حتى التحقق من جهة الاستلام والصلاحيات والموافقة. تُحفظ الطلبات في النظام دون مزامنتها خارجيًا. حفظ الإعدادات لا يفعّل التصدير.
-        </p>
-        <label className="block text-sm">
-          معرّف الجدول
-          <input
-            className="mt-1 w-full rounded-xl border border-border bg-background p-2 text-sm"
-            value={spreadsheetId ?? settings.data?.spreadsheetId ?? ''}
-            onChange={(e) => setSpreadsheetId(e.target.value)}
-            placeholder="1UnYdgwEk6OZbui3gQ42rn_Tx2R6d68AOP9eITqAmMhQ"
-          />
-        </label>
-        <label className="block text-sm">
-          رابط Webhook بديل (اختياري)
-          <input
-            className="mt-1 w-full rounded-xl border border-border bg-background p-2 text-sm"
-            value={webhookUrl ?? settings.data?.webhookUrl ?? ''}
-            onChange={(e) => setWebhookUrl(e.target.value)}
-            placeholder="https://..."
-          />
-        </label>
-        <button
-          onClick={() => save.mutate()}
-          disabled={save.isPending}
-          className="rounded-xl bg-primary px-4 py-2 text-sm font-medium text-primary-foreground disabled:opacity-60"
-        >
-          حفظ
-        </button>
-      </section>
-
-      {/* Sync log */}
-      <section className="space-y-3">
-        <h2 className="text-lg font-semibold">سجل المزامنة</h2>
-        <div className="overflow-x-auto rounded-2xl border border-border">
-          <table className="w-full text-right text-sm">
-            <thead className="bg-muted/60">
-              <tr>
-                <th className="p-2">الاسم</th>
-                <th className="p-2">الهاتف</th>
-                <th className="p-2">التصنيف</th>
-                <th className="p-2">الحالة</th>
-                <th className="p-2">التاريخ</th>
-              </tr>
-            </thead>
-            <tbody>
-              {(log.data ?? []).map((row) => (
-                <tr key={row.id} className="border-t border-border">
-                  <td className="p-2">{row.full_name ?? '—'}</td>
-                  <td className="p-2">{row.phone ?? '—'}</td>
-                  <td className="p-2">{row.category}</td>
-                  <td className="p-2">{row.status}</td>
-                  <td className="p-2 text-xs text-muted-foreground">
-                    {new Date(row.created_at as string).toLocaleString('ar-YE')}
-                  </td>
-                </tr>
-              ))}
-              {!log.isLoading && (log.data ?? []).length === 0 && (
-                <tr>
-                  <td className="p-4 text-center text-muted-foreground" colSpan={5}>
-                    لا توجد عمليات مزامنة بعد
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
+        <h2 className="text-lg font-semibold">حالة مزامنة Google Sheets</h2>
+        {settings.isLoading || log.isLoading ? (
+          <p role="status">جارٍ التحقق من الحالة…</p>
+        ) : settings.isError || log.isError ? (
+          <p role="alert">تعذّر التحقق من صلاحيات المزامنة الآن.</p>
+        ) : settings.data?.disposition === 'held_unverified_scope' && log.data?.disposition === 'held_unverified_scope' ? (
+          <p role="status" className="rounded-xl border border-amber-500/40 p-3 text-sm">
+            المزامنة وإعداداتها والسجل التاريخي معلّقة حتى تحقق نطاق المنشأة ووجهة الاستلام والموافقة.
+            تبقى الطلبات الأصلية محفوظة داخل النظام. هذا لا يعني أن السجل فارغ أو أن المزامنة نجحت.
+          </p>
+        ) : (
+          <p role="alert">لم تتأكد حالة المزامنة.</p>
+        )}
       </section>
     </div>
   )

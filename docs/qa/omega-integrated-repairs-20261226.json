@@ -523,5 +523,62 @@
       }
     ],
     "status": "review-only; actual RPC/hosted RLS and recipient verification outstanding; no deployment"
+  },
+  "crm_legacy_admin_scope_hold": {
+    "base_commit": "1d3ff65245b7c0f60f3b49e8ee1c0f440274d944",
+    "previous_ci": {
+      "run": 51968451554,
+      "job": 160677601475,
+      "passed": 1061,
+      "skipped": 26,
+      "actual_postgrest": 12,
+      "browser": 38,
+      "workflows_passed": 8
+    },
+    "source_blobs": {
+      "sun-core": "dd225f324fed5a2424cdf6b08118df76b06331f1",
+      "admin": "c8cb24f4af8b8810202176f65b99c9005056f918"
+    },
+    "schema_metadata_verified": true,
+    "real_rows_read": false,
+    "native_checks": 33,
+    "focused_green": 8,
+    "local_suite_passed": 147,
+    "local_suite_skipped": 1,
+    "files": [
+      {
+        "path": "src/lib/sun-core.functions.ts",
+        "sha256": "f8668625089c8e0c9675f6ca1576009742ad3c14735cf59950ea1133d9a8911f"
+      },
+      {
+        "path": "src/lib/integrations/google-sheets/legacy-admin.server.ts",
+        "sha256": "bcfcf98d3ea31c5107a80df6a7759d0a962996dfcd2b98d2350ac5aa1674256f"
+      },
+      {
+        "path": "src/routes/_authenticated/admin.sun-core.tsx",
+        "sha256": "3491ae242784b4d9ffa4f55d2696da8e1bce577deb66d7b2fab63501ea1b0755"
+      },
+      {
+        "path": "tests/crm-legacy-admin-boundary.test.ts",
+        "sha256": "66a847ded98d182eadea2524efba4ec15c79afb1289ed24c6b446101e33fc6ce"
+      },
+      {
+        "path": "docs/qa/crm-legacy-scope-20261226.md",
+        "sha256": "3af80fc532c2fe9283a9b17932972e306bb594aae3f983c071db36320e4dc650"
+      },
+      {
+        "path": "docs/qa/sql/crm-legacy-scope-review.sql",
+        "sha256": "ecc087fda0a62e38c918a4a717db8299c3bd8311ada76b696bebc9766adab9a3"
+      },
+      {
+        "path": "docs/qa/sql/crm-legacy-scope-revert-review.sql",
+        "sha256": "6c14fdb0fa76c529764341acc6cff99d0c4c1006f7c5b9cb4bf9eedf3e352f0d"
+      },
+      {
+        "path": "docs/qa/crm-legacy-native-proof-20261226.json",
+        "sha256": "df0169811ccf40d36e524299239eb07d9aafed8dd0ff828361702cb08b01e412"
+      }
+    ],
+    "status": "review-only; docs SQL not a migration, direct REST and independent review pending"
   }
 }
