@@ -17,7 +17,7 @@ export function verifyBranchEvidence(result:Lookup,actor:Actor,id:string):void{
  if(!actor.branchId)return
  if(!result||result.error!==null||!result.data||typeof result.data!=='object'||Array.isArray(result.data))throw new ClinicalRecordUnavailableError()
  const row=result.data as Record<string,unknown>
- if(!uuid(row.id)||row.organization_id!==actor.organizationId||row.branch_id!==actor.branchId||row.patient_id!==id)throw new ClinicalRecordUnavailableError()
+ if(!uuid(row.id)||row.organization_id!==actor.organizationId||row.branch_id!==actor.branchId||row.patient_id!==id||!['validated','approved'].includes(String(row.status)))throw new ClinicalRecordUnavailableError()
 }
 export function readClinicalRows(result:Lookup,field:string,max=100):string[]{
  if(!result||result.error!==null||!Array.isArray(result.data)||result.data.length>max)throw new ClinicalRecordUnavailableError()
@@ -37,7 +37,7 @@ export function readPrescriptionRows(result:Lookup,actor:Actor,id:string):string
   const source=row.hc_prescriptions
   if(!source||typeof source!=='object'||Array.isArray(source))throw new ClinicalRecordUnavailableError()
   const x=source as Record<string,unknown>
-  if(x.patient_id!==id||x.organization_id!==actor.organizationId||(actor.branchId!==null&&x.branch_id!==actor.branchId))throw new ClinicalRecordUnavailableError()
+  if(x.patient_id!==id||x.organization_id!==actor.organizationId||!['validated','approved'].includes(String(x.status))||(actor.branchId!==null&&x.branch_id!==actor.branchId))throw new ClinicalRecordUnavailableError()
  }
  return values
 }
