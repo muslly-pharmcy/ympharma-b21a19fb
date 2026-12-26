@@ -12,7 +12,8 @@ function createRunIdFetch(initialRunId?: string) {
       if (runId && !headers.has(LOVABLE_AIG_RUN_ID_HEADER)) {
         headers.set(LOVABLE_AIG_RUN_ID_HEADER, runId)
       }
-      const res = await fetch(input, { ...init, headers })
+      // The custom gateway credential and run ID must never cross a redirect.
+      const res = await fetch(input, { ...init, headers, redirect: 'error' })
       const captured = res.headers.get(LOVABLE_AIG_RUN_ID_HEADER)?.trim()
       if (!runId && captured) runId = captured
       return res

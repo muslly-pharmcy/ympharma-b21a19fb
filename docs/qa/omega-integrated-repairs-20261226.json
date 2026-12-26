@@ -375,5 +375,33 @@
     "provider/secret and clinical gates",
     "owner-authorized release cycle"
   ],
-  "notes": "SQL review files remain outside migrations; feature flags and live credentials are unchanged. No production data, routing or deployment."
+  "notes": "SQL review files remain outside migrations; feature flags and live credentials are unchanged. No production data, routing or deployment.",
+  "additional_targeted_repair": {
+    "scope": "lovable-compatible shared SDK redirect credential boundary",
+    "base_commit": "2f1994c2e340da6394170e7f649a7f343c7ec283",
+    "base_blob": "21f008ab10ae5f7610ee36cb6e7bdd185399b84b",
+    "local_red": 5,
+    "local_green": 6,
+    "local_suite_passed": 109,
+    "local_suite_skipped": 1,
+    "files": [
+      {
+        "path": "src/lib/ai/gateway.server.ts",
+        "sha256": "aa0deabdc54468bcfc1c7874c49d8e38621ad4a4a2adf7dcf45a543927e173fd"
+      },
+      {
+        "path": "tests/lovable-gateway-redirect.test.ts",
+        "sha256": "80ee81a364107089d773781c530e8f1c0fde67d2169905edeaa6c8f5c23ca0dd"
+      },
+      {
+        "path": "docs/qa/gateway-credential-boundary-20261226.md",
+        "sha256": "82cf5964dc1b9adfe480379afdbe1dbdd17e39049a2fc2dffe35e842683561bf"
+      },
+      {
+        "path": ".agents/skills/gateway-credential-boundary/SKILL.md",
+        "sha256": "fe3828b9a4b3630da886ff5e986c3e59cc71f0125c37aa3bf92d01fd2d90b41c"
+      }
+    ],
+    "status": "candidate only; exact CI and independent review pending"
+  }
 }
