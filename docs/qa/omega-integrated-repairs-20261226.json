@@ -8,7 +8,7 @@
     "205": "d9233f8c582f5b6b3537ad2bd68053d4b2f242de",
     "206": "107c3e59e077a0e930cd88b396e8646f81ef8eb8",
     "207": "edc1b2f697288eefc357654318c21a823e608ae2",
-    "208": "5b1b5c658521be131513a1fef5ecb5a77f445b19"
+    "208": "f3c058706ccfac8609720a83adbe2a02797d76fc"
   },
   "exact_files": [
     {
@@ -300,6 +300,11 @@
       "pr": 197,
       "path": "tests/clinical-patient-egress.test.ts",
       "sha": "0db6159bbb2324cad0ee266ebe2646dcc29de738"
+    },
+    {
+      "pr": 208,
+      "path": "tests/guest-sections-menu.test.ts",
+      "sha": "8abef55ca4f0d3784b879eefe6d8fd9d23d5f39c"
     },
     {
       "pr": 203,
