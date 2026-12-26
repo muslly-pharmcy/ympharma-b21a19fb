@@ -35,6 +35,12 @@ describe('policy registry fail-closed',()=>{
   expect(await evaluatePolicy(actor,call,'agent.invoke')).toMatchObject({allowed:false})
   expect(await evaluatePolicy(actor,call,'agent.invoke')).toMatchObject({allowed:false})
  })
+ it('rejects unsupported predicate objects, arrays, unknown fields, and missing context',async()=>{
+  const invalid=[{when:{tier:{equals:'balanced'}},deny:true},{when:{tier:['balanced']},deny:true},{denny:true}]
+  for(const rule of invalid){order.mockResolvedValueOnce({data:[row(rule)],error:null});expect(await evaluatePolicy(actor,call,'agent.invoke')).toMatchObject({allowed:false,policyKey:'policy_registry_unavailable'})}
+  order.mockResolvedValueOnce({data:[row({when:{unknown_context:'x'},deny:true})],error:null})
+  expect(await evaluatePolicy(actor,call,'agent.invoke')).toMatchObject({allowed:false,deniedReason:'Policy context unavailable'})
+ })
  it('keeps valid role rules and explicit no-match behavior',async()=>{
   order.mockResolvedValueOnce({data:[row({require:['role:doctor']})],error:null}).mockResolvedValueOnce({data:[row({when:{tier:'deep'},deny:true})],error:null})
   expect(await evaluatePolicy(actor,call,'agent.invoke')).toMatchObject({allowed:false,deniedReason:'requires role doctor'})
