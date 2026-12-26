@@ -160,6 +160,9 @@ function SunCoreAdmin() {
       {/* Sheets settings */}
       <section className="glass-card space-y-3 rounded-2xl border border-border p-5">
         <h2 className="text-lg font-semibold">إعدادات مزامنة Google Sheets</h2>
+        <p role="status" className="rounded-xl border border-amber-500/40 p-3 text-sm">
+          التصدير الخارجي وإعادة المحاولة معلّقان حتى التحقق من جهة الاستلام والصلاحيات والموافقة. تُحفظ الطلبات في النظام دون مزامنتها خارجيًا. حفظ الإعدادات لا يفعّل التصدير.
+        </p>
         <label className="block text-sm">
           معرّف الجدول
           <input

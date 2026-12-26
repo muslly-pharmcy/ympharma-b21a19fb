@@ -10,7 +10,7 @@ function authorized(request: Request): boolean {
   return a.length === b.length && timingSafeEqual(a, b)
 }
 
-// Hourly retry of pending Google Sheets CRM rows. Shared-secret protected.
+// Shared-secret protected hold status; legacy rows are not replayed.
 export const Route = createFileRoute('/api/public/hooks/crm-sync-retry')({
   server: {
     handlers: {
@@ -24,10 +24,10 @@ export const Route = createFileRoute('/api/public/hooks/crm-sync-retry')({
         try {
           const registrations = await syncNewRegistrations()
           const result = await retryPendingCrmSync(100)
-          return Response.json({ ok: true, ...result, registrations: registrations.synced })
-        } catch (e) {
-          console.error('[crm-sync-retry]', e)
-          return new Response(JSON.stringify({ ok: false, error: (e as Error).message }), { status: 500 })
+          return Response.json({ ok: true, ...result, registrations: registrations.synced, exportHeld: true })
+        } catch {
+          console.error('[crm-sync-retry] hold status unavailable')
+          return Response.json({ ok: false, error: 'CRM export status unavailable' }, { status: 500 })
         }
       },
     },

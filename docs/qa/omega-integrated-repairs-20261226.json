@@ -430,5 +430,48 @@
       }
     ],
     "status": "review-only; privacy/durable delivery gates remain before activation"
+  },
+  "crm_export_privacy_hold": {
+    "base_commit": "10d1a44163da7a1608c60608af7c77fee7953b33",
+    "base_blobs": {
+      "sync": "8bec0c6e89d4196347c9d90fdd84f8a7bb9faeb9",
+      "cron": "01b790bb327a1390878ee67b1606f6dc9d695b65",
+      "admin": "bfe689d85ea1891ce86d8f0b48f7bd4323497fd9"
+    },
+    "local_red": 8,
+    "local_green": 15,
+    "local_suite_passed": 135,
+    "local_suite_skipped": 1,
+    "files": [
+      {
+        "path": "src/lib/integrations/google-sheets/sync.server.ts",
+        "sha256": "30b69a6f14a7eb95fa7c8f718bdaeda09c41e532de0adfeacc604dcd46cd9cae"
+      },
+      {
+        "path": "src/routes/api/public/hooks/crm-sync-retry.ts",
+        "sha256": "0b262d9f9f7103b00f781a252e467b3b41c30f5b9098de3aebd4ae371ba95d7f"
+      },
+      {
+        "path": "src/routes/_authenticated/admin.sun-core.tsx",
+        "sha256": "a51b082f605bbfb8258d10bdbaa7feebd2a2398e01f5113840ccad0a8a04ad4a"
+      },
+      {
+        "path": "tests/crm-sheets-privacy-hold.test.ts",
+        "sha256": "26917fb23a086e97d791889387c4cde1f0fe1e491975ca027cceda3a40921a42"
+      },
+      {
+        "path": "tests/crm-sheets-intake-continuity.test.ts",
+        "sha256": "2a51cc34206647b367a9cb062e7fa1648de582d61ccd4726dedb5114a62e4d93"
+      },
+      {
+        "path": "docs/qa/crm-export-privacy-hold-20261226.md",
+        "sha256": "310ffb12739a0a6e43982058b7a21e1fbf2cec7d7d6ca11caffd37d9687b581f"
+      },
+      {
+        "path": ".agents/skills/external-crm-delivery-boundary/SKILL.md",
+        "sha256": "d00c991fabf0bab72be46dffef56bc660f0184e55e89215c0eac71f43df28469"
+      }
+    ],
+    "status": "review-only explicit hold; no live change; authorized scoped receipt/idempotency protocol remains required before reactivation"
   }
 }
