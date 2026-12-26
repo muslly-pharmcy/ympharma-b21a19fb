@@ -580,5 +580,26 @@
       }
     ],
     "status": "review-only; docs SQL not a migration, direct REST and independent review pending"
+  },
+  "whatsapp_delivery_hold": {
+    "base": "865f15e86b57d04bdb2a791ce41445b52180d4a6",
+    "scope": "review-only checkout hold, verified manual canonical recipient, explicit configured sender, no redirect or raw provider error, strict acceptance receipt",
+    "tests": {
+      "baseline_failures": 10,
+      "receipt_red_failures": 4,
+      "focused": 29,
+      "actual_loopback_redirect": 5,
+      "local_suite_passed": 176,
+      "local_suite_skipped": 1
+    },
+    "no_provider_requests": true,
+    "no_live_change": true,
+    "remaining": [
+      "tenant/contact ownership and consent",
+      "durable atomic dispatch and receipt reconciliation",
+      "provider API/account/template confirmation in protected staging",
+      "independent review",
+      "webhook persistence and tenant audit"
+    ]
   }
 }

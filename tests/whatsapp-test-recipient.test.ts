@@ -5,11 +5,11 @@ const approved = '967782878280,967773934270'
 
 describe('owner-approved WhatsApp test recipients', () => {
   it.each(['967782878280', '967773934270'])('allows %s as the selected destination', (phone) => {
-    expect(resolveWhatsAppTestRecipient(phone, approved)).toBe(phone)
-    expect(resolveWhatsAppTestRecipient(`+${phone}`, approved)).toBe(phone)
+    expect(resolveWhatsAppTestRecipient(phone, approved)).toBe(`+${phone}`)
+    expect(resolveWhatsAppTestRecipient(`+${phone}`, approved)).toBe(`+${phone}`)
   })
   it('normalizes display formatting without combining destinations', () => {
-    expect(resolveWhatsAppTestRecipient('+967 773 934 270', approved)).toBe('967773934270')
+    expect(resolveWhatsAppTestRecipient('+967 773 934 270', approved)).toBe('+967773934270')
     expect(resolveWhatsAppTestRecipient(approved, approved)).toBeNull()
   })
   it('rejects all other numbers and partial matches', () => {
@@ -22,7 +22,7 @@ describe('owner-approved WhatsApp test recipients', () => {
     expect(resolveWhatsAppTestRecipient('', approved)).toBeNull()
   })
   it('preserves single-recipient configuration compatibility', () => {
-    expect(resolveWhatsAppTestRecipient('+967782878280', '967782878280')).toBe('967782878280')
+    expect(resolveWhatsAppTestRecipient('+967782878280', '967782878280')).toBe('+967782878280')
     expect(resolveWhatsAppTestRecipient('967773934270', '967782878280')).toBeNull()
   })
 })
