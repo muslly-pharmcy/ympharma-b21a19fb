@@ -54,12 +54,17 @@ jobs:
             if docker exec qa-reset-db pg_isready -U postgres; then break; fi
             sleep 1
           done
-          docker exec qa-reset-db psql -U postgres -v ON_ERROR_STOP=1 -c 'create schema if not exists auth'
+          docker exec -i qa-reset-db psql -U postgres -v ON_ERROR_STOP=1 <<'SQL'
+          create user supabase_auth_admin noinherit createrole login noreplication password 'synthetic-auth-fixture';
+          create schema if not exists auth authorization supabase_auth_admin;
+          grant create on database postgres to supabase_auth_admin;
+          alter role supabase_auth_admin set search_path to auth, public;
+          SQL
           docker run -d --name qa-reset-auth --network qa-reset-net -p 127.0.0.1:9999:9999 \
             -e GOTRUE_API_HOST=0.0.0.0 -e GOTRUE_API_PORT=9999 -e PORT=9999 \
             -e API_EXTERNAL_URL=http://127.0.0.1:9999 \
             -e GOTRUE_DB_DRIVER=postgres -e DB_NAMESPACE=auth \
-            -e GOTRUE_DB_DATABASE_URL='postgres://postgres:synthetic-local-fixture@qa-reset-db:5432/postgres?sslmode=disable' \
+            -e GOTRUE_DB_DATABASE_URL='postgres://supabase_auth_admin:synthetic-auth-fixture@qa-reset-db:5432/postgres?sslmode=disable' \
             -e GOTRUE_SITE_URL=http://127.0.0.1:4175 -e GOTRUE_URI_ALLOW_LIST=http://127.0.0.1:4175/reset-password \
             -e GOTRUE_JWT_SECRET="$AUTH_FIXTURE_JWT_SECRET" -e GOTRUE_JWT_ADMIN_ROLES=service_role -e GOTRUE_JWT_AUD=authenticated -e GOTRUE_JWT_DEFAULT_GROUP_NAME=authenticated \
             -e GOTRUE_EXTERNAL_EMAIL_ENABLED=true -e GOTRUE_MAILER_AUTOCONFIRM=true \
