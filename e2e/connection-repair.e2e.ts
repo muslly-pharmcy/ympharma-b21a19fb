@@ -191,3 +191,62 @@ test('a product inquiry opens the pharmacy chat directly and offers direct conta
   await expect(page).toHaveURL(/\/contact#contact-options$/)
   await expect(page.getByRole('region', { name: 'خيارات التواصل مع الصيدلية' })).toBeVisible()
 })
+
+
+test('the deployed worker caches only explicitly public immutable build assets', async ({ page, request }) => {
+  const worker = await request.get('/sw.js')
+  expect(worker.ok()).toBe(true)
+  const workerBody = await worker.body()
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12"><rect width="12" height="12" fill="teal"/></svg>'
+  const server = createServer((req, res) => {
+    if (req.url === '/sw.js') {
+      res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8' }).end(workerBody)
+      return
+    }
+    if (req.url === '/offline.html') {
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }).end('<!doctype html><h1>Offline fixture</h1>')
+      return
+    }
+    if (req.url?.startsWith('/assets/')) {
+      if (req.url === '/assets/redirect-AbCd1234.svg') {
+        res.writeHead(302, { Location: '/assets/public-AbCd1234.svg', 'Cache-Control': 'no-store' }).end()
+        return
+      }
+      const policy = req.url.includes('private-') ? 'private, no-store' : 'public, max-age=31536000, immutable'
+      res.writeHead(200, { 'Content-Type': 'image/svg+xml', 'Cache-Control': policy }).end(svg)
+      return
+    }
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' })
+      .end('<!doctype html><script>navigator.serviceWorker.register("/sw.js")</script>')
+  })
+  try {
+    await new Promise<void>((resolve, reject) => {
+      server.once('error', reject)
+      server.listen(0, '127.0.0.1', resolve)
+    })
+    const address = server.address()
+    if (!address || typeof address === 'string') throw new Error('Cache fixture missing port')
+    await page.goto(`http://127.0.0.1:${address.port}`)
+    await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller))
+    const paths = ['/assets/public-AbCd1234.svg', '/assets/private-AbCd1234.svg', '/assets/query-AbCd1234.svg?opaque=fixture', '/assets/redirect-AbCd1234.svg']
+    for (const path of paths) {
+      expect(await page.evaluate((url) => new Promise<boolean>((resolve) => {
+        const img = new Image()
+        img.onload = () => resolve(true)
+        img.onerror = () => resolve(false)
+        img.src = url
+      }), path)).toBe(true)
+    }
+    const keys = () => page.evaluate(async () => {
+      const names = await caches.keys()
+      const assetNames = names.filter((name) => name.startsWith('muslly-assets-'))
+      const requests = await Promise.all(assetNames.map(async (name) => (await caches.open(name)).keys()))
+      return requests.flat().map((req) => new URL(req.url).pathname + new URL(req.url).search).sort()
+    })
+    await expect.poll(keys).toEqual(['/assets/public-AbCd1234.svg'])
+  } finally {
+    server.closeAllConnections()
+    await new Promise<void>((resolve) => { server.close(() => resolve()) })
+  }
+})
+
