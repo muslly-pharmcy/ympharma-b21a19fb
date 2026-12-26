@@ -25,7 +25,25 @@ jobs:
         run: |
           set -euo pipefail
           fixture="$(mktemp -d)"
-          trap 'docker rm -f qa-reset-auth qa-reset-mail qa-reset-db >/dev/null 2>&1 || true; docker network rm qa-reset-net >/dev/null 2>&1 || true; rm -rf "$fixture"' EXIT
+          cleanup() {
+            result=$?
+            if [ "$result" -ne 0 ]; then
+              # Only synthetic fixture diagnostics. No JWT, link, password or body.
+              docker logs qa-reset-auth 2>&1 | python -c 'import json,sys,re
+          for line in sys.stdin:
+              try: row=json.loads(line)
+              except ValueError: continue
+              if str(row.get("level","")).lower() not in ("error","fatal","warning"): continue
+              message=" ".join(str(row.get(k,"")) for k in ("msg","error","path"))
+              message=re.sub(r"(?i)(token|password|secret|authorization)[=:][^\\s,]+",r"\\1=[redacted]",message)
+              print("fixture auth diagnostic:",message[:600])' || true
+            fi
+            docker rm -f qa-reset-auth qa-reset-mail qa-reset-db >/dev/null 2>&1 || true
+            docker network rm qa-reset-net >/dev/null 2>&1 || true
+            rm -rf "$fixture"
+            exit "$result"
+          }
+          trap cleanup EXIT
           export AUTH_RECOVERY_ISOLATED=1
           export AUTH_FIXTURE_JWT_SECRET="$(openssl rand -hex 32)"
           echo "::add-mask::$AUTH_FIXTURE_JWT_SECRET"
