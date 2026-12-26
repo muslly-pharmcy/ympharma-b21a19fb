@@ -65,16 +65,31 @@ jobs:
             ('int5', 'صنف اختبار 5', null, 'approved', true),
             ('hidden', 'صنف اختبار 2.5', null, 'approved', false),
             ('pending', 'صنف اختبار 2.5', null, 'pending', true);
+          create table public.wh_warehouses (id text primary key, organization_id text not null, branch_id text not null);
+          create table public.inv_stock_batches (
+            id bigint generated always as identity primary key,
+            organization_id text not null, warehouse_id text not null references public.wh_warehouses(id),
+            product_id text not null, qty_on_hand numeric(14,3) not null, qty_reserved numeric(14,3) not null default 0,
+            expiry_date date, batch_no text not null default 'synthetic'
+          );
+          grant select on public.wh_warehouses, public.inv_stock_batches to fixture_reader;
+          insert into public.wh_warehouses values ('a-wh1','org-a','a-one'),('a-wh2','org-a','a-two'),('b-wh1','org-b','a-one');
+          insert into public.inv_stock_batches(organization_id,warehouse_id,product_id,qty_on_hand,expiry_date)
+            select 'org-a','a-wh1','stock-p',0.125,current_date+30 from generate_series(1,1200)
+            union all select 'org-a','a-wh2','stock-p',5,current_date+30
+            union all select 'org-a','b-wh1','stock-p',99,current_date+30
+            union all select 'org-b','b-wh1','other-stock',100,current_date+30
+            union all select 'org-a','a-wh1','expired-stock',4,current_date-1;
           SQL
           docker run -d --name decimal-api --network decimal-fixture -p 127.0.0.1:3100:3000 \
             -e PGRST_DB_URI=postgres://postgres@decimal-db:5432/postgres \
-            -e PGRST_DB_SCHEMAS=public -e PGRST_DB_ANON_ROLE=fixture_reader postgrest/postgrest:v16.8
+            -e PGRST_DB_SCHEMAS=public -e PGRST_DB_ANON_ROLE=fixture_reader -e PGRST_DB_MAX_ROWS=1000 postgrest/postgrest:v16.8
           for i in $(seq 1 45); do
             if curl -fsS http://127.0.0.1:3100/catalog_products >/dev/null; then break; fi
             sleep 1
           done
           curl -fsS http://127.0.0.1:3100/catalog_products >/dev/null
-          CATALOG_FIXTURE_POSTGREST=1 bunx vitest run tests/agent-decimal-postgrest.test.ts
+          CATALOG_FIXTURE_POSTGREST=1 bunx vitest run tests/agent-decimal-postgrest.test.ts tests/ai-stock-postgrest.test.ts
 
       - name: Verify mandatory database gate rejects missing connection
         run: |
