@@ -29,6 +29,7 @@ describe('AI inventory data is bounded and never presented as false stock',()=>{
   beforeEach(()=>{
     calls.length=0
     replies.catalog_products={data:{name_ar:'synthetic'},error:null}
+    replies.store_products={data:[],error:null}
     replies.inv_stock_batches={data:[batch],count:1,error:null}
   })
   it('binds catalog records to the authorized org and stock to the verified warehouse scope',async()=>{
@@ -71,6 +72,21 @@ describe('AI inventory data is bounded and never presented as false stock',()=>{
       expect(await getTool(key)!.execute({actor:{...actor,orgRole:'customer'}},input)).toMatchObject({ok:false})
       expect(calls).toHaveLength(0)
     }
+  })
+  it('never requests the legacy incorrect aggregate even for org-wide staff',async()=>{
+    expect(await getTool('search_products')!.execute({actor:{...actor,branchId:null}},{query:'synthetic'})).toMatchObject({ok:true})
+    expect(String(calls.find(([t,m])=>t==='store_products'&&m==='select')?.[2][0])).not.toContain('stock_balance')
+  })
+  it('distinguishes no tracked batches from an actual observed zero quantity',async()=>{
+    replies.inv_stock_batches={data:[],count:0,error:null}
+    expect(await execute('store_query',{productId:'p'})).toMatchObject({ok:true,data:{stock_total:null,tracked_batch_count:0}})
+    replies.inv_stock_batches={data:[{...batch,qty_on_hand:0}],count:1,error:null}
+    expect(await execute('store_query',{productId:'p'})).toMatchObject({ok:true,data:{stock_total:0,tracked_batch_count:1}})
+  })
+  it('rejects malformed numerical filters rather than returning a misleading empty set',async()=>{
+    expect(await execute('list_low_stock',{threshold:'invalid'})).toMatchObject({ok:false})
+    expect(await execute('list_expiring_soon',{days:'invalid'})).toMatchObject({ok:false})
+    expect(calls).toHaveLength(0)
   })
   it('does not give scoped staff the whole organization stock aggregation via search',async()=>{
     expect(await execute('search_products',{query:'synthetic'})).toMatchObject({ok:false})
