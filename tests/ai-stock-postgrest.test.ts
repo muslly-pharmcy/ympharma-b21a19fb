@@ -3,13 +3,21 @@ vi.mock('@/integrations/supabase/client.server', async () => {
   const { createClient } = await import('@supabase/supabase-js')
   return { supabaseAdmin: createClient('http://127.0.0.1:3100', 'synthetic-local-only', {
     auth: { persistSession: false, autoRefreshToken: false },
-    global: { fetch: (input, init) => {
+    global: { fetch: async (input, init) => {
       const target = new URL(String(input))
       if (target.origin !== 'http://127.0.0.1:3100' || !target.pathname.startsWith('/rest/v1/')) {
         throw new Error('Unexpected fixture target')
       }
       target.pathname = target.pathname.replace('/rest/v1/', '/')
-      return fetch(target, init)
+      // Standalone PostgREST fixture has no API gateway or JWT issuer;
+      // all requests use its restricted fixture_reader role. Never carry a
+      // fake Supabase bearer or API key into the direct fixture.
+      const headers = new Headers(init?.headers)
+      headers.delete('authorization')
+      headers.delete('apikey')
+      const response = await fetch(target, { ...init, headers })
+      if (!response.ok) console.error('Synthetic PostgREST response', response.status, await response.clone().text())
+      return response
     } },
   }) }
 })
