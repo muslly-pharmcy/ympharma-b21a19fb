@@ -11,7 +11,9 @@ export interface ShopSearch {
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
 export function parseShopSearch(raw: unknown): ShopSearch {
   const x = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw as Record<string, unknown> : {}
-  const out: ShopSearch = {}
+  // TanStack merges validated search with raw URL search. Explicit undefined
+  // clears malformed raw keys instead of leaking them to the loader.
+  const out: ShopSearch = { q: undefined, cat: undefined, page: undefined, invalidFilter: undefined }
   if (x.q !== undefined && x.q !== null) {
     const q = typeof x.q === 'string' ? x.q : typeof x.q === 'number' && Number.isSafeInteger(x.q) && x.q >= 0 ? String(x.q) : null
     if (q === null || q.trim().length > 200) out.invalidFilter = true

@@ -3,6 +3,10 @@ import {parseShopSearch,shopPageCount,shopPageSeo,MAX_PUBLIC_CATALOG_PAGE} from 
 import {readPublicCatalogPage} from '@/lib/public-catalog-page'
 describe('public catalogue navigation recovery',()=>{
  it.each([0,-1,'abc','0','-1','2.5',{},['2'],Infinity,10001,1e15])('recovers invalid/outlandish page %s to first page',v=>expect(parseShopSearch({q:'أسبرين 100',page:v})).toEqual({q:'أسبرين 100'}))
+ it('overrides raw malformed keys when the router merges raw and validated search',()=>{
+  const raw={page:0,q:['bad'],cat:'bad'};const validated={...raw,...parseShopSearch(raw)}
+  expect(validated).toStrictEqual({page:undefined,q:undefined,cat:undefined,invalidFilter:true})
+ })
  it('keeps valid page, query strength and category exactly',()=>{
   const cat='00000000-0000-4000-8000-000000000123';expect(parseShopSearch({q:'  أسبرين 100 مجم  ',cat,page:'3'})).toEqual({q:'أسبرين 100 مجم',cat,page:3})
  })

@@ -6,8 +6,7 @@ import {
   type CatalogProduct,
   type ListProductsResult,
 } from '@/domain/catalog/schemas'
-import { publicCatalogSearchTerms } from './public-catalog-search'
-import { readPublicCatalogPage } from './public-catalog-page'
+
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware'
 import { signCatalogMedia, type CatalogMediaReference } from './catalog-media-policy'
 
@@ -54,31 +53,9 @@ export const listProducts = createServerFn({ method: 'GET' })
     const { getPublicSupabase } = await import('./supabase-public.server')
     const supabase = getPublicSupabase()
 
-    const from = (data.page - 1) * data.pageSize
-    const to = from + data.pageSize - 1
-
-    const terms = data.search ? publicCatalogSearchTerms(data.search) : []
-    if (data.search && !terms.length) return { items: [], total: 0, page: data.page, pageSize: data.pageSize }
-    const fields = ['name_ar', 'name_en', 'generic_name', 'brand', 'barcode']
-    const filtered = (head = false) => {
-      let q = supabase
-        .from('catalog_products')
-        .select(head ? 'id' : PUBLIC_PRODUCT_COLUMNS, { count: 'exact', head })
-        .eq('is_public', true)
-        .eq('status', 'approved')
-      if (data.categoryId) q = q.eq('category_id', data.categoryId)
-      if (terms.length) q = q.or(terms.flatMap((term) => fields.map((field) => `${field}.ilike.%${term}%`)).join(','))
-      return q
-    }
-    const reply = await filtered()
-      .order('updated_at', { ascending: false })
-      .order('id', { ascending: true })
-      .range(from, to)
-    const result = await readPublicCatalogPage(reply, from, data.pageSize, () => filtered(true))
-    if (result.unavailable) {
-      console.error('[listProducts] public page unavailable', reply.error?.code ?? 'COUNT_OR_RANGE_NOT_VERIFIED')
-      return { items: [], total: 0, page: data.page, pageSize: data.pageSize, unavailable: true }
-    }
+    const { fetchPublicCatalogPage } = await import('./public-catalog-list.server')
+    const result = await fetchPublicCatalogPage(supabase, data, PUBLIC_PRODUCT_COLUMNS)
+    if (result.unavailable) return { items: [], total: 0, page: data.page, pageSize: data.pageSize, unavailable: true }
     const items = result.rows as unknown as Array<CatalogProduct & { primary_image_url?: string }>
 
     // Bulk-fetch primary image (or first media) per product and sign URLs.
