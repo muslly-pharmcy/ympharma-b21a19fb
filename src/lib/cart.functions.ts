@@ -1,5 +1,6 @@
 import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
+import { allowsDirectProductInquiryCart } from './public-product-presentation'
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware'
 
 const addInput = z.object({
@@ -57,8 +58,8 @@ export const addToCart = createServerFn({ method: 'POST' })
     if (product.status !== 'approved' || !product.is_public) {
       throw new Error('هذا المنتج غير متاح حاليًا')
     }
-    if ((product as { requires_prescription: boolean }).requires_prescription) {
-      throw new Error('هذا المنتج يتطلب وصفة طبية — الرجاء استشارة الصيدلي')
+    if (!allowsDirectProductInquiryCart(product.requires_prescription, data.productId)) {
+      throw new Error('يحتاج الصنف مراجعة الصيدلي قبل إضافته للسلة؛ قد يلزم تقديم وصفة بعد التحقق.')
     }
 
     // Upsert (increment quantity if row exists).

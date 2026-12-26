@@ -1,4 +1,5 @@
 import { PUBLIC_BACKEND } from '../../config/public-backend.ts'
+import { allowsDirectProductInquiryCart } from './public-product-presentation'
 
 export type GuestLine = Readonly<{ productId: string; quantity: number }>
 export const MAX_GUEST_LINES = 20
@@ -79,7 +80,7 @@ export function addGuestLine(product: {
     typeof window === 'undefined' ||
     typeof product.id !== 'string' ||
     !uuid.test(product.id) ||
-    product.requires_prescription !== false
+    !allowsDirectProductInquiryCart(product.requires_prescription, product.id)
   )
     return false
   const current = getGuestLines()

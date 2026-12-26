@@ -601,5 +601,34 @@
       "independent review",
       "webhook persistence and tenant audit"
     ]
+  },
+  "whatsapp_positive_fixture_repair": {
+    "previous_head": "8b1ccb6bdcc417dd29ce74e5e9a5edbced36394a",
+    "previous_ci": {
+      "workflows_success": 7,
+      "workflows_failure": 1,
+      "job": 160726728672,
+      "passed": 1091,
+      "failed": 1,
+      "skipped": 26
+    },
+    "old_positive_receipt": "test-message",
+    "new_synthetic_positive_receipt": "wamid.synthetic-test-message",
+    "tests": 33,
+    "negative_receipt_constraint_unchanged": true
+  },
+  "catalog_classification_presentation": {
+    "base": "8b1ccb6bdcc417dd29ce74e5e9a5edbced36394a",
+    "source_db": "approved Supabase read-only",
+    "approved_public": 15234,
+    "unverified_rx_hold_missing_identity": 15177,
+    "exact_review_candidates": 3,
+    "scope": "neutral public presentation and no clinical claim on incomplete identity; exact existing prescription guard and safety warning preserved; explicit false only admission. No metadata exposed, no DB mutations or reclassification.",
+    "focused_tests": 20,
+    "local_suite_passed": 234,
+    "local_suite_skipped": 1,
+    "old_ui_failures": 2,
+    "stale_cache_failure": 1,
+    "actual_browser_pending": true
   }
 }

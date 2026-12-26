@@ -38,15 +38,17 @@ test('pediatric calculator requires valid age and weight before continuing', asy
   await expect(next).toBeEnabled()
 })
 
-test('a public product card opens only its own guide and does not invent clinical content', async ({ page }) => {
+test('an unidentified public product opens its own neutral information and does not invent clinical content', async ({ page }) => {
   await gotoReady(page, '/shop?page=1')
-  await page.getByRole('link', { name: 'دليل الصنف: منتج اختبار اصطناعي' }).click()
+  await page.getByRole('link', { name: 'معلومات الصنف: منتج اختبار اصطناعي' }).click()
   await expect(page).toHaveURL(/\/product\/[^#]+#medication-guide$/)
-  const guide = page.getByRole('region', { name: 'دليل الدواء لهذا الصنف' })
+  const guide = page.getByRole('region', { name: 'معلومات الصنف' })
   await expect(guide).toBeVisible()
-  await expect(guide.getByText(/لا يوجد دليل دوائي مراجع لهذه البطاقة|بيانات العبوة غير مكتملة/)).toBeVisible()
+  await expect(guide.getByText(/لم تُتحقق بيانات العبوة/)).toBeVisible()
+  await expect(page.getByRole('region', {name:'دليل الدواء لهذا الصنف'})).toHaveCount(0)
   await expect(guide.getByRole('button', { name: 'التداخلات الدوائية' })).toHaveCount(0)
   await expect(guide.getByRole('button', { name: 'الجرعة وطريقة الاستعمال' })).toHaveCount(0)
   await expect(guide.getByRole('link', { name: 'تواصل مع الصيدلي' })).toBeVisible()
   await expect(guide.getByRole('link', { name: 'نشرة الاستخدام' })).toHaveCount(0)
 })
+

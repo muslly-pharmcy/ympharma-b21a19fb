@@ -10,6 +10,7 @@ import { useAuth } from '@/context/AuthContext'
 import { addGuestLine } from '@/lib/guest-cart-store'
 import { ProductImage } from './ProductImage'
 import { ProductInquiryLink } from './ProductInquiryLink'
+import { publicProductPresentation } from '@/lib/public-product-presentation'
 import { ProductGuideLink } from './ProductGuideLink'
 
 export interface StoreProduct {
@@ -18,7 +19,8 @@ export interface StoreProduct {
   name_en?: string | null
   brand?: string | null
   generic_name?: string | null
-  active_ingredients?: string | null
+  active_ingredients?: unknown
+  manufacturer?: string | null
   dosage_form?: string | null
   strength?: string | null
   description_ar?: string | null
@@ -49,7 +51,8 @@ function catalogForm(p: StoreProduct): string {
 export function ProductCard({ product, index = 0, featured = false }: ProductCardProps) {
   const [ripple, setRipple] = useState(0)
   const { isAuthenticated, isLoading: authLoading } = useAuth()
-  const reviewOnly = product.requires_prescription !== false
+  const presentation = publicProductPresentation(product)
+  const reviewOnly = presentation.reviewOnly
   const addFn = useServerFn(addToCart)
   const queryClient = useQueryClient()
   const name = product.name_ar ?? product.name_en ?? 'منتج'
@@ -106,11 +109,11 @@ export function ProductCard({ product, index = 0, featured = false }: ProductCar
         <p className="line-clamp-2 text-[11px] leading-relaxed text-muted-foreground">
           {catalogForm(product)}
         </p>
-        <ProductGuideLink productId={product.id} name={name} />
+        <ProductGuideLink productId={product.id} name={name} medicalCandidate={presentation.medicalCandidate} />
 
         {reviewOnly ? (
           <div className="mt-auto space-y-2 pt-2">
-            <p className="rounded-lg bg-amber-50 px-2 py-2 text-xs font-semibold text-amber-800 dark:bg-amber-950/40 dark:text-amber-200">يتطلب مراجعة وصفة طبية</p>
+            <p className="rounded-lg bg-amber-50 px-2 py-2 text-xs font-semibold text-amber-800 dark:bg-amber-950/40 dark:text-amber-200">{presentation.notice}</p>
             <ProductInquiryLink productName={name} />
           </div>
         ) : (

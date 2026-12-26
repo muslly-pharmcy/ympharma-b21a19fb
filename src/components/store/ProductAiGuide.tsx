@@ -28,6 +28,7 @@ interface Props {
 export function ProductAiGuide({ productId, canMatch, showReviewNotice }: Props) {
   const region = useId()
   const safetyReview = guideSafetyReview(productId)
+  const medicalCandidate = canMatch || Boolean(safetyReview)
   const [topic, setTopic] = useState<Topic>('overview')
   const fn = useServerFn(getProductAiGuide)
   const { data, isLoading, isError, isFetching, refetch } = useQuery({
@@ -46,11 +47,11 @@ export function ProductAiGuide({ productId, canMatch, showReviewNotice }: Props)
     <section id={PRODUCT_GUIDE_ANCHOR} tabIndex={-1} dir="rtl" aria-labelledby={region + '-heading'} className="scroll-mt-24 space-y-3 rounded-2xl border border-primary/15 bg-primary/5 p-4">
       <header className="space-y-1">
         <h2 id={region + '-heading'} className="flex items-center gap-2 text-base font-bold text-primary">
-          <BookOpen className="h-5 w-5" aria-hidden="true" /> دليل الدواء لهذا الصنف
+          <BookOpen className="h-5 w-5" aria-hidden="true" /> {medicalCandidate ? 'دليل الدواء لهذا الصنف' : 'معلومات الصنف'}
         </h2>
-        <p className="text-xs leading-6 text-muted-foreground">المادة الفعالة والاستخدامات والتداخلات، من نشرة مطابقة راجعها الصيدلي. هذا شرح عام وليس توصية علاجية شخصية.</p>
+        <p className="text-xs leading-6 text-muted-foreground">{medicalCandidate ? 'المادة الفعالة والاستخدامات والتداخلات عند توفر نشرة مطابقة راجعها الصيدلي؛ ليس توصية علاجية شخصية.' : 'يؤكد الصيدلي نوع المنتج وبيانات العبوة وطريقة الاستخدام المناسبة.'}</p>
       </header>
-      {data && !safetyReview && <div className="flex flex-wrap gap-2" role="group" aria-label="اختر موضوع الشرح">
+      {data && canMatch && !safetyReview && <div className="flex flex-wrap gap-2" role="group" aria-label="اختر موضوع الشرح">
         {TOPICS.map(({ key, label }) => (
           <button
             key={key}
@@ -72,7 +73,7 @@ export function ProductAiGuide({ productId, canMatch, showReviewNotice }: Props)
             <a href={safetyReview.noticeUrl} className="font-semibold text-primary underline" target="_blank" rel="noopener noreferrer">تعميم هيئة الأدوية اليمنية</a>
           </div>
         ) : !canMatch ? (
-          <p>{showReviewNotice ? 'بيانات العبوة غير مكتملة، لذلك لم نستطع مطابقة هذا الصنف مع نشرة مراجعة. لا نعرض جرعات أو تداخلات غير موثقة.' : 'لا يوجد دليل دوائي مراجع لهذه البطاقة. يمكنك سؤال الصيدلي عن الصنف.'}</p>
+          <p>{showReviewNotice ? 'لم تُتحقق بيانات العبوة ونوع الصنف بعد؛ تواصل مع الصيدلي لتأكيدها. لا نعرض جرعات أو تداخلات غير موثقة.' : 'لم تُتحقق بيانات العبوة لهذا الصنف بعد؛ اسأل الصيدلي عن المنتج.'}</p>
         ) : isLoading ? (
           <p role="status" className="flex items-center gap-2 text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> أتحقق من الدليل المراجع…</p>
         ) : isError ? (

@@ -32,7 +32,7 @@ describe('public catalogue navigation wiring', () => {
     expect(card).toContain('const strength = p.strength')
     expect(card).not.toContain('p.description_ar')
     expect(card).not.toContain('product.generic_name')
-    expect(card).toContain('<ProductGuideLink productId={product.id} name={name} />')
+    expect(card).toContain('<ProductGuideLink productId={product.id} name={name} medicalCandidate={presentation.medicalCandidate} />')
     expect(card).toContain('اسأل الصيدلية عن تفاصيل الصنف')
     expect(card).not.toContain('استشر الصيدلي لمعرفة الجرعة المناسبة')
   })

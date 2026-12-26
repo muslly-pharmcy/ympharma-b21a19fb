@@ -8,6 +8,7 @@ import { listProducts, listCategories } from '@/lib/catalog.functions'
 import { PRODUCT_IMAGE_REFRESH_MS } from '@/lib/public-query-cache'
 import { parseShopSearch, shopPageCount, shopPageSeo, type ShopSearch } from '@/lib/shop-navigation'
 import { ProductInquiryLink } from '@/components/store/ProductInquiryLink'
+import { publicProductPresentation } from '@/lib/public-product-presentation'
 import { ProductGuideLink } from '@/components/store/ProductGuideLink'
 import { arrangeShopSections } from '@/lib/shop-sections'
 import type { CatalogProduct } from '@/domain/catalog/schemas'
@@ -266,7 +267,8 @@ function SectionChip({
 }
 
 function ProductCard({ product, sectionSlug }: { product: CatalogProduct; sectionSlug: string | null }) {
-  const needsPrescription = product.requires_prescription !== false
+  const presentation = publicProductPresentation(product)
+  const needsPrescription = presentation.reviewOnly
   return (
     <article className="group flex min-w-0 flex-col overflow-hidden rounded-2xl border border-gray-200 bg-white text-gray-900 shadow-sm dark:border-white/10 dark:bg-slate-900 dark:text-slate-100 transition hover:border-primary/40 hover:shadow-md">
       <Link
@@ -293,10 +295,10 @@ function ProductCard({ product, sectionSlug }: { product: CatalogProduct; sectio
         </p>
       </Link>
       <div className="space-y-2 px-2 pb-2 sm:px-3 sm:pb-3">
-        <ProductGuideLink productId={product.id} name={product.name_ar ?? product.name_en ?? 'الصنف'} />
+        <ProductGuideLink productId={product.id} name={product.name_ar ?? product.name_en ?? 'الصنف'} medicalCandidate={presentation.medicalCandidate} />
         {needsPrescription && (
           <p className="rounded-lg bg-amber-50 px-3 py-2 text-center text-xs font-semibold text-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
-            يحتاج وصفة طبية؛ الاستفسار لا يُنشئ طلبًا
+            {presentation.notice} الاستفسار لا يُنشئ طلبًا
           </p>
         )}
         <ProductInquiryLink productName={product.name_ar} />
