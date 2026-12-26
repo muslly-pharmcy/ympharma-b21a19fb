@@ -42,6 +42,10 @@ export function isolatedEnv(home, path) {
     SUPABASE_PUBLISHABLE_KEY:'synthetic-qa-only', SUPABASE_ANON_KEY:'synthetic-qa-only',
     SUPABASE_SERVICE_ROLE_KEY:'synthetic-qa-only' }
 }
+export function loopbackOnly(netDev) {
+  const interfaces=netDev.split('\n').filter(l=>l.includes(':')).map(l=>l.split(':')[0].trim())
+  return interfaces.length===1 && interfaces[0]==='lo'
+}
 function run() {
   const out = resolve(ROOT, 'test-results/isolated-diagnostics')
   const scratch = mkdtempSync(resolve(tmpdir(), 'musally-isolated-'))
@@ -61,16 +65,27 @@ function run() {
     const top=spawnSync('git',['rev-parse','--show-toplevel'],{cwd:ROOT,env,encoding:'utf8',timeout:5000})
     const tracked=spawnSync('git',['diff','--quiet','HEAD','--'],{cwd:ROOT,env,timeout:5000})
     if (sha.status===0 && top.status===0 && resolve(top.stdout.trim())===ROOT && tracked.status===0 && /^[a-f0-9]{40}$/.test(sha.stdout.trim())) source=sha.stdout.trim()
-    // Refuse to run unless the kernel creates a different network namespace.
-    const parentNet = readFileSync('/proc/self/net/dev','utf8')
-    const probe = spawnSync('unshare',['-Urn','--',process.execPath,'-e',
-      "const fs=require('node:fs');const n=fs.readFileSync('/proc/self/net/dev','utf8');if(n.split('\\n').filter(l=>l.includes(':')).some(l=>l.split(':')[0].trim()!=='lo'))process.exit(1);process.stdout.write('isolated')"],
-      {cwd:ROOT,env,encoding:'utf8',timeout:5000})
-    if (probe.status !== 0 || probe.stdout !== 'isolated' || !parentNet) throw new Error('network_namespace')
+    // Local runner creates a kernel network namespace. The CI container
+    // is launched with --network=none and all capabilities dropped.
+    const inside=process.argv.length===3&&process.argv[2]==='--inside-network-isolated-container'
+    if (process.argv.length>2&&!inside) throw new Error('invalid_mode')
+    if(inside) {
+      const status=readFileSync('/proc/self/status','utf8')
+      if(!loopbackOnly(readFileSync('/proc/self/net/dev','utf8')) ||
+          process.getuid()===0 || !/^CapEff:\s*0+$/m.test(status) ||
+          !/^CapPrm:\s*0+$/m.test(status) || !/^NoNewPrivs:\s*1$/m.test(status)) throw new Error('network_namespace')
+    } else {
+      const probe = spawnSync('unshare',['-Urn','--',process.execPath,'-e',
+        "const fs=require('node:fs');const n=fs.readFileSync('/proc/self/net/dev','utf8');const i=n.split('\\n').filter(l=>l.includes(':')).map(l=>l.split(':')[0].trim());if(i.length!==1||i[0]!=='lo')process.exit(1);process.stdout.write('isolated')"],
+        {cwd:ROOT,env,encoding:'utf8',timeout:5000})
+      if(probe.status!==0||probe.stdout!=='isolated')throw new Error('network_namespace')
+    }
     networkNamespace=true
     const rawPath=resolve(scratch,'raw.json')
-    const child=spawnSync('unshare',['-Urn','--',process.execPath,vitest,'run',...SUITES.map(id=>'tests/'+id),'--reporter=json','--outputFile',rawPath],
-      {cwd:ROOT,env,encoding:'utf8',timeout:180000,maxBuffer:1024*1024})
+    const args=[vitest,'run',...SUITES.map(id=>'tests/'+id),'--reporter=json','--outputFile',rawPath]
+    const child=inside
+      ?spawnSync(process.execPath,args,{cwd:ROOT,env,encoding:'utf8',timeout:180000,maxBuffer:1024*1024})
+      :spawnSync('unshare',['-Urn','--',process.execPath,...args],{cwd:ROOT,env,encoding:'utf8',timeout:180000,maxBuffer:1024*1024})
     if (!existsSync(rawPath)) throw new Error('report_missing')
     result=evidence(JSON.parse(readFileSync(rawPath,'utf8')),child.status)
   } catch {

@@ -6,7 +6,7 @@ cannot supply command strings, tests, service keys or production targets.
 
 Run `node --test scripts/qa/isolated-diagnostics.test.mjs`, then
 `node scripts/qa/isolated-diagnostics.mjs` from the exact trusted checkout with
-dependencies already installed. No real environment file is allowed. A network
+dependencies already installed. No real environment file is allowed. GitHub Actions uses a network-disabled, capability-dropped Docker container; the runner verifies that loopback is the only interface. A network
 namespace probe failure, missing/duplicate suite, skipped/unknown assertion,
 counter mismatch or failed process holds the result. Test logs remain temporary;
 only sanitized counts, suite hashes and fixed reason codes are retained.

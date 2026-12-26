@@ -25,8 +25,13 @@ jobs:
           bun-version: 1.4.3
       - run: bun install --frozen-lockfile
       - run: node --test scripts/qa/isolated-diagnostics.test.mjs
-      - name: Run allowlisted synthetic tests in network-isolated namespace
-        run: node scripts/qa/isolated-diagnostics.mjs
+      # GitHub's hosted Ubuntu restricts unprivileged user namespaces.
+      # Never substitute ordinary network-enabled execution.
+      - name: Run allowlisted synthetic tests in network-isolated container
+        run: |
+          docker run --rm --network none --cap-drop ALL --security-opt no-new-privileges \
+            --user "$(id -u):$(id -g)" --mount "type=bind,source=$GITHUB_WORKSPACE,target=/repo" \
+            --workdir /repo node:22-bookworm node scripts/qa/isolated-diagnostics.mjs --inside-network-isolated-container
       - uses: actions/upload-artifact@v4
         if: always()
         with:
