@@ -1,0 +1,33 @@
+test_cash_close (test_contracts.Accounting.test_cash_close) ... ok
+test_cash_sale (test_contracts.Accounting.test_cash_sale) ... ok
+test_debit_credit_difference (test_contracts.Accounting.test_debit_credit_difference) ... ok
+test_exact_decimal (test_contracts.Accounting.test_exact_decimal) ... ok
+test_float_denied (test_contracts.Accounting.test_float_denied) ... ok
+test_insurance_example (test_contracts.Accounting.test_insurance_example) ... ok
+test_invalid_contract (test_contracts.Accounting.test_invalid_contract) ... ok
+test_multiline_insurance (test_contracts.Accounting.test_multiline_insurance) ... ok
+test_nonfinite_denied (test_contracts.Accounting.test_nonfinite_denied) ... ok
+test_one_line (test_contracts.Accounting.test_one_line) ... ok
+test_reverse (test_contracts.Accounting.test_reverse) ... ok
+test_two_sides (test_contracts.Accounting.test_two_sides) ... ok
+test_zero_line (test_contracts.Accounting.test_zero_line) ... ok
+test_complete_protected (test_contracts.Engineering.test_complete_protected) ... ok
+test_conflicting_payload (test_contracts.Engineering.test_conflicting_payload) ... ok
+test_exclusive_lease (test_contracts.Engineering.test_exclusive_lease) ... ok
+test_expired_lease (test_contracts.Engineering.test_expired_lease) ... ok
+test_failed_not_success (test_contracts.Engineering.test_failed_not_success) ... ok
+test_missing_proof (test_contracts.Engineering.test_missing_proof) ... ok
+test_no_tests (test_contracts.Engineering.test_no_tests) ... ok
+test_old_evidence (test_contracts.Engineering.test_old_evidence) ... ok
+test_project_scope (test_contracts.Engineering.test_project_scope) ... ok
+test_race_distinct_connections (test_contracts.Engineering.test_race_distinct_connections) ... ok
+test_repeat_register (test_contracts.Engineering.test_repeat_register) ... ok
+test_self_review_rejected (test_contracts.Engineering.test_self_review_rejected) ... ok
+test_skip_not_success (test_contracts.Engineering.test_skip_not_success) ... ok
+test_stale_worker_fenced (test_contracts.Engineering.test_stale_worker_fenced) ... ok
+test_skill_registry (test_contracts.Pack.test_skill_registry) ... ok
+
+----------------------------------------------------------------------
+Ran 28 tests in 0.067s
+
+OK
