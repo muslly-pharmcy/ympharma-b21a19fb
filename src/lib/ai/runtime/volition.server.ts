@@ -53,8 +53,15 @@ function safeParse(raw: string): Partial<VolitionTrace> & Record<string, unknown
   }
 }
 
-function clampRisk(value: unknown, fallback: VolitionTrace['riskLevel']): VolitionTrace['riskLevel'] {
-  return value === 'low' || value === 'moderate' || value === 'high' || value === 'critical' ? value : fallback
+const rank = ['low', 'moderate', 'high', 'critical'] as const
+export function minimumClinicalRisk(severity: unknown, clinicalRisk: boolean): VolitionTrace['riskLevel'] {
+  if (severity === 'critical' || severity === 'high' || severity === 'moderate') return severity
+  return clinicalRisk ? 'moderate' : 'low'
+}
+export function resolveVolitionRisk(value: unknown, severity: unknown, clinicalRisk: boolean): VolitionTrace['riskLevel'] {
+  const floor = minimumClinicalRisk(severity, clinicalRisk)
+  const proposed = rank.find((risk) => risk === value) ?? floor
+  return rank[Math.max(rank.indexOf(floor), rank.indexOf(proposed))]
 }
 
 /** Deterministic fallback used when the planner call fails or is skipped. */
@@ -101,11 +108,8 @@ export async function runVolition(args: {
       ],
     })
     const parsed = safeParse(result.text)
-    const severity = args.grounding.highestSeverity
-    const groundedRisk: VolitionTrace['riskLevel'] =
-      severity === 'critical' ? 'critical' : severity === 'high' ? 'high' : args.clinicalRisk ? 'moderate' : 'low'
-    const risk = clampRisk(parsed.risk_level, groundedRisk)
-    const escalated = risk === 'critical' || groundedRisk === 'critical' ? 'critical' : risk
+    // A model may escalate risk, but it cannot downgrade a verified clinical warning.
+    const escalated = resolveVolitionRisk(parsed.risk_level, args.grounding.highestSeverity, args.clinicalRisk)
 
     return {
       thought: String(parsed.thought ?? '').slice(0, 800) || 'No explicit thought returned.',
@@ -113,14 +117,16 @@ export async function runVolition(args: {
       critique: String(parsed.critique ?? '').slice(0, 800) || 'No explicit critique returned.',
       riskLevel: escalated,
       requiresHumanVerification:
-        parsed.requires_human_verification === true || escalated === 'critical' || escalated === 'high',
+        args.clinicalRisk || parsed.requires_human_verification === true || escalated === 'critical' || escalated === 'high',
       advisoryOnly: parsed.advisory_only === true || args.clinicalRisk,
       latencyMs: Date.now() - t0,
       model: routed.model,
     }
   } catch (err) {
     console.warn('[volition] planner failed:', (err as Error).message)
-    return fallbackTrace(args.clinicalRisk, Date.now() - t0)
+    const fallback = fallbackTrace(args.clinicalRisk, Date.now() - t0)
+    const riskLevel = resolveVolitionRisk(fallback.riskLevel, args.grounding.highestSeverity, args.clinicalRisk)
+    return { ...fallback, riskLevel, requiresHumanVerification: fallback.requiresHumanVerification || riskLevel === 'critical' || riskLevel === 'high' }
   }
 }
 

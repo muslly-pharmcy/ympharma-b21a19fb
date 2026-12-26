@@ -27,6 +27,7 @@ const invalidToken = 'header.invalid.signature'
 type Call = { path: string; token: string; userFilter: string | null; apiKey: string | null }
 let calls: Call[]
 let membershipDenied = false
+let overrideScope: { value: unknown } | null = null
 
 function asCaller(token: string | null, ip = '192.0.2.1') {
   const headers = new Headers({ 'x-forwarded-for': ip, 'user-agent': 'synthetic-session-test' })
@@ -41,6 +42,7 @@ function json(body: unknown, status = 200) {
 beforeEach(() => {
   calls = []
   membershipDenied = false
+  overrideScope = null
   vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const request = new Request(input, init)
     const url = new URL(request.url)
@@ -56,7 +58,7 @@ beforeEach(() => {
     }
     if (url.pathname === '/rest/v1/organization_members') {
       if (membershipDenied) return json([])
-      return json([{ organization_id: `org-${userId}`, role: 'viewer', branch_scope: [userId==='caller-a'?'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa':'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'] }])
+      return json([{ organization_id: `org-${userId}`, role: 'viewer', branch_scope: overrideScope ? overrideScope.value : [userId==='caller-a'?'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa':'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'] }])
     }
     if (url.pathname === '/rest/v1/user_roles') return json([{ role: 'staff' }])
     throw new Error(`Unexpected synthetic request path: ${url.pathname}`)
@@ -66,6 +68,18 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals())
 
 describe('caller-scoped actor resolution', () => {
+  it('does not expand missing or malformed scope to every branch', async () => {
+    for (const value of [null, undefined, 'all', ['invalid'], [null]]) {
+      overrideScope = { value }
+      await expect(asCaller(tokenA)).rejects.toThrow('Invalid organization branch scope')
+    }
+  })
+
+  it('accepts explicit empty branch scope for org-wide access', async () => {
+    overrideScope = { value: [] }
+    await expect(asCaller(tokenA)).resolves.toMatchObject({ branchId: null })
+  })
+
   it('isolates simultaneous callers and trusts verified Auth user IDs over decoded claims', async () => {
     const [a, b] = await Promise.all([asCaller(tokenA, '192.0.2.1'), asCaller(tokenB, '192.0.2.2')])
     expect(a).toMatchObject({ userId: 'caller-a', organizationId: 'org-caller-a', branchId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', roles: ['staff'], orgRole: 'viewer', ip: '192.0.2.1' })

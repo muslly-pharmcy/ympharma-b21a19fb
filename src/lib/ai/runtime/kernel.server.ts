@@ -26,9 +26,8 @@ import { checkBudgets, settleBudgets } from './budget-engine.server'
 import { recordEvaluation } from './evaluation-engine.server'
 import type { KernelCall } from './types'
 import { classifyIntent, type IntentDecision } from './intent-router'
-import { loadClientRecord, renderClientRecordBlock, type ClientRecord } from './ego-memory.server'
 import { extractDrugMentions, groundClinically } from './clinical-rag.server'
-import { runVolition, renderVolitionDirective, type VolitionTrace } from './volition.server'
+import { minimumClinicalRisk, runVolition, renderVolitionDirective, type VolitionTrace } from './volition.server'
 import { requestApproval, requiresApproval as hitlRequiresApproval, type HitlRisk } from './hitl.server'
 
 
@@ -118,9 +117,6 @@ function emergencyResponse(reason: string, t0: number): KernelDispatchResult {
 }
 
 export async function dispatch(actor: Actor, req: KernelDispatchInput): Promise<KernelDispatchResult> {
-  const apiKey = process.env.LOVABLE_API_KEY
-  if (!apiKey) throw new Error('Missing LOVABLE_API_KEY')
-
   const t0 = Date.now()
   const call: KernelCall = {
     fromAgent: req.fromAgent ?? null,
@@ -128,6 +124,15 @@ export async function dispatch(actor: Actor, req: KernelDispatchInput): Promise<
     purpose: 'invoke',
     context: { tier: req.tier ?? 'balanced' },
   }
+  // This dispatcher sends context to an external provider. Patient-specific
+  // generation has no reviewed provider/assignment/consent contract yet.
+  // Deny before accessing a record, model, tool, or reusable memory.
+  if (req.clientId !== undefined && req.clientId !== null) {
+    await auditKernelCall(actor, call, false, { policyKey: 'patient_external_generation_blocked', deniedReason: 'Patient-linked external generation unavailable' })
+    throw new Error('استشر الصيدلي المخوّل عبر المسار السريري المحلي المعتمد.')
+  }
+  const apiKey = process.env.LOVABLE_API_KEY
+  if (!apiKey) throw new Error('Missing LOVABLE_API_KEY')
 
   // 1. Load agent + capabilities (Survival Mode: infrastructure failure → safe fallback,
   //    but preserve throw semantics for business errors like "agent not found").
@@ -186,28 +191,11 @@ export async function dispatch(actor: Actor, req: KernelDispatchInput): Promise<
     prefer: tier === 'vision' ? undefined : agent.model ?? undefined,
   })
 
-  // Resolve clinical evidence before running tools, invoking a model, or writing memory.
-  let clientRecord: ClientRecord | null = null
-  if (req.clientId) {
-    try {
-      clientRecord = await loadClientRecord(actor, req.clientId)
-    } catch {
-      await auditKernelCall(actor, call, false, { policyKey: 'clinical_record_required', deniedReason: 'Patient record unavailable or inaccessible' })
-      throw new Error('تعذّر التحقق من سجل المريض وصلاحية الوصول إليه. راجع الصيدلي المخوّل.')
-    }
-  }
-  // A patient-linked request must stay local until reviewed provider data-handling is configured.
-  if (req.clientId && !intent.clinicalRisk) {
-    await auditKernelCall(actor, call, false, { policyKey: 'patient_external_generation_blocked', deniedReason: 'Patient-linked external generation unavailable' })
-    throw new Error('استشر الصيدلي المخوّل عبر المسار السريري المحلي المعتمد.')
-  }
-  const egoBlock = clientRecord ? renderClientRecordBlock(clientRecord) : '' 
-
   // 7b. Clinical RAG grounding — evidence before generation, never after.
   const grounding = intent.clinicalRisk
     ? await groundClinically({
-        record: clientRecord,
-        drugNames: extractDrugMentions(safety.redactedInput ?? req.input, clientRecord),
+        record: null,
+        drugNames: extractDrugMentions(safety.redactedInput ?? req.input, null),
       })
     : { ran: false, providerId: null, warnings: [], highestSeverity: null, confidence: 'unverified' as const, block: '' }
 
@@ -251,7 +239,7 @@ export async function dispatch(actor: Actor, req: KernelDispatchInput): Promise<
   // 7. Memory context — agent memory + Ego Memory client record.
   const memBlock = '' // No free-text reusable memory in provider prompt until an explicit reviewed-memory contract exists.
 
-  const contextBlock = [memBlock, egoBlock, grounding.block, toolChunks.join('\n\n')]
+  const contextBlock = [memBlock, grounding.block, toolChunks.join('\n\n')]
     .filter(Boolean)
     .join('\n\n')
 
@@ -268,7 +256,7 @@ export async function dispatch(actor: Actor, req: KernelDispatchInput): Promise<
       : null
 
   // 7d. Human-in-the-loop gate — high-risk actions never execute autonomously.
-  const riskLevel: HitlRisk = volition?.riskLevel ?? (intent.clinicalRisk ? 'moderate' : 'low')
+  const riskLevel: HitlRisk = volition?.riskLevel ?? minimumClinicalRisk(grounding.highestSeverity,intent.clinicalRisk)
   const needsApproval = hitlRequiresApproval({ actionKey: req.actionKey, riskLevel })
 
   // 8. Insert run
