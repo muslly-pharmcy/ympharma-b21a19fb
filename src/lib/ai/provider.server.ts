@@ -12,7 +12,7 @@
 // - Always streams on the wire (`stream: true`) even when the caller only wants
 //   the final text. Buffered reasoning calls get severed by the platform at ~2min,
 //   are billed anyway, and get silently re-sent.
-// - Bounded retries (429 / 5xx / network only), exponential backoff, no infinite loops.
+// - Retry only an explicit rate-limit rejection; uncertain accepted requests are not replayed.
 
 const OPENAI_RESPONSES_URL = 'https://api.openai.com/v1/responses'
 const GATEWAY_RESPONSES_URL = 'https://ai.gateway.lovable.dev/v1/responses'
@@ -21,15 +21,14 @@ const GATEWAY_RESPONSES_URL = 'https://ai.gateway.lovable.dev/v1/responses'
  * Two interchangeable backends for the SAME OpenAI Responses API:
  * - 'openai'  → the project's own OPENAI_API_KEY (direct billing)
  * - 'gateway' → the managed AI gateway (same models, prefixed ids)
- * One architecture, one request shape. The gateway is the automatic failover
- * when the direct account is unauthorized or out of credit.
+ * Backend policy can lock the deployment to one provider. Legacy failover
+ * remains available only where the deployment allows it.
  */
 export type AiBackend = 'openai' | 'gateway'
 
 import {
   AiError,
   classifyAiFailure,
-  isRetryableAiError,
   shouldFailoverAiError,
   type AiErrorClass,
 } from './error-classify'
@@ -38,7 +37,6 @@ export { AiError }
 export type { AiErrorClass }
 
 const classify = classifyAiFailure
-const isRetryable = isRetryableAiError
 const shouldFailover = shouldFailoverAiError
 
 
@@ -101,7 +99,7 @@ export interface AiCallOptions {
   signal?: AbortSignal
   correlationId: string
   maxRetries?: number
-  /** Preferred backend; the other is used automatically as failover. */
+  /** Preferred backend, subject to the server deployment policy. */
   backend?: AiBackend
   /** Product surface label used by unified AI observability. */
   feature?: string
@@ -123,7 +121,7 @@ interface StreamAccumulator {
   text: string
   completed?: Record<string, unknown>
   /** Stream-level failure: the HTTP status is 200 but the run failed mid-stream. */
-  streamError?: { code: string; message: string }
+  streamError?: boolean
 }
 
 async function consumeSse(res: Response, signal?: AbortSignal): Promise<StreamAccumulator> {
@@ -138,11 +136,11 @@ async function consumeSse(res: Response, signal?: AbortSignal): Promise<StreamAc
       const { done, value } = await reader.read()
       if (done) break
       buffer += decoder.decode(value, { stream: true })
-      let idx: number
-      while ((idx = buffer.indexOf('\n\n')) !== -1) {
-        const chunk = buffer.slice(0, idx)
-        buffer = buffer.slice(idx + 2)
-        for (const line of chunk.split('\n')) {
+      let boundary: RegExpExecArray | null
+      while ((boundary = /\r?\n\r?\n/.exec(buffer)) !== null) {
+        const chunk = buffer.slice(0, boundary.index)
+        buffer = buffer.slice(boundary.index + boundary[0].length)
+        for (const line of chunk.split(/\r?\n/)) {
           if (!line.startsWith('data:')) continue
           const payload = line.slice(5).trim()
           if (!payload || payload === '[DONE]') continue
@@ -156,19 +154,18 @@ async function consumeSse(res: Response, signal?: AbortSignal): Promise<StreamAc
             if (evt.type === 'response.output_text.delta' && typeof evt.delta === 'string') {
               acc.text += evt.delta
             } else if (evt.type === 'response.completed' && evt.response) {
+              if (acc.completed) acc.streamError = true
               acc.completed = evt.response
-            } else if (evt.type === 'error' || evt.type === 'response.failed') {
-              const err = evt.error ?? (evt.response?.['error'] as Record<string, string> | undefined)
-              acc.streamError = {
-                code: String(err?.['code'] ?? err?.['type'] ?? 'stream_error'),
-                message: String(err?.['message'] ?? 'stream failed'),
-              }
+            } else if (evt.type === 'error' || evt.type === 'response.failed' || evt.type === 'response.incomplete') {
+              acc.streamError = true
             }
           } catch {
-            /* ignore partial/unknown frames */
+            // A malformed data event cannot prove successful completion.
+            acc.streamError = true
           }
         }
       }
+      if (acc.streamError || acc.completed) break
     }
   } finally {
     try {
@@ -187,7 +184,13 @@ async function consumeSse(res: Response, signal?: AbortSignal): Promise<StreamAc
  * error — always an AiError.
  */
 export async function callOpenAi(opts: AiCallOptions): Promise<AiCallResult> {
-  const order: AiBackend[] =
+  const policy = process.env['AI_RESPONSES_BACKEND_POLICY']
+  if (policy && !['openai-only', 'gateway-only', 'legacy-failover'].includes(policy))
+    throw new AiError('invalid_request', 'AI backend policy is invalid', 500, opts.correlationId)
+  const locked: AiBackend | null = policy === 'openai-only' ? 'openai' : policy === 'gateway-only' ? 'gateway' : null
+  if (locked && opts.backend && opts.backend !== locked)
+    throw new AiError('forbidden', 'AI backend not permitted by server policy', 403, opts.correlationId)
+  const order: AiBackend[] = locked ? [locked] :
     opts.backend === 'gateway' ? ['gateway', 'openai'] : ['openai', 'gateway']
 
   const feature = opts.feature ?? 'unlabelled'
@@ -221,7 +224,7 @@ export async function callOpenAi(opts: AiCallOptions): Promise<AiCallResult> {
       })
       if (err.klass === 'aborted') throw err
       lastError = err
-      if (!shouldFailover(err.klass)) throw err
+      if (!shouldFailover(err.klass) || ![401, 402, 403, 429].includes(err.status) && err.klass !== 'missing_key') throw err
       // Fall through to the next backend — same request shape, different provider.
     }
   }
@@ -231,6 +234,8 @@ export async function callOpenAi(opts: AiCallOptions): Promise<AiCallResult> {
 async function callBackend(backend: AiBackend, opts: AiCallOptions): Promise<AiCallResult> {
   const cfg = resolveBackend(backend, opts.model, opts.correlationId)
   const maxRetries = opts.maxRetries ?? 2
+  if (!Number.isInteger(maxRetries) || maxRetries < 0 || maxRetries > 3)
+    throw new AiError('invalid_request', 'Invalid retry limit', 400, opts.correlationId)
   const started = Date.now()
 
   const body: Record<string, unknown> = {
@@ -267,16 +272,14 @@ async function callBackend(backend: AiBackend, opts: AiCallOptions): Promise<AiC
         headers: cfg.headers,
         body: JSON.stringify(body),
         signal: opts.signal,
+        redirect: 'error',
       })
     } catch (e) {
       if ((e as Error).name === 'AbortError') {
         throw new AiError('aborted', 'aborted by caller', 499, opts.correlationId)
       }
       lastError = new AiError('network', 'network failure reaching AI provider', 502, opts.correlationId)
-      if (attempt < maxRetries) {
-        await sleep(backoffMs(attempt))
-        continue
-      }
+      // Network failure may happen after the provider accepted and billed the request.
       throw lastError
     }
 
@@ -290,32 +293,35 @@ async function callBackend(backend: AiBackend, opts: AiCallOptions): Promise<AiC
       }
       const klass = classify(res.status, detail)
       lastError = new AiError(klass, `${backend} ${res.status}`, res.status, opts.correlationId)
-      if (isRetryable(klass) && attempt < maxRetries) {
+      if (res.status === 429 && klass === 'rate_limited' && attempt < maxRetries) {
         await sleep(backoffMs(attempt))
         continue
       }
       throw lastError
     }
 
-    const acc = await consumeSse(res, opts.signal)
-    if (acc.streamError && !acc.text) {
-      const klass = classify(200, `${acc.streamError.code} ${acc.streamError.message}`)
-      lastError = new AiError(
-        klass === 'invalid_request' ? 'upstream' : klass,
-        `${backend} stream: ${acc.streamError.code}`,
-        502,
-        opts.correlationId,
-      )
-      if (isRetryable(lastError.klass) && attempt < maxRetries) {
-        await sleep(backoffMs(attempt))
-        continue
-      }
-      throw lastError
+    let acc: StreamAccumulator
+    try {
+      acc = await consumeSse(res, opts.signal)
+    } catch {
+      if (opts.signal?.aborted) throw new AiError('aborted', 'aborted by caller', 499, opts.correlationId)
+      throw new AiError('upstream', 'AI stream interrupted; completion unverified', 502, opts.correlationId)
     }
-
-    const completed = acc.completed ?? {}
-    const output = Array.isArray(completed['output']) ? (completed['output'] as AiInputItem[]) : []
-    const usageRaw = (completed['usage'] ?? {}) as Record<string, number>
+    if (opts.signal?.aborted) throw new AiError('aborted', 'aborted by caller', 499, opts.correlationId)
+    // Once a successful HTTP response starts streaming, a failed/incomplete
+    // result is ambiguous for billing and must never be replayed or failed over.
+    const completed = acc.completed
+    if (acc.streamError || !completed || completed['status'] !== 'completed' ||
+        !Array.isArray(completed['output']) || !completed['output'].every(item => typeof item === 'object' && item !== null && !Array.isArray(item))) {
+      throw new AiError('upstream', 'AI stream did not prove completion', 502, opts.correlationId)
+    }
+    const output = completed['output'] as AiInputItem[]
+    const usageRaw = completed['usage'] as Record<string, unknown> | undefined
+    const safeToken = (x: unknown): x is number => typeof x === 'number' && Number.isSafeInteger(x) && x >= 0
+    const inputTokens = usageRaw?.['input_tokens'], outputTokens = usageRaw?.['output_tokens'], totalTokens = usageRaw?.['total_tokens']
+    if (!safeToken(inputTokens) || !safeToken(outputTokens) || !safeToken(totalTokens) || inputTokens + outputTokens !== totalTokens) {
+      throw new AiError('upstream', 'AI usage could not be verified', 502, opts.correlationId)
+    }
     const functionCalls = output
       .filter((i) => i['type'] === 'function_call')
       .map((i) => ({
@@ -335,9 +341,9 @@ async function callBackend(backend: AiBackend, opts: AiCallOptions): Promise<AiC
       model: String(completed['model'] ?? cfg.model),
       latencyMs: Date.now() - started,
       usage: {
-        input: usageRaw['input_tokens'] ?? 0,
-        output: usageRaw['output_tokens'] ?? 0,
-        total: usageRaw['total_tokens'] ?? 0,
+        input: inputTokens,
+        output: outputTokens,
+        total: totalTokens,
       },
     }
   }
@@ -375,3 +381,4 @@ export async function verifyOpenAiConnection(correlationId = 'probe'): Promise<{
     return { ok: false, errorClass: err.klass ?? 'upstream' }
   }
 }
+

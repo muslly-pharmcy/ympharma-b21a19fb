@@ -24,10 +24,8 @@ import { CapabilityLookupError, loadCapabilities, requireCapability } from './ca
 import { preflight } from './safety-layer.server'
 import { checkBudgets, settleBudgets } from './budget-engine.server'
 import { recordEvaluation } from './evaluation-engine.server'
-import { buildContextBlock, remember } from './memory-manager.server'
 import type { KernelCall } from './types'
 import { classifyIntent, type IntentDecision } from './intent-router'
-import { loadClientRecord, renderClientRecordBlock, rememberForClient, type ClientRecord } from './ego-memory.server'
 import { extractDrugMentions, groundClinically } from './clinical-rag.server'
 import { minimumClinicalRisk, runVolition, renderVolitionDirective, type VolitionTrace } from './volition.server'
 import { requestApproval, requiresApproval as hitlRequiresApproval, type HitlRisk } from './hitl.server'
@@ -119,9 +117,6 @@ function emergencyResponse(reason: string, t0: number): KernelDispatchResult {
 }
 
 export async function dispatch(actor: Actor, req: KernelDispatchInput): Promise<KernelDispatchResult> {
-  const apiKey = process.env.LOVABLE_API_KEY
-  if (!apiKey) throw new Error('Missing LOVABLE_API_KEY')
-
   const t0 = Date.now()
   const call: KernelCall = {
     fromAgent: req.fromAgent ?? null,
@@ -129,6 +124,15 @@ export async function dispatch(actor: Actor, req: KernelDispatchInput): Promise<
     purpose: 'invoke',
     context: { tier: req.tier ?? 'balanced' },
   }
+  // This dispatcher sends context to an external provider. Patient-specific
+  // generation has no reviewed provider/assignment/consent contract yet.
+  // Deny before accessing a record, model, tool, or reusable memory.
+  if (req.clientId !== undefined && req.clientId !== null) {
+    await auditKernelCall(actor, call, false, { policyKey: 'patient_external_generation_blocked', deniedReason: 'Patient-linked external generation unavailable' })
+    throw new Error('استشر الصيدلي المخوّل عبر المسار السريري المحلي المعتمد.')
+  }
+  const apiKey = process.env.LOVABLE_API_KEY
+  if (!apiKey) throw new Error('Missing LOVABLE_API_KEY')
 
   // 1. Load agent + capabilities (Survival Mode: infrastructure failure → safe fallback,
   //    but preserve throw semantics for business errors like "agent not found").
@@ -187,22 +191,11 @@ export async function dispatch(actor: Actor, req: KernelDispatchInput): Promise<
     prefer: tier === 'vision' ? undefined : agent.model ?? undefined,
   })
 
-  // Resolve clinical evidence before running tools, invoking a model, or writing memory.
-  let clientRecord: ClientRecord | null = null
-  if (req.clientId) {
-    try {
-      clientRecord = await loadClientRecord(actor.organizationId, req.clientId)
-    } catch (err) {
-      console.warn('[Kernel] ego-memory unavailable:', (err as Error).message)
-    }
-  }
-  const egoBlock = clientRecord ? renderClientRecordBlock(clientRecord) : ''
-
   // 7b. Clinical RAG grounding — evidence before generation, never after.
   const grounding = intent.clinicalRisk
     ? await groundClinically({
-        record: clientRecord,
-        drugNames: extractDrugMentions(safety.redactedInput ?? req.input, clientRecord),
+        record: null,
+        drugNames: extractDrugMentions(safety.redactedInput ?? req.input, null),
       })
     : { ran: false, providerId: null, warnings: [], highestSeverity: null, confidence: 'unverified' as const, block: '' }
 
@@ -244,9 +237,9 @@ export async function dispatch(actor: Actor, req: KernelDispatchInput): Promise<
   }
 
   // 7. Memory context — agent memory + Ego Memory client record.
-  const memBlock = caps.can_learn ? await buildContextBlock(actor.organizationId, agent.key) : ''
+  const memBlock = '' // No free-text reusable memory in provider prompt until an explicit reviewed-memory contract exists.
 
-  const contextBlock = [memBlock, egoBlock, grounding.block, toolChunks.join('\n\n')]
+  const contextBlock = [memBlock, grounding.block, toolChunks.join('\n\n')]
     .filter(Boolean)
     .join('\n\n')
 
@@ -348,9 +341,6 @@ export async function dispatch(actor: Actor, req: KernelDispatchInput): Promise<
     const totalTokens = usage?.totalTokens ?? null
     const costCents = totalTokens ? Math.ceil((totalTokens / 1_000_000) * routed.estimatedCostPerMTokenCents) : 0
 
-    // Exclude raw inputs and clinical exchanges from reusable learning memory.
-    const learningInput = !intent.clinicalRisk ? safety.redactedInput : undefined
-
     // 9. Run existing settlement work before recording durable success.
     await Promise.all([
       recordEvaluation({
@@ -364,25 +354,6 @@ export async function dispatch(actor: Actor, req: KernelDispatchInput): Promise<
       auditKernelCall(actor, call, true, {
         decision: { model: routed.model, tools: toolsUsed, tier, intent: intent.intent, risk: riskLevel },
       }),
-      caps.can_learn && learningInput
-        ? remember({
-            organizationId: actor.organizationId,
-            agentKey: agent.key,
-            layer: 'short',
-            content: `Q: ${learningInput.slice(0, 200)} | A: ${output.slice(0, 200)}`,
-            importance: 0.6,
-          })
-        : Promise.resolve(),
-      caps.can_learn && clientRecord && learningInput
-        ? rememberForClient({
-            organizationId: actor.organizationId,
-            clientId: clientRecord.clientId,
-            agentKey: agent.key,
-            content: `[${intent.intent}] ${learningInput.slice(0, 160)} → ${output.slice(0, 200)}`,
-            importance: intent.clinicalRisk ? 0.85 : 0.6,
-            layer: 'long',
-          })
-        : Promise.resolve(),
     ])
 
     const successReceipt = await sb.from('air_runs').update({

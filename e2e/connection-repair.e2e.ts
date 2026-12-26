@@ -191,3 +191,102 @@ test('a product inquiry opens the pharmacy chat directly and offers direct conta
   await expect(page).toHaveURL(/\/contact#contact-options$/)
   await expect(page.getByRole('region', { name: 'خيارات التواصل مع الصيدلية' })).toBeVisible()
 })
+
+
+test('slow network preserves the real hero without downloading or probing 3D; a later fast connection may probe', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 850 })
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await page.addInitScript(() => {
+    const connection = Object.assign(new EventTarget(), { saveData: false, effectiveType: '2g', downlink: 0.3 })
+    Object.defineProperty(navigator, 'connection', { configurable: true, get: () => connection })
+    Object.defineProperty(navigator, 'hardwareConcurrency', { configurable: true, value: 8 })
+    Object.defineProperty(navigator, 'deviceMemory', { configurable: true, value: 8 })
+    let probes = 0
+    const original = HTMLCanvasElement.prototype.getContext
+    HTMLCanvasElement.prototype.getContext = function (kind: string, ...args: unknown[]) {
+      if (kind === 'webgl' || kind === 'webgl2') { probes++; return null }
+      return Reflect.apply(original, this, [kind, ...args])
+    } as typeof HTMLCanvasElement.prototype.getContext
+    Object.defineProperty(window, '__ambientTest', { value: {
+      probes: () => probes,
+      upgrade: () => { connection.effectiveType = '4g'; connection.downlink = 10; connection.dispatchEvent(new Event('change')) },
+    } })
+  })
+  const errors: string[] = [], animationRequests: string[] = []
+  page.on('pageerror', error => errors.push(error.message))
+  page.on('request', request => { if (/AmbientMoleculeField-[^/]+\.js(?:\?|$)/.test(request.url())) animationRequests.push(request.url()) })
+  const response = await page.goto('/', { waitUntil: 'load' })
+  expect(response?.ok()).toBe(true)
+  await expect(page.locator('html')).toHaveAttribute('data-hydrated', 'true')
+  await expect(page.getByRole('heading', { name: 'صحتك تبدأ من المصلي' })).toBeVisible()
+  await expect(page.locator('.musally-hero-motion .gradient-glow')).toBeAttached()
+  // Longer than the optional 500ms delay + 1500ms idle timeout, so a
+  // mistakenly scheduled slow-network probe cannot slip through.
+  await page.waitForTimeout(2200)
+  expect(await page.evaluate(() => (window as unknown as {__ambientTest: {probes: () => number}}).__ambientTest.probes())).toBe(0)
+  expect(animationRequests).toEqual([])
+  await page.evaluate(() => (window as unknown as {__ambientTest: {upgrade: () => void}}).__ambientTest.upgrade())
+  await expect.poll(() => page.evaluate(() => (window as unknown as {__ambientTest: {probes: () => number}}).__ambientTest.probes())).toBe(1)
+  expect(animationRequests).toEqual([]) // synthetic renderer reports no WebGL2 support
+  await expect(page.getByRole('link', { name: 'اسأل الصيدلي', exact: true })).toBeVisible()
+  expect(errors).toEqual([])
+})
+
+
+test('the deployed worker caches only explicitly public immutable build assets', async ({ page, request }) => {
+  const worker = await request.get('/sw.js')
+  expect(worker.ok()).toBe(true)
+  const workerBody = await worker.body()
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12"><rect width="12" height="12" fill="teal"/></svg>'
+  const server = createServer((req, res) => {
+    if (req.url === '/sw.js') {
+      res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8' }).end(workerBody)
+      return
+    }
+    if (req.url === '/offline.html') {
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }).end('<!doctype html><h1>Offline fixture</h1>')
+      return
+    }
+    if (req.url?.startsWith('/assets/')) {
+      if (req.url === '/assets/redirect-AbCd1234.svg') {
+        res.writeHead(302, { Location: '/assets/public-AbCd1234.svg', 'Cache-Control': 'no-store' }).end()
+        return
+      }
+      const policy = req.url.includes('private-') ? 'private, no-store' : 'public, max-age=31536000, immutable'
+      res.writeHead(200, { 'Content-Type': 'image/svg+xml', 'Cache-Control': policy }).end(svg)
+      return
+    }
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' })
+      .end('<!doctype html><script>navigator.serviceWorker.register("/sw.js")</script>')
+  })
+  try {
+    await new Promise<void>((resolve, reject) => {
+      server.once('error', reject)
+      server.listen(0, '127.0.0.1', resolve)
+    })
+    const address = server.address()
+    if (!address || typeof address === 'string') throw new Error('Cache fixture missing port')
+    await page.goto(`http://127.0.0.1:${address.port}`)
+    await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller))
+    const paths = ['/assets/public-AbCd1234.svg', '/assets/private-AbCd1234.svg', '/assets/query-AbCd1234.svg?opaque=fixture', '/assets/redirect-AbCd1234.svg']
+    for (const path of paths) {
+      expect(await page.evaluate((url) => new Promise<boolean>((resolve) => {
+        const img = new Image()
+        img.onload = () => resolve(true)
+        img.onerror = () => resolve(false)
+        img.src = url
+      }), path)).toBe(true)
+    }
+    const keys = () => page.evaluate(async () => {
+      const names = await caches.keys()
+      const assetNames = names.filter((name) => name.startsWith('muslly-assets-'))
+      const requests = await Promise.all(assetNames.map(async (name) => (await caches.open(name)).keys()))
+      return requests.flat().map((req) => new URL(req.url).pathname + new URL(req.url).search).sort()
+    })
+    await expect.poll(keys).toEqual(['/assets/public-AbCd1234.svg'])
+  } finally {
+    server.closeAllConnections()
+    await new Promise<void>((resolve) => { server.close(() => resolve()) })
+  }
+})
+
