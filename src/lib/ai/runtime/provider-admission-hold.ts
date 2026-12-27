@@ -9,3 +9,23 @@ export class ProviderAdmissionRequired extends Error {
     this.name = 'ProviderAdmissionRequired'
   }
 }
+
+// The reservation request may have committed even when its receipt was lost.
+// No provider invocation is authorized and blind retry is unsafe.
+export class BudgetReservationUnconfirmed extends Error {
+  readonly code = 'budget_reservation_unconfirmed'
+  constructor() {
+    super('AIR budget reservation not confirmed')
+    this.name = 'BudgetReservationUnconfirmed'
+  }
+}
+
+// Unlike the pre-invocation hold, an uncertain settlement may be billable.
+// Keep the reservation and require reconciliation before another invocation.
+export class ProviderSettlementReviewRequired extends Error {
+  readonly code = 'provider_settlement_review_required'
+  constructor() {
+    super('AIR provider settlement not confirmed')
+    this.name = 'ProviderSettlementReviewRequired'
+  }
+}

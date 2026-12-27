@@ -1,10 +1,12 @@
 // Staged service-only adapter. Do not enable in the kernel before reviewed budget configuration,
 // verified provider-specific maximum reservations, and the matching migration in staging.
+import { BudgetReservationUnconfirmed, ProviderSettlementReviewRequired } from './provider-admission-hold'
+
 type Result={data:unknown;error:unknown}
 type RPC=(name:'air_budget_reserve_v3'|'air_budget_finish_v3',args:Record<string,unknown>)=>PromiseLike<Result>
-const uuid=(x:unknown):x is string=>typeof x==='string'&&/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(x)
+const uuid=(x:unknown):x is string=>typeof x==='string'&&/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(x)&&x!=='00000000-0000-0000-0000-000000000000'
 const count=(x:unknown,max=2147483647):x is number=>typeof x==='number'&&Number.isSafeInteger(x)&&x>=0&&x<=max
-const fail=()=>{throw new Error('AIR budget reservation not confirmed')}
+const fail=()=>{throw new BudgetReservationUnconfirmed()}
 const ownRecord=(value:unknown,keys:readonly string[]):Record<string,unknown>=>{
  try {
   if(!value||typeof value!=='object'||Array.isArray(value)||![Object.prototype,null].includes(Object.getPrototypeOf(value))||Reflect.ownKeys(value).length!==keys.length)return fail()
@@ -29,7 +31,8 @@ export type ReservedBudget={id:string;orgId:string;agentKey:string;tokens:number
 type Usage={known:true;tokens:number;costCents:number}|{known:false}
 export function createBudgetReservationClient(rpc:RPC){
  return {
-  async reserve({id,orgId,agentKey,tokens,costCents}:ReservedBudget):Promise<ReservedBudget>{
+  async reserve(request:ReservedBudget):Promise<ReservedBudget>{
+   const {id,orgId,agentKey,tokens,costCents}=ownRecord(request,['id','orgId','agentKey','tokens','costCents'])
    if(!uuid(id)||!uuid(orgId)||typeof agentKey!=='string'||!/^[a-z0-9_-]{1,100}$/.test(agentKey)||!count(tokens,10000000)||tokens===0||!count(costCents,100000000)||costCents===0)return fail()
    try{
     const r=record(await rpc('air_budget_reserve_v3',{p_id:id,p_org:orgId,p_agent:agentKey,p_tokens:tokens,p_cost:costCents}),reserveKeys)
@@ -39,17 +42,24 @@ export function createBudgetReservationClient(rpc:RPC){
    }catch{return fail()}
   },
   async finish(hold:ReservedBudget,usage:Usage):Promise<'settled'|'uncertain'|'overrun'>{
-   const {id,orgId,agentKey,tokens:reservedTokens,costCents:reservedCost}=hold
-   const known=usage?.known
-   const actualTokens=known?usage.tokens:null
-   const actualCost=known?usage.costCents:null
-   if(!uuid(id)||!uuid(orgId)||typeof agentKey!=='string'||!/^[a-z0-9_-]{1,100}$/.test(agentKey)||!count(reservedTokens,10000000)||reservedTokens===0||!count(reservedCost,100000000)||reservedCost===0||typeof known!=='boolean'||known&&(!count(actualTokens)||!count(actualCost)))return fail()
    try{
+    const {id,orgId,agentKey,tokens:reservedTokens,costCents:reservedCost}=ownRecord(hold,['id','orgId','agentKey','tokens','costCents'])
+    const normalized=decodeProviderUsage(usage)
+    // A malformed directly injected usage cannot initiate a settlement mutation.
+    // Unknown is accepted only as an exact own-data record explicitly marked false.
+    if(!normalized.known) {
+      const explicitUnknown=ownRecord(usage,['known'])
+      if(explicitUnknown.known!==false)return fail()
+    }
+    const known=normalized.known
+    const actualTokens=normalized.known?normalized.tokens:null
+    const actualCost=normalized.known?normalized.costCents:null
+    if(!uuid(id)||!uuid(orgId)||typeof agentKey!=='string'||!/^[a-z0-9_-]{1,100}$/.test(agentKey)||!count(reservedTokens,10000000)||reservedTokens===0||!count(reservedCost,100000000)||reservedCost===0)return fail()
     const r=record(await rpc('air_budget_finish_v3',{p_id:id,p_org:orgId,p_agent:agentKey,p_reserved_tokens:reservedTokens,p_reserved_cost:reservedCost,p_tokens:actualTokens,p_cost:actualCost,p_usage_known:known}),finishKeys)
     const expected=known&&typeof actualTokens==='number'&&typeof actualCost==='number'?(actualTokens>reservedTokens||actualCost>reservedCost?'overrun':'settled'):'uncertain'
     if(r.contract_version!==3||r.finished!==true||typeof r.replay!=='boolean'||r.id!==id||r.org!==orgId||r.agent!==agentKey||r.reserved_tokens!==reservedTokens||r.reserved_cost_cents!==reservedCost||r.actual_tokens!==actualTokens||r.actual_cost_cents!==actualCost||r.usage_known!==known||r.state!==expected||(r.replay?r.same_window_rows!==null:!count(r.same_window_rows,6)))return fail()
     return expected
-   }catch{return fail()}
+   }catch{throw new ProviderSettlementReviewRequired()}
   }
  }
 }
@@ -70,35 +80,30 @@ export async function runReservedProviderCall<T>(
     // A timeout can still have consumed billable usage. Hold funds unless an
     // authenticated provider reconciliation later proves the exact amount.
     await reservations.finish(hold, { known: false })
-    throw new Error('AIR provider outcome unconfirmed')
+    throw new ProviderSettlementReviewRequired()
   }
   let usage: Usage = { known: false }
   let output: T | undefined
   let hasOutput = false
   try {
     if (response && typeof response === 'object') {
-      const props = Object.getOwnPropertyDescriptors(response)
-      usage = decodeProviderUsage(props.usage?.value)
-      if (props.output && Object.prototype.hasOwnProperty.call(props.output, 'value')) {
-        output = props.output.value
-        hasOutput = true
-      }
+      const props = ownRecord(response,['output','usage'])
+      usage = decodeProviderUsage(props.usage)
+      output = props.output as T
+      hasOutput = true
     }
   } catch { usage = { known: false }; hasOutput = false }
   const state = await reservations.finish(hold, usage)
   if (state !== 'settled' || !usage.known || !hasOutput)
-    throw new Error('AIR provider settlement requires review')
+    throw new ProviderSettlementReviewRequired()
   return { output: output as T, state }
 }
 
 function decodeProviderUsage(value: unknown): Usage {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return { known: false }
   try {
-    const own = Object.getOwnPropertyDescriptors(value)
-    const known = own.known?.value
-    const tokens = own.tokens?.value
-    const costCents = own.costCents?.value
-    if (known === true && count(tokens) && count(costCents) && Reflect.ownKeys(value).length === 3)
+    const {known,tokens,costCents} = ownRecord(value,['known','tokens','costCents'])
+    if (known === true && count(tokens) && count(costCents))
       return { known: true, tokens, costCents }
   } catch { /* uncertainty is never converted into a zero receipt */ }
   return { known: false }

@@ -51,3 +51,22 @@ it('retains unknown usage without invoking malicious accessors on malformed rece
  await expect(run(rpc,vi.fn().mockResolvedValue(receipt))).rejects.toThrow()
  expect(reads).toBe(0);expect(rpc).toHaveBeenCalledTimes(2)
 })
+
+it('provider reserve failures and uncertain post-provider outcomes are terminal, never retry/failover',async()=>{
+ const {classifyThrownAi,isRetryableAiError,shouldFailoverAiError,aiUserMessage}=await import('../src/lib/ai/error-classify')
+ const provider=vi.fn().mockRejectedValue(new Error('network timeout'))
+ for(const [rpc,expected] of [[vi.fn().mockResolvedValue({data:null,error:{message:'timeout'}}),'budget_reservation_unconfirmed'],[vi.fn().mockResolvedValueOnce(reserve).mockResolvedValueOnce(uncertain),'provider_settlement_review_required']] as const){
+  const caught=await run(rpc,provider).catch(e=>e)
+  const klass=classifyThrownAi(caught)
+  expect(klass).toBe(expected);expect(isRetryableAiError(klass)).toBe(false);expect(shouldFailoverAiError(klass)).toBe(false)
+  if(expected==='provider_settlement_review_required')expect(aiUserMessage(klass)).not.toContain('لم يُنفّذ')
+ }
+ expect(provider).toHaveBeenCalledTimes(1)
+})
+
+it('provider response with inherited usage is held and output is never returned',async()=>{
+ const malformed={output:'do not return',usage:Object.assign(Object.create({inherited:true}),{known:true,tokens:75,costCents:3})}
+ const rpc=vi.fn().mockResolvedValueOnce(reserve).mockResolvedValueOnce(uncertain)
+ await expect(run(rpc,vi.fn().mockResolvedValue(malformed))).rejects.toThrow()
+ expect(rpc).toHaveBeenNthCalledWith(2,'air_budget_finish_v3',{p_id:request.id,p_org:request.orgId,p_agent:request.agentKey,p_reserved_tokens:100,p_reserved_cost:5,p_tokens:null,p_cost:null,p_usage_known:false})
+})
