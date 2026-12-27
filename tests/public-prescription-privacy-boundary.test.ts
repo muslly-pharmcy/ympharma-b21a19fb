@@ -20,6 +20,14 @@ describe('public prescription and OCR privacy boundary', () => {
     expect(source).not.toMatch(/useServerFn|FileReader|buildWhatsAppUrl|addToCart|whatsappUrl|submitPrescriptionUpload/)
   })
 
+  it('does not advertise unavailable guest uploads across storefront entry points', () => {
+    expect(read('src/components/store/HeroBanner.tsx')).not.toContain('ارفع وصفتك')
+    expect(read('src/components/store/HeroBanner.tsx')).toContain('مراجعة الوصفة مع الصيدلي')
+    expect(read('src/shared/components/FloatingContactButtons.tsx')).toContain('مراجعة الوصفة')
+    expect(read('src/shared/components/FloatingContactButtons.tsx')).not.toContain('رفع الوصفة')
+    expect(read('src/routes/about.tsx')).not.toContain('ارفع الوصفة')
+  })
+
   it('provides a no-login, no-data handoff with a visible warning', () => {
     const notice = read('src/components/store/PrescriptionPrivacyNotice.tsx')
     expect(notice).toContain('href="/contact#contact-options"')
