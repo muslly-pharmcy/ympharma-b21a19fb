@@ -16,6 +16,10 @@ const EmergencyOrderModal = lazy(() => import('@/components/store/EmergencyOrder
  */
 export function FloatingMenu() {
   const [open, setOpen] = useState(false)
+  // The SSR button is visible before React can handle clicks. Do not accept
+  // pointer or keyboard input until this instance is mounted.
+  const [ready, setReady] = useState(false)
+  useEffect(() => setReady(true), [])
   const [botOpen, setBotOpen] = useState(false)
   const [rxOpen, setRxOpen] = useState(false)
   const [scanOpen, setScanOpen] = useState(false)
@@ -150,11 +154,13 @@ export function FloatingMenu() {
 
         <motion.button
           type="button"
+          disabled={!ready}
+          aria-busy={!ready}
           onClick={() => setOpen((v) => !v)}
           aria-expanded={open}
           aria-controls={quickLinksId}
           aria-label={open ? 'إغلاق قائمة الخدمات' : 'فتح قائمة الخدمات السريعة'}
-          whileTap={reduce ? undefined : { scale: 0.92 }}
+          whileTap={!ready || reduce ? undefined : { scale: 0.92 }}
           className="musally-glass-menu h-14 w-14 rounded-full"
         >
           <motion.span animate={{ rotate: open ? 135 : 0 }} transition={{ type: 'spring', stiffness: 300, damping: 20 }}>
