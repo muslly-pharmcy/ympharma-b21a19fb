@@ -28,6 +28,20 @@ describe('public prescription and OCR privacy boundary', () => {
     expect(read('src/routes/about.tsx')).not.toContain('ارفع الوصفة')
   })
 
+  it('keeps onboarding, home metadata and request copy truthful', () => {
+    const tour = read('src/components/store/OnboardingModal.tsx')
+    expect(tour).toContain('مراجعة الوصفة مع الصيدلي')
+    expect(tour).toContain('رفع الصور والقراءة الآلية غير متاحين حاليًا')
+    expect(tour).toContain('ليست خدمة طوارئ')
+    expect(tour).not.toMatch(/قارئ الروشتات|يستخرج الأدوية والجرعات|وضع الطوارئ اللحظي|أولوية قصوى|إرسال الطلب فوراً/)
+    const home = read('src/routes/index.tsx')
+    expect(home).not.toContain('ارفع وصفتك')
+    expect(home).toContain('تواصل مع الصيدلي لمراجعة الوصفة')
+    const tools = read('src/shared/components/home/ToolsIntroSection.tsx')
+    expect(tools).not.toContain('خلال دقائق')
+    expect(tools).toContain('تأكيد التوفر')
+  })
+
   it('provides a no-login, no-data handoff with a visible warning', () => {
     const notice = read('src/components/store/PrescriptionPrivacyNotice.tsx')
     expect(notice).toContain('href="/contact#contact-options"')
