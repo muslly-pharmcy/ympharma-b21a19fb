@@ -36,9 +36,10 @@ describe('WhatsApp provider acceptance and unknown outcomes', () => {
   })
   it('separates known rejection from provider acknowledgement', async () => {
     const fetch = mockFetch().mockResolvedValueOnce(new Response('{}', { status: 429 }))
-      .mockResolvedValueOnce(new Response('{"messages":[{"id":"test-message"}]}'))
+      .mockResolvedValueOnce(new Response('{"messages":[{"id":"wamid.synthetic-test-message"}]}'))
     await expect(send()).resolves.toMatchObject({ ok: false, outcome: 'rejected' })
-    await expect(send()).resolves.toMatchObject({ ok: true, messageId: 'test-message', outcome: 'accepted_by_provider' })
+    await expect(send()).resolves.toMatchObject({ ok: true, messageId: 'wamid.synthetic-test-message', outcome: 'accepted_by_provider' })
     expect(fetch).toHaveBeenCalledTimes(2)
   })
 })
+

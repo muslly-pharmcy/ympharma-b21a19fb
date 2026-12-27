@@ -62,35 +62,25 @@ async function resolveEntities(
 
   if (error) throw new Error('CLINICAL_KNOWLEDGE_UNAVAILABLE')
 
-  const rows = (data ?? []) as EntityRow[]
-  const index = new Map<string, { entityId: string; label: string }>()
-  for (const row of rows) {
-    const label = row.name_ar || row.name_en || ''
-    for (const candidate of [row.name_ar, row.name_en]) {
-      if (!candidate) continue
-      index.set(normalizeName(candidate), { entityId: row.id, label })
+  return resolveExactDrugEntities((data ?? []) as EntityRow[], names)
+}
+
+/** Do not choose a first prefix match or overwrite an ambiguous normalized identity. */
+export function resolveExactDrugEntities(rows: EntityRow[], names:string[]): Map<string,{entityId:string;label:string}> {
+  const index = new Map<string,{entityId:string;label:string}|null>()
+  const resolved = new Map<string,{entityId:string;label:string}>()
+  for(const row of rows){
+    const label=row.name_ar||row.name_en||''
+    for(const candidate of [row.name_ar,row.name_en]){
+      if(!candidate)continue
+      const key=normalizeName(candidate)
+      if(!key)continue
+      const prior=index.get(key)
+      if(prior===null||(prior&&prior.entityId!==row.id)){index.set(key,null);continue}
+      index.set(key,{entityId:row.id,label})
     }
   }
-
-  for (const name of names) {
-    const key = normalizeName(name)
-    if (!key) continue
-    const direct = index.get(key)
-    if (direct) {
-      resolved.set(name, direct)
-      continue
-    }
-    // token-prefix fallback: "Amoxicillin 500mg" -> "amoxicillin"
-    const token = key.split(' ')[0]
-    if (!token || token.length < 4) continue
-    for (const [indexed, value] of index) {
-      if (indexed === token || indexed.startsWith(`${token} `)) {
-        resolved.set(name, value)
-        break
-      }
-    }
-  }
-
+  for(const name of names){const hit=index.get(normalizeName(name));if(hit)resolved.set(name,hit)}
   return resolved
 }
 
@@ -156,7 +146,7 @@ async function allergyCheck(input: ClinicalCheckInput): Promise<ClinicalWarning[
   for (const drug of input.drugs) {
     const name = normalizeName(drug.name)
     if (!name) continue
-    const hit = allergies.find((a) => name.includes(a) || a.includes(name))
+    const hit = allergies.find((a) => name === a)
     if (!hit) continue
     warnings.push({
       category: 'allergy',

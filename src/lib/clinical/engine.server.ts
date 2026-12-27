@@ -30,8 +30,9 @@ export async function runClinicalCheck(
 
   const warnings: ClinicalWarning[] = []
   for (const r of results) if (r.status === 'fulfilled') warnings.push(...r.value)
-  const incomplete = results.some((r) => r.status === 'rejected')
-  if (incomplete) warnings.push({
+  const adapterFailure = results.some((r) => r.status === 'rejected')
+  const incomplete = adapterFailure || provider.id === 'local-db' || provider.id === 'null'
+  if (adapterFailure || provider.id === 'local-db') warnings.push({
     category: 'interaction', severity: 'high', code: 'clinical-check-incomplete',
     message: 'تعذّر إكمال بعض الفحوص الدوائية. لا تعتبر غياب التحذيرات تأكيدًا للأمان؛ راجع الصيدلي.',
     source: provider.id,

@@ -134,13 +134,19 @@ describe('offline cache privacy', () => {
       addEventListener: (type: string, fn: Handler) => void (listeners[type] = fn),
     }
     const caches = { open: async () => cache, match: async () => undefined, keys: async () => [] }
-    const fetchStub = async () => ({ ok: true, type: 'basic', clone: () => ({}) })
+    const fetchStub = async (req: { url: string }) => {
+      const response = new Response('synthetic build asset', {
+        headers: { 'content-type': 'application/javascript', 'cache-control': 'public, max-age=31536000, immutable' },
+      })
+      Object.defineProperties(response, { type: { value: 'basic' }, url: { value: req.url } })
+      return response
+    }
     new Function('self', 'caches', 'fetch', read('public/sw.js'))(self, caches, fetchStub)
     return async (path: string, mode: string, destination: string, method = 'GET') => {
       let responded = false
       const pending: unknown[] = []
       listeners['fetch']!({
-        request: { url: 'https://muslly.com' + path, method, mode, destination },
+        request: { url: 'https://muslly.com' + path, method, mode, destination, headers: new Headers(), cache: 'default' },
         respondWith: (r) => { responded = true; pending.push(r) },
         waitUntil: (p) => pending.push(p),
       })

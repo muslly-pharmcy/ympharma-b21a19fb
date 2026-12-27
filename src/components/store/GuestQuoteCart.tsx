@@ -1,6 +1,7 @@
 import { Link } from '@tanstack/react-router'
 import { useQueries } from '@tanstack/react-query'
 import { ShoppingCart, Minus, Plus, Trash2 } from 'lucide-react'
+import { allowsDirectProductInquiryCart } from '@/lib/public-product-presentation'
 import { getProduct } from '@/lib/catalog.functions'
 import { changeGuestLine, clearGuestLines } from '@/lib/guest-cart-store'
 import { useGuestCart } from '@/lib/use-guest-cart'
@@ -21,7 +22,7 @@ export function GuestQuoteCart({ signedIn = false }: { signedIn?: boolean }) {
   const verified =
     list.length > 0 &&
     products.every(
-      (p) => p.isSuccess && p.data?.product?.requires_prescription === false,
+      (p) => p.isSuccess && allowsDirectProductInquiryCart(p.data?.product?.requires_prescription, p.data?.product?.id),
     )
   const contact = guestInquiryUrl(
     verified ? products.map((p) => p.data?.product?.name_ar) : [],
@@ -64,7 +65,7 @@ export function GuestQuoteCart({ signedIn = false }: { signedIn?: boolean }) {
               const product = state.data?.product
               const unavailable =
                 state.isSuccess &&
-                (!product || product.requires_prescription !== false)
+                (!product || !allowsDirectProductInquiryCart(product.requires_prescription, product.id))
               const name = product?.name_ar ?? 'صنف من الكتالوج'
               return (
                 <li key={productId} className="rounded-xl border p-3">

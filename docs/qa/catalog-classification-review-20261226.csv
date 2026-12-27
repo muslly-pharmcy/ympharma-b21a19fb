@@ -1,0 +1,4 @@
+product_id,public_name,source,stored_requires_prescription,classification,barcode,manufacturer,pack_identity,proposed_review,release_gate
+4ac06eba-50bf-4401-bbd0-237143487ce9,كريم مرطب لازاله الشعر - نير بعطر الدراق,iss-catalog-authorized-review,true,unverified,missing,missing,not confirmed,possible personal-care candidate only,pharmacist verify actual package barcode manufacturer size and category
+680b8321-e7f5-48da-9565-2d50ffb7dab8,دوف شامبو 400 ملي مرطب خفيف للشعر,iss-catalog-authorized-review,true,unverified,missing,missing,not confirmed,possible personal-care candidate only,pharmacist verify actual package barcode manufacturer size and category
+b74bbf2f-a6d7-4934-aa2b-b37cda45c5cb,سيرم كريستال مغذي ومرطب شعر,iss-catalog-authorized-review,true,unverified,missing,missing,not confirmed,possible personal-care candidate only,pharmacist verify actual package barcode manufacturer size and category

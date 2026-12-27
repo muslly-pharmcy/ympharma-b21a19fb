@@ -10,7 +10,8 @@ describe('inline source-bound product guide', () => {
     expect(guideAt).toBeGreaterThan(0)
     expect(priceAt).toBeGreaterThan(guideAt)
     expect(route.match(/<ProductAiGuide/g)).toHaveLength(1)
-    expect(route).toContain('product.active_ingredients.length > 0')
+    expect(route).toContain('canMatch={presentation.canMatch}')
+    expect(read('../src/lib/public-product-presentation.ts')).toContain('ingredients.every(nonempty)')
   })
 
   it('offers topics while continuing to block unsourced medical content', () => {
@@ -25,7 +26,7 @@ describe('inline source-bound product guide', () => {
   it('does not display empty topic buttons or fetch clinical content for a safety-review candidate', () => {
     const panel = read('../src/components/store/ProductAiGuide.tsx')
     const server = read('../src/lib/ai/gemini-product-descriptions.functions.ts')
-    expect(panel).toContain('data && !safetyReview &&')
+    expect(panel).toContain('data && canMatch && !safetyReview &&')
     expect(panel).toContain('enabled: canMatch && !safetyReview')
     expect(server).toContain('if (guideSafetyReview(productId)) return null')
   })
@@ -42,3 +43,4 @@ describe('inline source-bound product guide', () => {
     expect(guide).toContain('data.activeIngredient')
   })
 })
+

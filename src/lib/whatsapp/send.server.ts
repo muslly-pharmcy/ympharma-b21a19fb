@@ -12,8 +12,6 @@ import { normalizePhone } from '@/lib/auth/phone'
 
 const GRAPH_VERSION = 'v20.0'
 const TIMEOUT_MS = 12_000
-/** Public identifier (not a secret); env var wins when set. */
-const DEFAULT_PHONE_NUMBER_ID = '1261889173677539'
 
 export interface WhatsAppSendResult {
   ok: boolean
@@ -26,8 +24,8 @@ export interface WhatsAppSendResult {
 
 function config(): { token: string; phoneNumberId: string } | null {
   const token = process.env['WHATSAPP_ACCESS_TOKEN'] ?? ''
-  const phoneNumberId = process.env['WHATSAPP_PHONE_NUMBER_ID'] || DEFAULT_PHONE_NUMBER_ID
-  if (!token || !phoneNumberId) return null
+  const phoneNumberId = process.env['WHATSAPP_PHONE_NUMBER_ID'] ?? ''
+  if (!token || /\s/.test(token) || !/^[1-9]\d{5,24}$/.test(phoneNumberId)) return null
   return { token, phoneNumberId }
 }
 
@@ -40,8 +38,7 @@ export function toWhatsAppNumber(raw: string): string | null {
 
 function classify(status: number, body: unknown): { error: string; code: string } {
   const err = (body as { error?: { message?: string; code?: number; error_subcode?: number } })?.error
-  const code = String(err?.code ?? status)
-  const raw = err?.message ?? `HTTP ${status}`
+  const code = String(typeof err?.code === 'number' && Number.isSafeInteger(err.code) && err.code > 0 ? err.code : status)
   if (status === 401 || err?.code === 190) {
     return { error: 'رمز الوصول لواتساب غير صالح أو منتهي الصلاحية — يلزم تحديثه.', code }
   }
@@ -58,7 +55,7 @@ function classify(status: number, body: unknown): { error: string; code: string 
   if (status === 429 || err?.code === 130429) {
     return { error: 'تم تجاوز حد الإرسال المسموح به مؤقتاً — أعد المحاولة لاحقاً.', code }
   }
-  return { error: raw, code }
+  return { error: 'رفض مزود واتساب طلب الإرسال. راجع إعدادات الخدمة.', code }
 }
 
 async function post(body: Record<string, unknown>): Promise<WhatsAppSendResult> {
@@ -75,6 +72,7 @@ async function post(body: Record<string, unknown>): Promise<WhatsAppSendResult> 
   try {
     const res = await fetch(url, {
       method: 'POST',
+      redirect: 'error',
       headers: {
         Authorization: `Bearer ${cfg.token}`,
         'Content-Type': 'application/json',
@@ -84,11 +82,15 @@ async function post(body: Record<string, unknown>): Promise<WhatsAppSendResult> 
     })
     const json: unknown = await res.json().catch(() => null)
     if (res.ok) {
-      const id = (json as { messages?: Array<{ id?: unknown }> } | null)?.messages?.[0]?.id
-      if (typeof id !== 'string' || !id.trim()) return unknownOutcome()
+      const receipt = json as { messages?: Array<{ id?: unknown }>; error?: unknown } | null
+      const id = receipt?.messages?.[0]?.id
+      if (receipt?.error != null || !Array.isArray(receipt?.messages) || receipt.messages.length !== 1
+        || typeof id !== 'string' || !/^wamid\.[A-Za-z0-9+/=_-]{1,512}$/.test(id)) {
+        return unknownOutcome()
+      }
       return { ok: true, messageId: id, to: String(body['to'] ?? ''), outcome: 'accepted_by_provider' }
     }
-    if (res.status >= 500 || res.status === 408) {
+    if (res.status >= 500 || res.status === 408 || (res.status >= 300 && res.status < 400)) {
       console.error('[whatsapp:send] provider outcome unknown', { status: res.status })
       return unknownOutcome()
     }
@@ -196,36 +198,31 @@ export function buildOrderNotificationText(input: OrderNotificationInput): strin
   return lines.join('\n')
 }
 
-/** True when the Control Tower master switch for customer WhatsApp is on. */
+/** Automatic notifications are held until ownership, consent, tenant scope and durable dispatch receipts are verified. */
 export async function whatsappNotificationsEnabled(): Promise<boolean> {
-  try {
-    const { supabaseAdmin } = await import('@/integrations/supabase/client.server')
-    const { data } = await supabaseAdmin
-      .from('app_settings')
-      .select('value')
-      .eq('key', 'customer_whatsapp_enabled')
-      .maybeSingle()
-    return (data as { value?: unknown } | null)?.value === true
-  } catch {
-    return false
+  return false
+}
+
+/** Legacy callers may invoke this without blocking checkout, but cannot send arbitrary customer data. */
+export async function notifyOrderPlaced(
+  _phone: string,
+  _input: OrderNotificationInput,
+): Promise<WhatsAppSendResult> {
+  return {
+    ok: false,
+    error: 'إشعار الطلب التلقائي معلّق حتى التحقق من المستلم والموافقة.',
+    code: 'held_recipient_unverified',
   }
 }
 
-/**
- * Best-effort order notification. Never throws — a WhatsApp outage must never
- * fail a checkout.
- */
-export async function notifyOrderPlaced(
-  phone: string,
-  input: OrderNotificationInput,
-): Promise<WhatsAppSendResult> {
-  try {
-    if (!(await whatsappNotificationsEnabled())) {
-      return { ok: false, error: 'إشعارات واتساب معطّلة من الإدارة المركزية.', code: 'disabled' }
-    }
-    return await sendWhatsAppText(phone, buildOrderNotificationText(input))
-  } catch (e) {
-    console.error('[whatsapp:notifyOrderPlaced]', e instanceof Error ? e.message : e)
-    return { ok: false, error: 'تعذر إرسال إشعار واتساب.', code: 'unknown' }
+export function whatsappTransportStatus() {
+  const cfg = config()
+  return {
+    configured: cfg !== null,
+    phoneNumberId: cfg?.phoneNumberId ?? '',
+    wabaId: process.env['WHATSAPP_WABA_ID'] ?? '',
+    graphVersion: GRAPH_VERSION,
+    automatic: 'held_recipient_unverified' as const,
+    inbound: 'held_unscoped' as const,
   }
 }

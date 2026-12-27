@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 const read = (path: string) => readFileSync(new URL('../' + path, import.meta.url), 'utf8')
 
 describe('public storefront contract (static regression checks)', () => {
-  it('keeps the reviewed medicine guide visible when matching data is incomplete', () => {
+  it('keeps the information anchor visible and preserves reviewed-guide and safety branches', () => {
     const guide = read('src/components/store/ProductAiGuide.tsx')
     expect(guide).not.toMatch(/if\s*\([^\n]*!showReviewNotice[^\n]*\)\s*return null/)
     expect(guide).toContain('safetyReview ? (')
@@ -26,3 +26,4 @@ describe('public storefront contract (static regression checks)', () => {
     expect(shop).toContain('min-w-0')
   })
 })
+
