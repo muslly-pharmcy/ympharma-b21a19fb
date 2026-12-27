@@ -1,0 +1,43 @@
+# QA only. No push, main, fork, or manual-dispatch trigger.
+name: Budget v3 isolated native receipt review
+on:
+  pull_request:
+    branches:
+      - qa/agent-activation-hold-20261227
+    types: [opened, synchronize, reopened]
+    paths:
+      - 'docs/review/budget-v3/**'
+      - '.github/workflows/budget-v3-native-review.yml'
+permissions:
+  contents: read
+jobs:
+  synthetic-native:
+    if: >-
+      github.repository == 'muslly-pharmcy/ympharma-b21a19fb' &&
+      github.event.pull_request.base.repo.full_name == github.repository &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.base.ref == 'qa/agent-activation-hold-20261227' &&
+      github.event.pull_request.head.ref == 'qa/agent-controls-regression-20261227'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - name: Verify candidate checksums and guards
+        working-directory: docs/review/budget-v3
+        run: |
+          sha256sum -c SHA256SUMS.txt
+          python3 -m unittest -v test_native_guard.py
+      - name: Acquire isolated database image before test
+        shell: bash
+        run: |
+          config="$(mktemp -d)"
+          trap 'rmdir "$config" 2>/dev/null || true' EXIT
+          env -i PATH=/usr/bin:/bin:/usr/local/bin LANG=C.UTF-8 docker --config "$config" --host unix:///var/run/docker.sock pull postgres:17.6
+      - name: Run disposable network-none native multi-session fixture
+        working-directory: docs/review/budget-v3
+        env:
+          AIR_V3_NATIVE_REVIEW: isolated-docker
+        run: python3 native_review.py
