@@ -1,14 +1,33 @@
 // @vitest-environment jsdom
 import React from 'react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { EmergencyOrderModal } from '../src/components/store/EmergencyOrderModal'
-import { PHARMACY } from '../src/shared/branding'
 import { readFileSync } from 'node:fs'
 
+let EmergencyOrderModal: typeof import('../src/components/store/EmergencyOrderModal').EmergencyOrderModal
+let PHARMACY: typeof import('../src/shared/branding').PHARMACY
+const deniedFetch = vi.fn(async () => { throw new Error('Unexpected network in synthetic urgent-inquiry test') })
+const deniedOpen = vi.fn(() => { throw new Error('Unexpected external window in synthetic urgent-inquiry test') })
+
+beforeEach(async () => {
+  deniedFetch.mockClear()
+  deniedOpen.mockClear()
+  vi.stubGlobal('fetch', deniedFetch)
+  vi.spyOn(window, 'open').mockImplementation(deniedOpen)
+  // Load application modules under the deny-all boundary, not before it.
+  ;({ EmergencyOrderModal } = await import('../src/components/store/EmergencyOrderModal'))
+  ;({ PHARMACY } = await import('../src/shared/branding'))
+})
+
 afterEach(() => {
-  cleanup()
-  vi.restoreAllMocks()
+  try {
+    cleanup()
+    expect(deniedFetch).not.toHaveBeenCalled()
+    expect(deniedOpen).not.toHaveBeenCalled()
+  } finally {
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+  }
 })
 
 describe('urgent medicine inquiry guest boundary', () => {
@@ -38,8 +57,6 @@ describe('urgent medicine inquiry guest boundary', () => {
   })
 
   it('provides a generic draft and does not open or submit anything automatically', () => {
-    const open = vi.spyOn(window, 'open').mockReturnValue(null)
-    const fetch = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('unexpected network'))
     render(<EmergencyOrderModal open onClose={vi.fn()} />)
     const link = screen.getByRole('link', { name: 'فتح مسودة واتساب' }) as HTMLAnchorElement
     const url = new URL(link.href)
@@ -49,8 +66,8 @@ describe('urgent medicine inquiry guest boundary', () => {
     expect(link.target).toBe('_blank')
     expect(link.rel.split(/\s+/)).toEqual(expect.arrayContaining(['noopener', 'noreferrer']))
     expect(screen.getByRole('dialog').textContent).toContain('لن تُرسل الرسالة إلا إذا ضغطت إرسال داخل واتساب')
-    expect(open).not.toHaveBeenCalled()
-    expect(fetch).not.toHaveBeenCalled()
+    expect(deniedOpen).not.toHaveBeenCalled()
+    expect(deniedFetch).not.toHaveBeenCalled()
   })
 
   it('can dismiss or remain closed without initiating a handoff', () => {
