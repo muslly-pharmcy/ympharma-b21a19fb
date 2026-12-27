@@ -1,7 +1,30 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, describe, expect, it, vi } from 'vitest'
+
+// Set before importing the code under test. Any unexpected fetch is blocked
+// even if the application catches the error; teardown also fails the test.
+const outbound = vi.hoisted(() => {
+  const fetch = vi.fn(() => { throw new Error('SYNTHETIC_TEST_NETWORK_DENIED') })
+  vi.stubGlobal('fetch', fetch)
+  return { fetch }
+})
+afterEach(() => {
+  try { expect(outbound.fetch).not.toHaveBeenCalled() }
+  finally { outbound.fetch.mockClear() }
+})
+afterAll(() => {
+  try { expect(outbound.fetch).not.toHaveBeenCalled() }
+  finally { vi.unstubAllGlobals() }
+})
+it('enforces the synthetic network denial before transport', () => {
+  try {
+    expect(() => globalThis.fetch('https://example.invalid/blocked')).toThrow('SYNTHETIC_TEST_NETWORK_DENIED')
+    expect(outbound.fetch).toHaveBeenCalledTimes(1)
+  } finally { outbound.fetch.mockClear() }
+})
 import { submitBoundMedicalRequest, submitBoundMedicalRequestServer } from '../src/lib/medical-request-bound-intake.server'
 const backend = vi.hoisted(() => ({ rpc: vi.fn() }))
 vi.mock('@/integrations/supabase/client.server', () => ({ supabaseAdmin: backend }))
+vi.mock('@/lib/backend/admin.server', () => ({ supabaseAdmin: backend }))
 afterEach(() => { vi.unstubAllEnvs(); backend.rpc.mockReset() })
 const org='10000000-0000-4000-8000-000000000001'
 const requestId='30000000-0000-4000-8000-000000000001'
