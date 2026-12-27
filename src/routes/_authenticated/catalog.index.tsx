@@ -2,7 +2,7 @@ import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
 import { useDeferredValue, useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { listProducts, listCategories } from '@/lib/catalog.functions'
-import type { CatalogProduct } from '@/domain/catalog/schemas'
+import type { PublicCatalogProduct } from '@/domain/catalog/schemas'
 
 import { Pill, Search } from 'lucide-react'
 import { GuideReferenceReview } from '@/components/catalog/GuideReferenceReview'
@@ -77,7 +77,7 @@ function CatalogPage() {
   })
 
   const products = (data?.items ?? []) as Array<
-    CatalogProduct & {
+    PublicCatalogProduct & {
       primary_image_url?: string
       sbdma_official_price?: number | string | null
       manufacturer?: string | null

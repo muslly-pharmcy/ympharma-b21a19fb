@@ -278,15 +278,8 @@ function ProductDetailPage() {
               </div>
             )}
 
-            {product.description_ar && (
-              <div className="rounded-2xl bg-gray-50 p-4">
-                <h2 className="mb-2 text-sm font-semibold text-gray-900">الوصف</h2>
-                <p className="whitespace-pre-line text-sm leading-6 text-gray-700">
-                  {product.description_ar}
-                </p>
-              </div>
-            )}
-
+            {/* Raw catalog prose is not verified product guidance. The public
+                guide above is the only reviewed clinical evidence panel. */}
             <PharmacologyPanel
               displayName={product.name_ar ?? product.name_en ?? 'المنتج'}
             />

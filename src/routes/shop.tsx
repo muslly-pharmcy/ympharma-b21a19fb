@@ -10,7 +10,7 @@ import { PRODUCT_IMAGE_REFRESH_MS } from '@/lib/public-query-cache'
 import { ProductInquiryLink } from '@/components/store/ProductInquiryLink'
 import { ProductGuideLink } from '@/components/store/ProductGuideLink'
 import { arrangeShopSections } from '@/lib/shop-sections'
-import type { CatalogProduct } from '@/domain/catalog/schemas'
+import type { PublicCatalogProduct } from '@/domain/catalog/schemas'
 import {
   EmptyState as SharedEmptyState,
   ErrorState,
@@ -255,7 +255,7 @@ function SectionChip({
   )
 }
 
-function ProductCard({ product, sectionSlug }: { product: CatalogProduct; sectionSlug: string | null }) {
+function ProductCard({ product, sectionSlug }: { product: PublicCatalogProduct; sectionSlug: string | null }) {
   const needsPrescription = product.requires_prescription !== false
   return (
     <article className="group flex min-w-0 flex-col overflow-hidden rounded-2xl border border-gray-200 bg-white text-gray-900 shadow-sm dark:border-white/10 dark:bg-slate-900 dark:text-slate-100 transition hover:border-primary/40 hover:shadow-md">

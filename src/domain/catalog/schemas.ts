@@ -40,6 +40,39 @@ export const catalogProductSchema = z.object({
 })
 export type CatalogProduct = z.infer<typeof catalogProductSchema>
 
+// Structural identity DTO: JSON payload fields cannot carry arbitrary nested
+// objects into the public API. The existing ingredient readers recognize
+// strings and string arrays only; these are identity, not clinical guidance.
+export const catalogIdentitySchema = catalogProductSchema.pick({
+  id: true, category_id: true, name_ar: true, name_en: true,
+  generic_name: true, brand: true, manufacturer: true, barcode: true,
+  dosage_form: true, strength: true, status: true, is_public: true,
+  requires_prescription: true, created_at: true, updated_at: true,
+}).extend({
+  active_ingredients: z.union([z.string(), z.array(z.string())]).nullable(),
+  manufacturer_country: z.string().nullable(),
+  store_code: z.string().nullable(),
+  pack_unit: z.string().nullable(),
+  image_url: z.string().nullable(),
+  requires_prescription: z.boolean(),
+})
+export const publicCatalogProductSchema = catalogIdentitySchema.extend({
+  status: z.literal('approved'),
+  is_public: z.literal(true),
+})
+export type PublicCatalogProduct = z.infer<typeof publicCatalogProductSchema> & {
+  primary_image_url?: string
+}
+export const staffCatalogProductSchema = catalogIdentitySchema.extend({
+  organization_id: z.string().uuid().nullable(),
+  description_ar: z.string().nullable(),
+  description_en: z.string().nullable(),
+})
+export type StaffCatalogProduct = z.infer<typeof staffCatalogProductSchema>
+export const sharedStaffCatalogProductSchema = publicCatalogProductSchema.extend({
+  organization_id: z.string().uuid().nullable(),
+})
+
 export const catalogCategorySchema = z.object({
   id: z.string().uuid(),
   organization_id: z.string().uuid().nullable(),
@@ -88,7 +121,7 @@ export type ListProductsInput = z.infer<typeof listProductsInputSchema>
 
 export interface ListProductsResult {
   unavailable?: boolean
-  items: CatalogProduct[]
+  items: PublicCatalogProduct[]
   total: number
   page: number
   pageSize: number

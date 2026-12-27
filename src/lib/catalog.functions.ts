@@ -3,7 +3,12 @@ import { z } from 'zod'
 import {
   listProductsInputSchema,
   type CatalogCategory,
-  type CatalogProduct,
+  catalogBarcodeSchema,
+  publicCatalogProductSchema,
+  staffCatalogProductSchema,
+  sharedStaffCatalogProductSchema,
+  type StaffCatalogProduct,
+  type PublicCatalogProduct,
   type ListProductsResult,
 } from '@/domain/catalog/schemas'
 import { publicCatalogSearchTerms } from './public-catalog-search'
@@ -14,7 +19,7 @@ import { signCatalogMedia, type CatalogMediaReference } from './catalog-media-po
 // `catalog_products` has column-level SELECT grants for `anon`, so `select('*')`
 // fails with "permission denied for table catalog_products". Public reads must
 // project only the anon-readable columns.
-const PUBLIC_PRODUCT_COLUMNS = [
+const PUBLIC_PRODUCT_FIELDS = [
   'id',
   'category_id',
   'name_ar',
@@ -27,8 +32,6 @@ const PUBLIC_PRODUCT_COLUMNS = [
   'active_ingredients',
   'dosage_form',
   'strength',
-  'description_ar',
-  'description_en',
   'status',
   'is_public',
   'requires_prescription',
@@ -37,7 +40,25 @@ const PUBLIC_PRODUCT_COLUMNS = [
   'image_url',
   'created_at',
   'updated_at',
-].join(',')
+] as const
+
+const PUBLIC_PRODUCT_COLUMNS = PUBLIC_PRODUCT_FIELDS.join(',')
+const STAFF_PRODUCT_COLUMNS = `${PUBLIC_PRODUCT_COLUMNS},description_ar,description_en,organization_id`
+
+// Zod object projections strip unknown keys and reject non-scalar identity
+// fields and nested ingredient objects, even if a backend returns them.
+function publicProduct(row: unknown, requestedId?: string): PublicCatalogProduct | null {
+  const parsed = publicCatalogProductSchema.safeParse(row)
+  return parsed.success && (!requestedId || parsed.data.id === requestedId)
+    ? parsed.data : null
+}
+function productBarcodes(rows: unknown, productId: string) {
+  if (!Array.isArray(rows)) return []
+  return rows.flatMap((row) => {
+    const parsed = catalogBarcodeSchema.safeParse(row)
+    return parsed.success && parsed.data.product_id === productId ? [parsed.data] : []
+  })
+}
 
 const sel = (s: string): string => (s === '*' ? '*' : s)
 
@@ -78,7 +99,16 @@ export const listProducts = createServerFn({ method: 'GET' })
       console.error('[listProducts]', error)
       return { items: [], total: 0, page: data.page, pageSize: data.pageSize, unavailable: true }
     }
-    const items = (rows ?? []) as unknown as Array<CatalogProduct & { primary_image_url?: string }>
+    const items: PublicCatalogProduct[] = []
+    for (const row of rows ?? []) {
+      const product = publicProduct(row)
+      if (!product || (data.categoryId && product.category_id !== data.categoryId)) {
+        // A malformed page is not a verified empty catalog. Do not sign
+        // media or expose counts/rows from an inconsistent response.
+        return { items: [], total: 0, page: data.page, pageSize: data.pageSize, unavailable: true }
+      }
+      items.push(product)
+    }
 
     // Bulk-fetch primary image (or first media) per product and sign URLs.
     if (items.length > 0) {
@@ -112,7 +142,7 @@ export const listProducts = createServerFn({ method: 'GET' })
     }
 
     return {
-      items: items as unknown as CatalogProduct[],
+      items,
       total: count ?? 0,
       page: data.page,
       pageSize: data.pageSize,
@@ -165,10 +195,12 @@ export const getProduct = createServerFn({ method: 'GET' })
       .maybeSingle()
 
     if (error || !product) return null
+    const projected = publicProduct(product, data.id)
+    if (!projected) return null
 
     const { data: barcodes } = await supabase.from('catalog_barcodes')
       .select('id, product_id, barcode, symbology, is_primary').eq('product_id', data.id)
-    return { product: product as unknown as CatalogProduct, barcodes: barcodes ?? [] }
+    return { product: projected, barcodes: productBarcodes(barcodes, data.id) }
   })
 
 // Authenticated catalog detail can read its own drafts. Shared public products
@@ -180,17 +212,38 @@ export const getAdminProductDetail = createServerFn({ method: 'GET' })
     const { getActorFromSupabase, requirePermission, hasPermission } = await import('./session.server')
     const actor = await getActorFromSupabase(context.supabase, context.userId)
     requirePermission(actor, 'catalog.read')
-    const result = await context.supabase.from('catalog_products')
-      .select(`${PUBLIC_PRODUCT_COLUMNS},organization_id`).eq('id', data.id).maybeSingle()
-    if (result.error) throw new Error(result.error.message)
-    const product = result.data as unknown as (CatalogProduct & { organization_id: string | null }) | null
-    if (!product) return null
-    const ownOrg = product.organization_id === actor.organizationId
-    if (!ownOrg && !(product.is_public && product.status === 'approved')) return null
+    // Raw catalog prose belongs to an explicitly owned staff record. A
+    // public/shared product visible to another org is identity-only.
+    const owned = await context.supabase.from('catalog_products')
+      .select(STAFF_PRODUCT_COLUMNS).eq('id', data.id)
+      .eq('organization_id', actor.organizationId).maybeSingle()
+    if (owned.error) throw new Error(owned.error.message)
+    let product: StaffCatalogProduct
+    let ownOrg = false
+    if (owned.data) {
+      const parsed = staffCatalogProductSchema.safeParse(owned.data)
+      if (!parsed.success || parsed.data.id !== data.id ||
+          parsed.data.organization_id !== actor.organizationId) return null
+      product = parsed.data
+      ownOrg = true
+    } else {
+      const shared = await context.supabase.from('catalog_products')
+        .select(`${PUBLIC_PRODUCT_COLUMNS},organization_id`).eq('id', data.id)
+        .eq('is_public', true).eq('status', 'approved').maybeSingle()
+      if (shared.error) throw new Error(shared.error.message)
+      if (!shared.data) return null
+      const parsed = sharedStaffCatalogProductSchema.safeParse(shared.data)
+      if (!parsed.success || parsed.data.id !== data.id) return null
+      // Keep the staff DTO contract while withholding unreviewed copy from
+      // a public fallback, even if the response unexpectedly includes it.
+      product = {
+        ...parsed.data, description_ar: null, description_en: null,
+      }
+    }
     const { data: barcodes, error } = await context.supabase.from('catalog_barcodes')
       .select('id, product_id, barcode, symbology, is_primary').eq('product_id', data.id)
     if (error) throw new Error(error.message)
-    return { product, barcodes: barcodes ?? [], canManageImages: ownOrg && hasPermission(actor, 'catalog.write') }
+    return { product, barcodes: productBarcodes(barcodes, data.id), canManageImages: ownOrg && hasPermission(actor, 'catalog.write') }
   })
 
 export const listCategories = createServerFn({ method: 'GET' }).handler(
