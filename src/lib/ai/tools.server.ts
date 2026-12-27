@@ -290,8 +290,12 @@ const TOOLS: Record<string, ToolDefinition> = {
         if (branch) q = q.eq('id', branch)
         const result = await q.order('id').limit(101)
         if (result.error !== null || !Array.isArray(result.data) || !Number.isSafeInteger(result.count) || result.count !== result.data.length || result.data.length > 100) throw Error('Incomplete branch scope')
-        const ids = result.data.map((r) => r.id)
-        if (!ids.every(validId) || new Set(ids).size !== ids.length || (branch && (ids.length !== 1 || ids[0] !== branch))) throw Error('Invalid branch scope')
+        const ids: string[] = []
+        for (const row of result.data as unknown[]) {
+          if (!row || typeof row !== 'object' || !('id' in row) || !validId(row.id)) throw Error('Invalid branch scope')
+          ids.push(row.id)
+        }
+        if (new Set(ids).size !== ids.length || (branch && (ids.length !== 1 || ids[0] !== branch))) throw Error('Invalid branch scope')
         return ids.sort()
       }
       try {
