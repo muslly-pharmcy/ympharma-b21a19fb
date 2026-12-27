@@ -55,5 +55,8 @@ jobs:
           rows="$(docker exec intake-db psql -U postgres -Atc "select count(*) from public.medical_requests")"
           handler_rows="$(docker exec intake-db psql -U postgres -Atc "select count(*) from public.medical_requests where id='40d33b09-c987-4909-bad0-fc805f41f0aa'")"
           raw_rows="$(docker exec intake-db psql -U postgres -Atc "select count(*) from public.medical_requests where id='26f96e4a-506a-4e81-8a54-244bbdce409e'")"
-          [ "$test_status" = "0" ] && [ "$rows" = "2" ] && [ "$handler_rows" = "1" ] && [ "$raw_rows" = "1" ]
+          [ "$test_status" = "0" ]
+          [ "$rows" = "2" ]
+          [ "$handler_rows" = "1" ]
+          [ "$raw_rows" = "1" ]
           echo 'GUEST_INTAKE_HTTP_PASS: exactly one synthetic row per key after raw and handler duplicates, no guest read, no production connection' 
