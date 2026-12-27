@@ -6,29 +6,26 @@
 //   4. resolves prompt via Prompt Registry (approved-only)
 //   5. resolves model via Model Router (tier-based)
 //   6. builds tool-context via Tool Registry (with retries/timeouts)
-//   7. appends Memory Manager short+working context
+//   7. reusable memory remains quarantined until reviewed scope binding
 //   8. calls Lovable AI Gateway via generateText
-//   9. persists run to air_runs, evaluation to air_evaluations, memory to air_memory_layers,
-//      audit to air_kernel_calls
+//   9. persists run to air_runs, evaluation to air_evaluations, audit to air_kernel_calls
 // The result is model-agnostic, policy-driven, observable, and reversible.
 import { generateText } from 'ai'
 import { requireKernelWriteReceipt } from './kernel-write-receipt'
-import { agentSkillDirective } from './agent-skill-catalog'
+import { agentSkill, agentSkillDirective } from './agent-skill-catalog'
 import type { Actor } from '../../session.server'
 import { createLovableAiGatewayProvider } from '../gateway.server'
 import { getTool, listTools } from '../tools.server'
-import { loadApprovedPrompt } from './prompt-registry.server'
+import { loadApprovedPrompt, PromptRegistryError, type RegisteredPrompt } from './prompt-registry.server'
 import { routeModel, type ModelTier } from './model-router'
 import { getToolMeta, runToolWithPolicy, validateToolInput } from './tool-registry.server'
 import { CapabilityLookupError, loadCapabilities, requireCapability } from './capability-registry.server'
 import { preflight } from './safety-layer.server'
 import { checkBudgets, settleBudgets } from './budget-engine.server'
 import { recordEvaluation } from './evaluation-engine.server'
-import { buildContextBlock, remember } from './memory-manager.server'
 import type { KernelCall } from './types'
 import { classifyIntent, type IntentDecision } from './intent-router'
-import { loadClientRecord, renderClientRecordBlock, rememberForClient, type ClientRecord } from './ego-memory.server'
-import { extractDrugMentions, groundClinically } from './clinical-rag.server'
+import type { ClinicalGrounding } from './clinical-rag.server'
 import { minimumClinicalRisk, runVolition, renderVolitionDirective, type VolitionTrace } from './volition.server'
 import { requestApproval, requiresApproval as hitlRequiresApproval, type HitlRisk } from './hitl.server'
 
@@ -119,9 +116,6 @@ function emergencyResponse(reason: string, t0: number): KernelDispatchResult {
 }
 
 export async function dispatch(actor: Actor, req: KernelDispatchInput): Promise<KernelDispatchResult> {
-  const apiKey = process.env.LOVABLE_API_KEY
-  if (!apiKey) throw new Error('Missing LOVABLE_API_KEY')
-
   const t0 = Date.now()
   const call: KernelCall = {
     fromAgent: req.fromAgent ?? null,
@@ -129,6 +123,23 @@ export async function dispatch(actor: Actor, req: KernelDispatchInput): Promise<
     purpose: 'invoke',
     context: { tier: req.tier ?? 'balanced' },
   }
+
+  // The external dispatcher cannot establish reviewed patient assignment,
+  // local source binding or provider consent. A supplied value (including an
+  // empty/malformed ID) is patient-linked, never inferred or ignored.
+  if (req.clientId !== undefined && req.clientId !== null) {
+    try {
+      await auditKernelCall(actor, call, false, {
+        policyKey: 'patient_external_generation_blocked',
+        deniedReason: 'Patient-linked external generation unavailable',
+      })
+    } catch {
+      console.warn('[Kernel] patient handoff audit not confirmed')
+    }
+    throw new Error('استشر الصيدلي المخوّل عبر المسار السريري المحلي المعتمد.')
+  }
+  const apiKey = process.env.LOVABLE_API_KEY
+  if (!apiKey) throw new Error('Missing LOVABLE_API_KEY')
 
   // 1. Load agent + capabilities (Survival Mode: infrastructure failure → safe fallback,
   //    but preserve throw semantics for business errors like "agent not found").
@@ -174,8 +185,23 @@ export async function dispatch(actor: Actor, req: KernelDispatchInput): Promise<
     throw new Error(budget.deniedReason ?? 'budget exhausted')
   }
 
-  // 4. Prompt registry (approved-only) — fallback: air_prompts row via direct read if legacy prompt has no status column.
-  const prompt = await loadApprovedPrompt(agent.prompt_key)
+  // 4. Exact approved and reviewed prompt. Never fall back to a legacy row.
+  // Reject the request before intent/model routing, tools, clinical data or
+  // memory. A synthetic successful run would be misleading to legacy callers.
+  let prompt: RegisteredPrompt
+  try {
+    prompt = await loadApprovedPrompt(agent.prompt_key)
+  } catch (error) {
+    if (error instanceof PromptRegistryError) {
+      try {
+        await auditKernelCall(actor, call, false, { policyKey: 'prompt_registry_required', deniedReason: error.code })
+      } catch {
+        // Audit failure does not authorize dispatch or conceal the denial.
+        console.warn('[Kernel] prompt denial audit was not confirmed')
+      }
+    }
+    throw error
+  }
 
   // 5. Intent Router (v3.0) → tier, then Model Router → concrete model.
   const intent = classifyIntent(safety.redactedInput ?? req.input, { hasImage: req.hasImage })
@@ -187,29 +213,23 @@ export async function dispatch(actor: Actor, req: KernelDispatchInput): Promise<
     prefer: tier === 'vision' ? undefined : agent.model ?? undefined,
   })
 
-  // Resolve clinical evidence before running tools, invoking a model, or writing memory.
-  let clientRecord: ClientRecord | null = null
-  if (req.clientId) {
-    try {
-      clientRecord = await loadClientRecord(actor.organizationId, req.clientId)
-    } catch (err) {
-      console.warn('[Kernel] ego-memory unavailable:', (err as Error).message)
-    }
+  // No verified clinical source binding exists for this dispatcher.
+  // Do not load records or invoke the clinical provider even on clinical
+  // keywords; require a licensed clinician instead of guessing evidence.
+  const grounding: ClinicalGrounding = {
+    ran: false, providerId: null, warnings: [], highestSeverity: null,
+    confidence: 'unverified', block: '',
   }
-  const egoBlock = clientRecord ? renderClientRecordBlock(clientRecord) : ''
-
-  // 7b. Clinical RAG grounding — evidence before generation, never after.
-  const grounding = intent.clinicalRisk
-    ? await groundClinically({
-        record: clientRecord,
-        drugNames: extractDrugMentions(safety.redactedInput ?? req.input, clientRecord),
-      })
-    : { ran: false, providerId: null, warnings: [], highestSeverity: null, confidence: 'unverified' as const, block: '' }
-
-
-  if (intent.clinicalRisk && (!grounding.ran || grounding.confidence !== 'verified' || !grounding.providerId || !grounding.warnings.some((warning) => typeof warning.source === 'string' && warning.source.trim().length > 0))) {
-    const reason = 'لا يتوفر دليل دوائي موثوق ومطابق لهذه المسألة. راجع النشرة المعتمدة أو الصيدلي؛ لا يمكن توليد توصية علاجية غير موثقة.'
-    await auditKernelCall(actor, call, false, { policyKey: 'clinical_evidence_required', deniedReason: 'Missing verified clinical evidence' })
+  // Use the existing reviewed skill profile, not a brittle alias list.
+  // Clinical profiles must not route a bare brand to generic operations.
+  const medicalProfile = agentSkill(agent.key)?.id === 'verified-medication-reference'
+  if (intent.clinicalRisk || medicalProfile) {
+    const reason = 'لا يتوفر دليل دوائي موثوق ومطابق لهذه المسألة. استشر الصيدلي المخوّل عبر المسار السريري المحلي المعتمد.'
+    try {
+      await auditKernelCall(actor, call, false, { policyKey: 'clinical_evidence_required', deniedReason: 'Missing verified clinical source binding' })
+    } catch {
+      console.warn('[Kernel] clinical handoff audit not confirmed')
+    }
     throw new Error(reason)
   }
 
@@ -243,12 +263,9 @@ export async function dispatch(actor: Actor, req: KernelDispatchInput): Promise<
     }
   }
 
-  // 7. Memory context — agent memory + Ego Memory client record.
-  const memBlock = caps.can_learn ? await buildContextBlock(actor.organizationId, agent.key) : ''
-
-  const contextBlock = [memBlock, egoBlock, grounding.block, toolChunks.join('\n\n')]
-    .filter(Boolean)
-    .join('\n\n')
+  // No legacy org/agent or patient history in model context. Only the
+  // existing independently governed tool context remains.
+  const contextBlock = toolChunks.join('\n\n')
 
   // 7c. Volition loop — Thought → Plan → Critique before Execution (deep/vision only).
   const volition: VolitionTrace | null =
@@ -348,8 +365,9 @@ export async function dispatch(actor: Actor, req: KernelDispatchInput): Promise<
     const totalTokens = usage?.totalTokens ?? null
     const costCents = totalTokens ? Math.ceil((totalTokens / 1_000_000) * routed.estimatedCostPerMTokenCents) : 0
 
-    // Exclude raw inputs and clinical exchanges from reusable learning memory.
-    const learningInput = !intent.clinicalRisk ? safety.redactedInput : undefined
+    // Never persist raw Q/A feedback into reusable agent or client memory.
+    // A nonclinical classifier or can_learn alone cannot establish consent,
+    // actor/tenant isolation, provenance, or independent review.
 
     // 9. Run existing settlement work before recording durable success.
     await Promise.all([
@@ -364,25 +382,6 @@ export async function dispatch(actor: Actor, req: KernelDispatchInput): Promise<
       auditKernelCall(actor, call, true, {
         decision: { model: routed.model, tools: toolsUsed, tier, intent: intent.intent, risk: riskLevel },
       }),
-      caps.can_learn && learningInput
-        ? remember({
-            organizationId: actor.organizationId,
-            agentKey: agent.key,
-            layer: 'short',
-            content: `Q: ${learningInput.slice(0, 200)} | A: ${output.slice(0, 200)}`,
-            importance: 0.6,
-          })
-        : Promise.resolve(),
-      caps.can_learn && clientRecord && learningInput
-        ? rememberForClient({
-            organizationId: actor.organizationId,
-            clientId: clientRecord.clientId,
-            agentKey: agent.key,
-            content: `[${intent.intent}] ${learningInput.slice(0, 160)} → ${output.slice(0, 200)}`,
-            importance: intent.clinicalRisk ? 0.85 : 0.6,
-            layer: 'long',
-          })
-        : Promise.resolve(),
     ])
 
     const successReceipt = await sb.from('air_runs').update({

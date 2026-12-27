@@ -5,10 +5,10 @@ import { useId, useRef, useState, useSyncExternalStore } from 'react'
 import { agentSkill, proposeSkillRevision, proposalAfterConsecutiveFailures } from '@/lib/ai/runtime/agent-skill-catalog'
 import { createProjectSkillDraft, skillAreas, skillReasons, type ProjectSkillDraft } from '@/lib/ai/runtime/project-skill-creator'
 import { projectSkillSignalInbox } from '@/lib/ai/runtime/project-skill-signals'
-import { specialistReadiness } from '@/lib/ai/runtime/specialist-readiness'
+import { inspectSpecialistRegistry, specialistReadiness } from '@/lib/ai/runtime/specialist-readiness'
 import { explicitGuideProductId } from '@/lib/ai/explicit-guide-product-id'
 import { ProductAiGuide } from '@/components/store/ProductAiGuide'
-import { invokeAgent, listAgents, listRuns } from '@/lib/ai.functions'
+import { invokeAgent, listAgents, listAvailableToolsFn, listRuns } from '@/lib/ai.functions'
 
 export const Route = createFileRoute('/_authenticated/ai-runtime')({
   component: AiRuntimePage,
@@ -19,19 +19,16 @@ export const Route = createFileRoute('/_authenticated/ai-runtime')({
   notFoundComponent: () => <div className="p-6">غير موجود</div>,
 })
 
-const specialistTrial: Record<string, string> = {
-  pharmacy_assistant: 'ابحث عن بروفينال ٤٠٠',
-  inventory_analyst: 'اعرض الأصناف منخفضة الرصيد والقريبة من انتهاء الصلاحية ضمن النطاق المصرح. اذكر الفرع ومصدر الرصيد ووقت القياس إن كانت مثبتة، ولا تنشئ أي طلب شراء.',
-  executive_assistant: 'اعرض ملخص التشغيل المتاح. حدّد الفترة ومصدر كل مؤشر، واذكر البيانات الناقصة بوضوح بدل عرضها كصفر.',
-}
-
 function AiRuntimePage() {
   const router = useRouter()
   const agentsQ = useQuery({ queryKey: ['air', 'agents'], queryFn: () => listAgents() })
+  const toolsQ = useQuery({ queryKey: ['air', 'available-tools'], queryFn: () => listAvailableToolsFn(), enabled: agentsQ.isSuccess })
   const runsQ = useQuery({ queryKey: ['air', 'runs'], queryFn: () => listRuns({ data: { limit: 25 } }) })
   const invoke = useServerFn(invokeAgent)
 
-  const agents = agentsQ.data ?? []
+  const registry = inspectSpecialistRegistry(agentsQ.data)
+  const agents = registry.agents
+  const roles = specialistReadiness(agentsQ.data, toolsQ.isSuccess ? toolsQ.data : null)
   const runs = runsQ.data ?? []
   const [selected, setSelected] = useState<string>('')
   const [input, setInput] = useState('')
@@ -45,9 +42,14 @@ function AiRuntimePage() {
   const currentKey = agents.some((agent) => agent.key === selected) ? selected : (agents[0]?.key ?? '')
   const current = agents.find((a) => a.key === currentKey)
   const usesProductSearch = current?.allowed_tools.includes('search_products')
+  const currentRole = roles.find((role) => role.key === currentKey)
+  // Metadata is not authorization. Until trusted, scope-bound execution receipts
+  // are available, this review console deliberately cannot invoke a live specialist.
+  const executionQualified = Boolean(currentRole?.productionReady)
 
   const mut = useMutation({
     mutationFn: async () => {
+      if (!executionQualified) throw new Error('التشغيل الحي غير معتمد من لوحة المراجعة. راجع بوابات النطاق والصلاحية والأدلة.')
       const toolInputs: Record<string, Record<string, unknown>> = {}
       const query = productQuery.trim()
       // A dedicated name search has precedence over the natural-language shortcut.
@@ -100,39 +102,66 @@ function AiRuntimePage() {
       {agentsQ.isError && <p className="text-red-400">فشل التحميل: {(agentsQ.error as Error).message}</p>}
 
       {agentsQ.isSuccess && (
-        <section aria-label="جاهزية الوكلاء المتخصصين" className="grid gap-3 md:grid-cols-2">
-          {specialistReadiness(agents).map((role) => (
-            <article key={role.key} className="space-y-2 rounded-xl border border-white/10 p-4 text-sm">
-              <h2 className="font-semibold">{role.name}</h2>
-              <p>{role.registered ? 'مسجّل؛ التشغيل الحي غير مُثبت' : 'تصميم فقط؛ غير مسجّل'}</p>
-              <p>المصدر المطلوب: {role.source}</p>
-              <p>المهارات: {role.skills.join('، ')}</p>
-              {role.missingTools.length > 0 && <p>أدوات غير ظاهرة في السجل: {role.missingTools.join('، ')}</p>}
-              <p className="text-slate-300">{role.openGate}</p>
-              {role.key !== 'customer_agent' && role.registered && role.missingTools.length === 0 && (
-                <a href="#agent-run" className="inline-flex min-h-11 items-center rounded-lg border border-emerald-400/35 px-3 text-emerald-200"
-                  aria-disabled={mut.isPending}
-                  onClick={(event) => {
-                    if (mut.isPending) { event.preventDefault(); return }
-                    selectAgent(role.key, specialistTrial[role.key])
-                  }}>
-                  جهّز تجربة لهذا الوكيل
-                </a>
-              )}
-              {role.key === 'customer_agent' && (
-                <Link to="/request" className="inline-flex min-h-11 items-center rounded-lg border border-white/20 px-3 text-slate-100">
-                  افتح نموذج التواصل مع فريق الصيدلية
-                </Link>
-              )}
-            </article>
-          ))}
+        <section aria-label="جاهزية الوكلاء المتخصصين" className="space-y-4">
+          <div className="rounded-xl border border-amber-300/40 bg-amber-500/10 p-4 text-sm">
+            <h2 className="font-semibold">عقود المراجعة لأربعة أدوار متخصصة</h2>
+            <p>حالة التسجيل ليست صلاحية تنفيذ. لا يمنح هذا القسم أي صلاحية ولا يثبت تشغيلًا حيًا أو اكتمال المعرفة. الموافقة والنطاق الفعلي يحتاجان دليلًا مستقلًا.</p>
+            {!registry.valid && <p role="alert">سجل التسجيلات غير صالح أو متعارض؛ توقف العرض التنفيذي حتى تصحيحه.</p>}
+            {registry.valid && <p>التسجيلات الصحيحة: {agents.length}؛ العقود المعرّفة هنا: {roles.length}؛ التشغيل الحي المثبت: 0.</p>}
+            {toolsQ.isPending && <p role="status">جارٍ التحقق من سجل الأدوات المعلنة…</p>}
+            {toolsQ.isError && <p role="alert">تعذّر قراءة سجل الأدوات؛ لا يعني ذلك عدم وجود الأدوات أو اعتمادها.</p>}
+          </div>
+          <div className="grid gap-3 md:grid-cols-2">
+            {roles.map((role) => (
+              <article key={role.key} className="space-y-3 rounded-xl border border-white/10 p-4 text-sm">
+                <h3 className="font-semibold">{role.name}</h3>
+                <dl className="grid gap-1">
+                  <div><dt className="inline font-semibold">حالة التسجيل: </dt><dd className="inline">{role.status === 'registry_invalid' ? 'السجل متعارض' : role.registered ? 'مسجّل نشط؛ غير مُثبت تشغيليًا' : 'تصميم فقط؛ لا تسجيل مثبت'}</dd></div>
+                  <div><dt className="inline font-semibold">اختبارات الدور: </dt><dd className="inline">{role.sourceTested ? 'مثبتة' : 'دليل الاختبار الخاص بالدور غير متاح'}</dd></div>
+                  <div><dt className="inline font-semibold">التشغيل الحي: </dt><dd className="inline">{role.runtimeVerified ? 'مثبت' : 'غير مُثبت'}</dd></div>
+                </dl>
+                <p>المصدر المطلوب: {role.source}</p>
+                <ul className="list-disc space-y-1 ps-5">{role.sourceRequirements.map((item) => <li key={item}>{item}</li>)}</ul>
+                <p>المهارات: {role.skills.join('، ')}</p>
+                <p>الإحالة: {role.handoff}</p>
+                <p className="text-amber-200">حدود الدور: {role.forbidden}</p>
+                {role.missingTools.length > 0 && <p>أدوات مطلوبة غير معلنة: {role.missingTools.join('، ')}</p>}
+                {role.unexpectedTools.length > 0 && <p>أدوات خارج العقد: {role.unexpectedTools.join('، ')}</p>}
+                {role.unknownTools.length > 0 && <p>أدوات غير معروفة في السجل: {role.unknownTools.join('، ')}</p>}
+                <ul className="space-y-1" aria-label="بوابات إثبات الدور">
+                  {role.gates.map((gate) => (
+                    <li key={gate.id} className="rounded bg-white/5 p-2">
+                      <span className="font-medium">{gate.label}: {gate.status === 'pass' ? 'تطابق وصفي فقط' : gate.status === 'blocked' ? 'محجوب' : 'غير مُثبت'}</span>
+                      <p className="text-xs text-slate-300">{gate.requirement}</p>
+                    </li>
+                  ))}
+                </ul>
+                <details>
+                  <summary className="cursor-pointer font-semibold">معايير الاختبار المطلوبة</summary>
+                  <ul className="mt-2 list-disc space-y-1 ps-5">{role.acceptance.map((item) => <li key={item}>{item}</li>)}</ul>
+                </details>
+                <p className="text-slate-300">{role.openGate}</p>
+                {role.registered && (
+                  <button type="button" className="min-h-11 rounded-lg border border-white/20 px-3" disabled={mut.isPending}
+                    onClick={() => selectAgent(role.key)}>راجع ملف المهارة دون تشغيل</button>
+                )}
+                {role.key === 'customer_agent' && (
+                  <Link to="/request" className="inline-flex min-h-11 items-center rounded-lg border border-white/20 px-3 text-slate-100">
+                    افتح نموذج التواصل مع فريق الصيدلية
+                  </Link>
+                )}
+              </article>
+            ))}
+          </div>
         </section>
       )}
       {agentsQ.isSuccess && <ProjectSkillCreator draft={projectDraft} onDraft={setProjectDraft} />}
 
       <section className="grid lg:grid-cols-2 gap-6">
         <div id="agent-run" className="scroll-mt-24 rounded-2xl bg-white/5 backdrop-blur border border-white/10 p-5 space-y-4">
-          <h2 className="text-lg font-semibold">تشغيل وكيل</h2>
+          <h2 className="text-lg font-semibold">مراجعة ملف الوكيل</h2>
+          <p role="status" className="text-sm text-amber-200">التشغيل من هذه اللوحة محجوب حتى توافر دليل صلاحية ونطاق وموافقة موثوق. لا تتغير صلاحيات الخادم.</p>
+          {current && !currentRole && <p role="alert" className="text-sm text-amber-200">هذا التسجيل لا يرتبط بعقد متخصص مراجع في هذه اللوحة.</p>}
 
           <label className="block space-y-2">
             <span className="text-sm text-slate-300">الوكيل</span>
@@ -214,10 +243,10 @@ function AiRuntimePage() {
 
           <button
             onClick={() => mut.mutate()}
-            disabled={!current || !input.trim() || mut.isPending}
+            disabled={!executionQualified || !current || !input.trim() || mut.isPending}
             className="w-full rounded-lg bg-emerald-500 hover:bg-emerald-400 disabled:opacity-40 text-slate-950 font-semibold py-2.5 transition"
           >
-            {mut.isPending ? 'جارٍ التشغيل...' : 'تشغيل الوكيل'}
+            {mut.isPending ? 'جارٍ التشغيل...' : executionQualified ? 'تشغيل الوكيل' : 'التشغيل الحي غير معتمد'}
           </button>
 
           {mut.isError && (
