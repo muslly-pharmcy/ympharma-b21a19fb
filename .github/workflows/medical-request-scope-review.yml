@@ -1,0 +1,40 @@
+name: Medical request scope review (synthetic PostgreSQL)
+on:
+  pull_request:
+    paths:
+      - 'docs/review/medical-request-staff-scope/**'
+      - '.github/workflows/medical-request-scope-review.yml'
+permissions:
+  contents: read
+jobs:
+  isolated:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: synthetic-ci-only
+          POSTGRES_DB: request_scope_fixture
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run review-only migration against disposable synthetic fixture
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: ${{ job.services.postgres.ports[5432] }}
+          PGUSER: postgres
+          PGPASSWORD: synthetic-ci-only
+          PGDATABASE: request_scope_fixture
+        run: |
+          set -euo pipefail
+          root=docs/review/medical-request-staff-scope
+          psql -X -v ON_ERROR_STOP=1 -f "$root/staff-scope.fixture.sql"
+          psql -X -v ON_ERROR_STOP=1 -f "$root/medical-request-staff-scope.review.sql"
+          psql -X -v ON_ERROR_STOP=1 -f "$root/staff-scope.assertions.sql" 2>&1 | tee scope-proof.log
+          test "$(grep -c 'NOTICE:.*PASS ' scope-proof.log)" -eq 18
