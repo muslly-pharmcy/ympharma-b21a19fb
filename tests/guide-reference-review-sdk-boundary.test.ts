@@ -1,19 +1,25 @@
-import { createClient } from '@supabase/supabase-js'
+import { createClient, type SupabaseClient } from '@supabase/supabase-js'
+import type { Database } from '../src/integrations/supabase/types'
 import { beforeEach,afterEach,describe,expect,it,vi } from 'vitest'
 import { readGuideReferenceReview, readGuideReferenceSummary, readGuideReferenceScope } from '../src/lib/guide-reference-review.functions'
 
+type FixtureContext={supabase:SupabaseClient<Database>;userId:string}
+type FixtureRequest={data?:unknown;context:FixtureContext}
+type FixtureHandler=(args:FixtureRequest)=>unknown
+type FixtureMiddleware=(args:{context:FixtureContext;next:()=>unknown})=>unknown
+type FixtureServerFunction=(...args:never[])=>Promise<unknown>
 const { headers }=vi.hoisted(()=>({headers:vi.fn()}))
 // Execute actual validators/handlers and the actual Supabase SDK against a synthetic
 // fetch transport. Only the TanStack request binding/auth middleware is substituted.
 vi.mock('@tanstack/react-start',()=>({
   createMiddleware:()=>({server:(fn:unknown)=>fn}),
   createServerFn:()=> {
-    const middleware:Array<(args:any)=>unknown>=[]
+    const middleware:FixtureMiddleware[]=[]
     let validator=(value:unknown)=>value
     const builder={
-      middleware:(chain:Array<(args:any)=>unknown>)=>{middleware.push(...chain);return builder},
+      middleware:(chain:FixtureMiddleware[])=>{middleware.push(...chain);return builder},
       validator:(fn:(value:unknown)=>unknown)=>{validator=fn;return builder},
-      handler:(handler:(args:any)=>unknown)=>async({data,context}:any)=>{
+      handler:(handler:FixtureHandler)=>async({data,context}:FixtureRequest)=>{
         const parsed=validator(data)
         const run=(i:number):unknown =>i===middleware.length?handler({data:parsed,context}):middleware[i]!({context,next:()=>run(i+1)})
         return run(0)
@@ -23,7 +29,7 @@ vi.mock('@tanstack/react-start',()=>({
   },
 }))
 vi.mock('@tanstack/react-start/server',()=>({getRequest:()=>undefined,getRequestHeader:()=>undefined,setResponseHeader:headers,setResponseHeaders:headers}))
-vi.mock('@/integrations/supabase/auth-middleware',()=>({requireSupabaseAuth:({next}:any)=>next()}))
+vi.mock('@/integrations/supabase/auth-middleware',()=>({requireSupabaseAuth:({next}:{next:()=>unknown})=>next()}))
 vi.mock('@/lib/supabase-user.server',()=>({createCallerSupabaseClient:()=>{throw new Error('No external auth client permitted')}}))
 
 const counters={total:4,invalid_name:1,new_reference_only:2,review_name_or_conflicting_fields:1,exact_reference_fields_review:0,available_reference:2,missing_or_nonpositive:1,conflict:1,verified_identity:0,auto_publish:0}
@@ -77,9 +83,12 @@ function wire(overrides:Partial<Options>={}) {
     }
     throw new Error('Unexpected synthetic endpoint '+url.pathname)
   }
-  const supabase=createClient('https://synthetic.invalid','synthetic-only',{auth:{persistSession:false,autoRefreshToken:false},global:{fetch:fixtureFetch}})
+  const supabase=createClient<Database>('https://synthetic.invalid','synthetic-only',{auth:{persistSession:false,autoRefreshToken:false},global:{fetch:fixtureFetch}})
   const context={supabase,userId}
-  const call=(fn:unknown,data?:unknown)=>(fn as (args:any)=>Promise<any>)({data,context})
+  // Only this synthetic adapter supplies middleware context directly. Keep each
+  // actual server function's inferred response type in the fixture.
+  const call=<F extends FixtureServerFunction>(fn:F,data?:unknown):ReturnType<F>=>
+    (fn as unknown as (args:FixtureRequest)=>ReturnType<F>)({data,context})
   return {opt,observed,context,call}
 }
 describe('guide review real SDK synthetic wire boundary',()=>{

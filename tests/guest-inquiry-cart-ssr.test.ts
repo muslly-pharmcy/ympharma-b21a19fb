@@ -1,5 +1,5 @@
 import { describe,it,expect,vi } from 'vitest'
-import { createElement } from 'react'
+import { createElement, type ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { GuestQuoteCart } from '../src/components/store/GuestQuoteCart'
 import { buildGuestInquiryText } from '../src/lib/guest-inquiry'
@@ -7,10 +7,10 @@ import { PHARMACY_WHATSAPP_NUMBERS } from '../src/lib/whatsapp/order-message'
 
 const state=vi.hoisted(()=>({
   rows:[{productId:'synthetic-a',quantity:7},{productId:'synthetic-b',quantity:9}],
-  results:[] as Array<any>,
+  results:[] as Array<ReturnType<typeof row>>,
 }))
 vi.mock('@tanstack/react-query',()=>({useQueries:()=>state.results}))
-vi.mock('@tanstack/react-router',()=>({Link:({children}:any)=>children}))
+vi.mock('@tanstack/react-router',()=>({Link:({children}:{children:ReactNode})=>children}))
 vi.mock('@/lib/catalog.functions',()=>({getProduct:()=>{throw Error('No external product reads permitted')}}))
 vi.mock('@/lib/guest-cart-store',()=>({changeGuestLine:()=>{throw Error('No cart mutation permitted')},clearGuestLines:()=>{throw Error('No cart mutation permitted')}}))
 vi.mock('@/lib/use-guest-cart',()=>({useGuestCart:()=>state.rows}))
