@@ -191,3 +191,34 @@ test('a product inquiry opens the pharmacy chat directly and offers direct conta
   await expect(page).toHaveURL(/\/contact#contact-options$/)
   await expect(page.getByRole('region', { name: 'خيارات التواصل مع الصيدلية' })).toBeVisible()
 })
+
+test('quick-menu trigger waits for hydration on a freshly navigated tools page', async ({ page, baseURL }) => {
+  const localOrigin = new URL(baseURL!).origin
+  let releaseScripts!: () => void
+  const scriptsReady = new Promise<void>((resolve) => { releaseScripts = resolve })
+  await page.route('**/*', async (route) => {
+    const url = new URL(route.request().url())
+    if (url.origin !== localOrigin) return route.abort()
+    if (route.request().resourceType() === 'script') await scriptsReady
+    await route.continue()
+  })
+  try {
+    // Commit the full document but deliberately hold the client modules.
+    await page.goto('/tools', { waitUntil: 'commit' })
+    const trigger = page.getByRole('button', { name: 'فتح قائمة الخدمات السريعة' })
+    await expect(trigger).toBeVisible()
+    await expect(page.locator('html')).not.toHaveAttribute('data-hydrated', 'true')
+    await expect(trigger).toBeDisabled()
+    await expect(trigger).toHaveAttribute('aria-expanded', 'false')
+    releaseScripts()
+    await expect(trigger).toBeEnabled()
+    await trigger.focus()
+    await page.keyboard.press('Enter')
+    const request = page.getByRole('group', { name: 'روابط الخدمات السريعة' }).getByRole('link', { name: 'طلب دواء أو استشارة', exact: true })
+    await expect(request).toBeVisible()
+    await request.click()
+    await expect(page).toHaveURL(/\/request$/)
+  } finally {
+    releaseScripts()
+  }
+})
