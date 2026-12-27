@@ -5,18 +5,31 @@ export const summaryKeys = ['total', ...decisionStates, ...referencePriceStates,
 export type SummaryKey = typeof summaryKeys[number]
 export type ReviewSummary = Record<SummaryKey, number>
 
-export async function reviewSummary(countRows: (key: SummaryKey) => Promise<number|null>): Promise<ReviewSummary> {
+export type ReviewIntegrityCode = 'COUNT_UNAVAILABLE' | 'COUNT_PARTITION_MISMATCH' | 'NON_REFERENCE_FLAGS' | 'EXPECTED_ROWS_MISMATCH'
+export class GuideReferenceIntegrityError extends Error {
+  constructor(public readonly code: ReviewIntegrityCode) {
+    super('تعذر اعتماد سلامة دفعة المراجع: '+code)
+    this.name = 'GuideReferenceIntegrityError'
+  }
+}
+export async function reviewSummary(countRows: (key: SummaryKey) => Promise<number|null>, expectedRows?: number): Promise<ReviewSummary> {
   const results = await Promise.all(summaryKeys.map(async key => {
-    const count = await countRows(key)
-    if (count == null || !Number.isSafeInteger(count) || count < 0) throw new Error('تعذر التحقق من إحصاء المراجع')
+    let count: number|null
+    try { count = await countRows(key) } catch { throw new GuideReferenceIntegrityError('COUNT_UNAVAILABLE') }
+    if (count == null || !Number.isSafeInteger(count) || count < 0) throw new GuideReferenceIntegrityError('COUNT_UNAVAILABLE')
     return [key,count] as const
   }))
   const summary = Object.fromEntries(results) as ReviewSummary
   const {total} = summary
   if (decisionStates.reduce((sum,key)=>sum+summary[key],0)!==total ||
-      referencePriceStates.reduce((sum,key)=>sum+summary[key],0)!==total ||
-      summary.verified_identity>total || summary.auto_publish>total) {
-    throw new Error('إحصاء المراجع غير متسق')
+      referencePriceStates.reduce((sum,key)=>sum+summary[key],0)!==total) {
+    throw new GuideReferenceIntegrityError('COUNT_PARTITION_MISMATCH')
+  }
+  if (summary.verified_identity!==0 || summary.auto_publish!==0) {
+    throw new GuideReferenceIntegrityError('NON_REFERENCE_FLAGS')
+  }
+  if (expectedRows !== undefined && (!Number.isSafeInteger(expectedRows) || expectedRows<=0 || expectedRows!==total)) {
+    throw new GuideReferenceIntegrityError('EXPECTED_ROWS_MISMATCH')
   }
   return summary
 }
