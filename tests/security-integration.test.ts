@@ -3,10 +3,25 @@
  * Tests the full security stack working together
  */
 
-import { describe, it, expect } from 'vitest';
+import { afterEach, describe, it, expect, vi } from 'vitest';
+
+const deniedFetch = vi.hoisted(() => {
+  const deny = vi.fn(async () => { throw new Error('Synthetic integration fixture: outbound fetch denied'); });
+  vi.stubGlobal('fetch', deny);
+  return deny;
+});
+
+afterEach(() => {
+  try {
+    expect(deniedFetch).not.toHaveBeenCalled();
+  } finally {
+    deniedFetch.mockClear();
+    vi.restoreAllMocks();
+  }
+});
 import { validateFileUpload } from '../src/lib/integrations/upload-validator';
 import { sanitizeFormInput, PHARMACY_FORM_CONFIGS } from '../src/lib/integrations/sanitize-form';
-import { runSunGuardian } from '../src/super-agent';
+import { runSunGuardian, egoMemory, innerMonologue, volitionEngine } from '../src/super-agent';
 import { redactPII } from '../src/lib/ai/safety/pii-filter.server';
 import { redactSensitive } from '../src/lib/observability/logger.server';
 import { requirePermission } from '../src/lib/audit/secure-admin';
@@ -59,15 +74,26 @@ describe('🔒 Full Security Stack Integration', () => {
   });
 
   describe('SUN-GUARDIAN Agent Integration', () => {
-    it('should process requests through security pipeline', async () => {
+    it('should hold an allowed intent without verified execution scope or raw memory', async () => {
+      const intent = 'كم مخزون الباراسيتامول؟ SYNTHETIC_PRIVATE_CASE';
+      const think = vi.spyOn(innerMonologue, 'think');
+      const learn = vi.spyOn(egoMemory, 'reflectOnExperience');
+      const recall = vi.spyOn(egoMemory, 'getRelevantExperiences');
       const result = await runSunGuardian(
         { id: 'admin-1', permissions: ['admin'] },
-        'كم مخزون الباراسيتامول؟',
+        intent,
         { criticalItems: [], correlationId: 'test-123' }
       );
       expect(result.response).not.toContain('🚫');
-      expect(result.confidence).toBeGreaterThan(0.5);
-    }, 30_000); // First allowed request dynamically loads the AI kernel.
+      expect(result.response).toContain('لم تُنفّذ أي عملية');
+      expect(result.response).not.toContain('SYNTHETIC_PRIVATE_CASE');
+      expect(result.confidence).toBe(0);
+      expect(result.actions).toEqual([]);
+      expect(think).not.toHaveBeenCalled();
+      expect(learn).not.toHaveBeenCalled();
+      expect(recall).not.toHaveBeenCalled();
+      expect(innerMonologue.getFullTranscript()).toBe('');
+    });
 
     it('should block prohibited intents via constitution', async () => {
       const result = await runSunGuardian(
@@ -78,14 +104,26 @@ describe('🔒 Full Security Stack Integration', () => {
       expect(result.response).toContain('🚫');
     });
 
-    it('should trigger error remediation for active errors', async () => {
+    it('should hold unverified error remediation without actions or persisted details', async () => {
+      const report = vi.spyOn(volitionEngine, 'reportError');
+      const warn = vi.spyOn(console, 'warn');
+      const log = vi.spyOn(console, 'log');
+      const error = vi.spyOn(console, 'error');
       const result = await runSunGuardian(
         { id: 'admin-1', permissions: ['admin'] },
         'هناك خطأ في النظام',
-        { activeErrors: [{ id: 'err-1', message: 'DB timeout' }] }
+        { activeErrors: [{ id: 'err-1', message: 'DB timeout SYNTHETIC_PRIVATE_ERROR' }] }
       );
-      expect(result.response).toContain('🔧');
-      expect(result.actions).toContain('auto_remediate');
+      expect(result.response).not.toContain('🔧');
+      expect(result.response).not.toContain('SYNTHETIC_PRIVATE_ERROR');
+      expect(result.confidence).toBe(0);
+      expect(result.actions).toEqual([]);
+      expect(report).not.toHaveBeenCalled();
+      expect(warn).not.toHaveBeenCalled();
+      expect(log).not.toHaveBeenCalled();
+      expect(error).not.toHaveBeenCalled();
+      expect(result.proactiveTasks).toEqual({ available: false, total: null, resolved: null, avgResolutionTime: null });
+      expect(volitionEngine.getErrorStats()).toEqual(result.proactiveTasks);
     });
   });
 
