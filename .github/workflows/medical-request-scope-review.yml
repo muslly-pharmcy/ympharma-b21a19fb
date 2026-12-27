@@ -1,0 +1,60 @@
+name: Medical request scope review (synthetic PostgreSQL)
+on:
+  pull_request:
+    paths:
+      - 'docs/review/medical-request-staff-scope/**'
+      - '.github/workflows/medical-request-scope-review.yml'
+permissions:
+  contents: read
+jobs:
+  isolated:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run review-only migration inside network-disabled disposable PostgreSQL
+        run: |
+          set -euo pipefail
+          root=docs/review/medical-request-staff-scope
+          bash "$root/staff-scope.guard.test.sh"
+          export MEDICAL_SCOPE_EXPECTED_LABEL="medical-scope-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          if ! fixture_id="$(docker run -d --network none --label "io.ympharma.medical-scope-fixture=$MEDICAL_SCOPE_EXPECTED_LABEL" \
+            -e POSTGRES_PASSWORD=synthetic-ci-only -e POSTGRES_DB=request_scope_fixture postgres:17 -c listen_addresses='')"; then
+            echo "Could not create disposable fixture" >&2
+            exit 1
+          fi
+          export MEDICAL_SCOPE_CONTAINER_ID="$fixture_id"
+          if ! [[ "$MEDICAL_SCOPE_CONTAINER_ID" =~ ^[0-9a-f]{64}$ ]]; then
+            echo "Invalid disposable fixture identity" >&2
+            exit 1
+          fi
+          trap 'docker rm -f "$MEDICAL_SCOPE_CONTAINER_ID" >/dev/null 2>&1 || true' EXIT
+          source "$root/staff-scope.guard.sh"
+          ready=false
+          for i in $(seq 1 40); do
+            if fixture_psql -At -c "SELECT current_database() || '|' || current_user || '|' || (inet_server_addr() IS NULL)::text" 2>/dev/null | grep -qx 'request_scope_fixture|postgres|true'; then
+              ready=true
+              break
+            fi
+            sleep 1
+          done
+          if [[ "$ready" != true ]]; then
+            echo "Isolated socket fixture refused or not ready" >&2
+            exit 1
+          fi
+          # Fixture must be freshly created, never an existing request store.
+          if ! fixture_empty="$(fixture_psql -At -c "SELECT (to_regclass('public.medical_requests') IS NULL AND to_regclass('public.organizations') IS NULL)::text")"; then
+            echo "Fixture emptiness check failed" >&2
+            exit 1
+          fi
+          if [[ "$fixture_empty" != true ]]; then
+            echo "Refusing non-empty fixture" >&2
+            exit 1
+          fi
+          fixture_psql < "$root/staff-scope.fixture.sql"
+          fixture_psql < "$root/medical-request-staff-scope.review.sql"
+          fixture_psql < "$root/staff-scope.assertions.sql" 2>&1 | tee scope-proof.log
+          if [[ "$(grep -c 'NOTICE:.*PASS ' scope-proof.log)" != 25 ]]; then
+            echo 'Required synthetic assertion count not met' >&2
+            exit 1
+          fi
+          bash "$root/staff-scope.concurrent.sh"
