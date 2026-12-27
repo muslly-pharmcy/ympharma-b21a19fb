@@ -36,6 +36,8 @@ function RequestPage() {
   const attempt = useRef<string | null>(null)
   const inFlight = useRef(false)
   const [attemptId, setAttemptId] = useState<string | null>(null)
+  const [previousAttemptId, setPreviousAttemptId] = useState<string | null>(null)
+  const [confirmDifferent, setConfirmDifferent] = useState(false)
   const attemptStorage = () => {
     try { return window.sessionStorage } catch { return null }
   }
@@ -98,6 +100,7 @@ function RequestPage() {
               e.preventDefault()
               if (inFlight.current) return
               setErrorMsg(null)
+              setConfirmDifferent(false)
               try {
                 const id = attempt.current ?? getOrCreateMedicalRequestId(attemptStorage(), () => crypto.randomUUID())
                 attempt.current = id
@@ -174,10 +177,38 @@ function RequestPage() {
               />
             </label>
 
+            {previousAttemptId && (
+              <p role="status" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">
+                الطلب السابق قد يكون مسجلًا. احتفظ برقم متابعته: <b dir="ltr" className="break-all">{previousAttemptId}</b>. لا تُعد إرساله هنا.
+              </p>
+            )}
             {errorMsg && (
               <div role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">
                 {errorMsg}
                 {attemptId && <p className="mt-2">رقم المتابعة: <b dir="ltr" className="break-all">{attemptId}</b></p>}
+                {attemptId && !mut.isPending && !confirmDifferent && (
+                  <button type="button" onClick={() => setConfirmDifferent(true)} className="mt-2 min-h-11 font-semibold underline">
+                    ابدأ طلبًا مختلفًا
+                  </button>
+                )}
+                {attemptId && !mut.isPending && confirmDifferent && (
+                  <div className="mt-3 space-y-2 rounded-lg border border-red-200 p-3">
+                    <p>قد يكون الطلب السابق وصل بالفعل؛ لا تستخدم هذا الخيار لإعادة إرساله. احتفظ برقمه وتابع مع الصيدلية. اختره فقط لاستفسار آخر مختلف.</p>
+                    <div className="flex flex-wrap gap-3">
+                      <button type="button" className="min-h-11 rounded-lg border px-3 font-semibold" onClick={() => {
+                        clearMedicalRequestId(attemptStorage(), attemptId)
+                        setPreviousAttemptId(attemptId)
+                        attempt.current = null
+                        setAttemptId(null)
+                        setForm({ full_name: '', phone: '', request_type: 'medication', note: '' })
+                        setErrorMsg(null)
+                        setConfirmDifferent(false)
+                        mut.reset()
+                      }}>تأكيد طلب مختلف</button>
+                      <button type="button" className="min-h-11 px-3 underline" onClick={() => setConfirmDifferent(false)}>إلغاء</button>
+                    </div>
+                  </div>
+                )}
               </div>
             )}
 
