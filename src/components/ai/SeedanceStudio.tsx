@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react'
+import React, { useState } from 'react'
 import {
   SeedanceEngine,
   SHOT_TYPES,
@@ -10,7 +10,6 @@ import {
   type SeedanceShot,
   type SeedancePromptOutput,
 } from '@/lib/ai/seedance-engine'
-import { startSeedanceVideo, pollSeedanceVideo } from '@/lib/seedance.functions'
 
 const fieldClass =
   'w-full p-2.5 rounded bg-slate-800 border border-slate-700 text-white placeholder:text-slate-500 focus:outline-none focus:border-amber-500'
@@ -24,12 +23,6 @@ const defaultShot = (): SeedanceShot => ({
   lighting: 'Cinematic Rim Light',
   durationSeconds: 8,
 })
-
-type VideoState =
-  | { phase: 'idle' }
-  | { phase: 'running'; jobId: string; progress: number }
-  | { phase: 'done'; url: string }
-  | { phase: 'error'; message: string }
 
 export const SeedanceStudio: React.FC = () => {
   const [title, setTitle] = useState('')
@@ -46,12 +39,6 @@ export const SeedanceStudio: React.FC = () => {
   const [error, setError] = useState('')
   const [copied, setCopied] = useState(false)
   const [output, setOutput] = useState<SeedancePromptOutput | null>(null)
-  const [video, setVideo] = useState<VideoState>({ phase: 'idle' })
-  const pollTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
-
-  useEffect(() => () => {
-    if (pollTimer.current) clearTimeout(pollTimer.current)
-  }, [])
 
   const buildInput = (): DramaScriptInput => ({
     title,
@@ -75,50 +62,6 @@ export const SeedanceStudio: React.FC = () => {
     setCopied(false)
   }
 
-  const poll = useCallback((jobId: string) => {
-    pollTimer.current = setTimeout(async () => {
-      try {
-        const res = await pollSeedanceVideo({ data: { jobId } })
-        if (res.status === 'completed' && res.url) {
-          setVideo({ phase: 'done', url: res.url })
-        } else if (res.status === 'failed') {
-          setVideo({ phase: 'error', message: res.error ?? 'فشل التوليد.' })
-        } else {
-          setVideo({ phase: 'running', jobId, progress: (res as { progress?: number }).progress ?? 0 })
-          poll(jobId)
-        }
-      } catch (e) {
-        setVideo({ phase: 'error', message: e instanceof Error ? e.message : 'خطأ غير متوقع.' })
-      }
-    }, 8000)
-  }, [])
-
-  const handleGenerateVideo = async () => {
-    if (!title.trim() || !sceneDescription.trim()) {
-      setError('يرجى كتابة عنوان المشهد والوصف قبل توليد الفيديو.')
-      return
-    }
-    setError('')
-    const input = buildInput()
-    const built = SeedanceEngine.generateCinematicPrompt(input)
-    setOutput(built)
-    setVideo({ phase: 'running', jobId: '', progress: 0 })
-
-    try {
-      const { jobId } = await startSeedanceVideo({
-        data: {
-          prompt: built.videoPrompt,
-          aspectRatio,
-          seconds: (shots[0]?.durationSeconds ?? 8) as 4 | 6 | 8,
-        },
-      })
-      setVideo({ phase: 'running', jobId, progress: 0 })
-      poll(jobId)
-    } catch (e) {
-      setVideo({ phase: 'error', message: e instanceof Error ? e.message : 'تعذّر بدء التوليد.' })
-    }
-  }
-
   const updateShot = (index: number, patch: Partial<SeedanceShot>) =>
     setShots((prev) => prev.map((s, i) => (i === index ? { ...s, ...patch } : s)))
   const updateCharacter = (index: number, patch: Partial<SeedanceCharacter>) =>
@@ -131,7 +74,7 @@ export const SeedanceStudio: React.FC = () => {
     >
       <h1 className="text-2xl font-bold text-amber-400">🎬 SEEDANCE DRAMA STUDIO V2.0</h1>
       <p className="text-sm text-slate-400 mt-1 mb-6">
-        محرك توليد الأوامر السينمائية المتقدمة — مع توليد فيديو حقيقي
+        محرك إعداد الأوامر السينمائية المتقدمة — توليد الفيديو متوقف مؤقتًا
       </p>
 
       <div className="space-y-4">
@@ -338,6 +281,9 @@ export const SeedanceStudio: React.FC = () => {
           </p>
         )}
 
+        <p className="text-xs text-slate-300">
+          توليد الفيديو ومراجعة المقاطع المحفوظة متوقفان مؤقتًا حتى اعتماد مسار قراءة آمن. يمكنك إعداد الأمر السينمائي محليًا؛ لن تُرسل بيانات المشهد إلى خدمة الفيديو.
+        </p>
         <div className="grid md:grid-cols-2 gap-3">
           <button
             onClick={handleGenerate}
@@ -346,52 +292,14 @@ export const SeedanceStudio: React.FC = () => {
             ⚡ توليد الأمر السينمائي
           </button>
           <button
-            onClick={handleGenerateVideo}
-            disabled={video.phase === 'running'}
-            className="w-full py-3 bg-slate-100 hover:bg-white disabled:opacity-50 font-bold text-slate-950 rounded-lg transition duration-200 shadow-lg"
+            type="button"
+            disabled
+            className="w-full py-3 bg-slate-100 disabled:opacity-50 font-bold text-slate-950 rounded-lg transition duration-200 shadow-lg"
           >
-            {video.phase === 'running' ? '⏳ جارٍ التوليد…' : '🎥 توليد الفيديو'}
+            🎥 توليد الفيديو ومراجعة المقاطع متوقفان مؤقتًا
           </button>
         </div>
       </div>
-
-      {video.phase === 'running' && (
-        <div className="mt-6 p-4 rounded-lg border border-slate-700 bg-slate-950/60">
-          <p className="text-sm text-slate-300">
-            يتم الآن توليد المقطع… قد يستغرق من دقيقة إلى ثلاث دقائق. لا تغلق الصفحة.
-          </p>
-          <div className="mt-3 h-2 w-full bg-slate-800 rounded overflow-hidden">
-            <div
-              className="h-full bg-amber-500 transition-all"
-              style={{ width: `${Math.max(8, video.progress)}%` }}
-            />
-          </div>
-        </div>
-      )}
-
-      {video.phase === 'error' && (
-        <p className="mt-6 text-sm text-rose-400 bg-rose-500/10 border border-rose-500/30 rounded p-3">
-          {video.message}
-        </p>
-      )}
-
-      {video.phase === 'done' && (
-        <div className="mt-6 p-4 rounded-lg border border-amber-500/30 bg-black/60">
-          <video
-            src={video.url}
-            controls
-            playsInline
-            className="w-full rounded max-h-[70vh] bg-black"
-          />
-          <a
-            href={video.url}
-            download="seedance-scene.mp4"
-            className="inline-block mt-3 px-4 py-1.5 bg-slate-800 hover:bg-slate-700 text-xs text-amber-400 rounded border border-slate-600"
-          >
-            ⬇️ تحميل المقطع
-          </a>
-        </div>
-      )}
 
       {output && (
         <div className="mt-8 p-4 bg-black/60 rounded-lg border border-amber-500/30">

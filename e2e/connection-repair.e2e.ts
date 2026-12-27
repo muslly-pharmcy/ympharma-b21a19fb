@@ -206,6 +206,40 @@ test.describe('home hero typography and primary action contrast', () => {
       expect(contained).toBe(true)
     })
   }
+
+  // Use the existing strict browser guard for the held assistant as well:
+  // no service worker bypass, only loopback traffic and the synthetic public flags fixture.
+  test('selected backend hydrates and opens the actual assistant', async ({ page, context }) => {
+    const errors: string[] = []
+    const state = guardByContext.get(context)!
+    let chatAttempts = 0
+    page.on('pageerror', (error) => errors.push(error.message))
+    // Abort and count all attempts to use the held chat route, even loopback
+    // requests. No assistant submission is expected merely from opening/closing.
+    await page.route((url) => url.pathname === '/api/chat-widget', async (route) => {
+      chatAttempts++
+      state.denied.push('held chat request')
+      await route.abort('blockedbyclient')
+    })
+    const response = await page.goto('/')
+    await expect(page.locator('html')).toHaveAttribute('data-hydrated', 'true')
+    expect(response?.headers()['content-security-policy-report-only']).toContain(PUBLIC_BACKEND.url)
+    expect(await page.locator('#muslly-public-backend').evaluate((element) => JSON.parse(element.textContent ?? '{}').url)).toBe(PUBLIC_BACKEND.url)
+    await page.getByRole('button', { name: 'افتح المساعد الصحي الذكي' }).click()
+    const panel = page.getByRole('dialog', { name: 'مساعد الصيدلية' })
+    await expect(panel).toBeVisible()
+    await expect(panel.getByText('الرد الآلي متوقف مؤقتًا', { exact: true })).toBeVisible()
+    await expect(panel.getByRole('status')).toContainText('هذه ليست خدمة طوارئ')
+    await expect(panel.getByRole('link', { name: 'فتح واتساب الصيدلية' })).toHaveAttribute('href', 'https://wa.me/967782878280')
+    await expect(panel.locator('input, textarea, form, [contenteditable="true"], button[type="submit"]')).toHaveCount(0)
+    await expect(panel.getByRole('button')).toHaveCount(1)
+    await expect(panel.getByRole('button', { name: 'إرسال' })).toHaveCount(0)
+    await expect(panel.getByRole('button', { name: /إدخال صوتي|ميكروفون/ })).toHaveCount(0)
+    await panel.getByRole('button', { name: 'إغلاق' }).click()
+    await expect(panel).toBeHidden()
+    expect(chatAttempts).toBe(0)
+    expect(errors).toEqual([])
+  })
 })
 
 
@@ -213,18 +247,6 @@ test('a bound www host redirects to HTTPS canonical with its path and query', as
   const response = await request.get('/shop?q=synthetic&page=2', { headers: { Host: 'www.muslly.com' }, maxRedirects: 0 })
   expect(response.status()).toBe(308)
   expect(response.headers().location).toBe('https://muslly.com/shop?q=synthetic&page=2')
-})
-
-test('selected backend hydrates and opens the actual assistant', async ({ page }) => {
-  const errors: string[] = []
-  page.on('pageerror', (error) => errors.push(error.message))
-  const response = await page.goto('/')
-  await expect(page.locator('html')).toHaveAttribute('data-hydrated', 'true')
-  expect(response?.headers()['content-security-policy-report-only']).toContain(PUBLIC_BACKEND.url)
-  expect(await page.locator('#muslly-public-backend').evaluate((element) => JSON.parse(element.textContent ?? '{}').url)).toBe(PUBLIC_BACKEND.url)
-  await page.getByRole('button', { name: 'افتح المساعد الصحي الذكي' }).click()
-  await expect(page.getByPlaceholder('اكتب سؤالك أو استخدم الميكروفون…')).toBeVisible()
-  expect(errors).toEqual([])
 })
 
 test('public catalog opens the selected product', async ({ page }) => {
