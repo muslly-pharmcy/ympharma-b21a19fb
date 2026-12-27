@@ -4,10 +4,10 @@ import { ScanLine, MessageCircle, Search, ShoppingBag, Pill, HeartPulse } from '
 // Customer-facing "How to use the site" section — surfaces the main tools.
 const tools = [
   {
-    to: '/vision-lab',
+    to: '/contact',
     icon: ScanLine,
-    title: 'مسح الوصفة الطبية',
-    desc: 'صوّر وصفتك ونستخرج الأدوية والتعليمات تلقائياً.',
+    title: 'مراجعة الوصفة مع الصيدلي',
+    desc: 'تعرّف على طريقة تسليم الوصفة بأمان. رفع الصور والقراءة الآلية غير متاحين حاليًا.',
     color: 'from-blue-500 to-cyan-500',
   },
   {
@@ -61,7 +61,7 @@ export function ToolsIntroSection() {
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {tools.map((t) => (
           <Link
-            key={t.to}
+            key={t.title}
             to={t.to}
             className="group relative overflow-hidden rounded-2xl border border-gray-200 bg-white p-5 shadow-sm transition hover:-translate-y-1 hover:border-primary/40 hover:shadow-lg"
           >
