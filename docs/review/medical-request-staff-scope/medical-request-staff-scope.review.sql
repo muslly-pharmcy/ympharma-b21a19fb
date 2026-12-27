@@ -22,7 +22,7 @@ CREATE INDEX medical_requests_org_created_idx
 -- No row is inserted by this migration. An independent owner/DBA must verify
 -- the actual storefront organization before binding the source.
 CREATE SCHEMA medical_request_security;
-REVOKE ALL ON SCHEMA medical_request_security FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON SCHEMA medical_request_security FROM PUBLIC, anon, authenticated, service_role;
 CREATE TABLE medical_request_security.source_binding (
   source_key text PRIMARY KEY CHECK (source_key='muslly_public_store'),
   organization_id uuid NOT NULL REFERENCES public.organizations(id) ON DELETE RESTRICT,
@@ -30,13 +30,12 @@ CREATE TABLE medical_request_security.source_binding (
   verification_reference text NOT NULL CHECK (length(trim(verification_reference))>0)
 );
 REVOKE ALL ON medical_request_security.source_binding FROM PUBLIC, anon, authenticated, service_role;
-GRANT USAGE ON SCHEMA medical_request_security TO service_role;
-GRANT SELECT ON medical_request_security.source_binding TO service_role;
-
--- Invoker privilege is intentional. Only service_role's intake code is
--- permitted to INSERT, and it can read the private binding, not alter it.
+-- The binding table is not exposed to the writer, even for reads.
+-- A private trigger uses specific owner privilege to validate and lock the
+-- current source binding and active organization within the insert transaction.
+-- Its schema and EXECUTE are not granted to ordinary caller roles.
 CREATE FUNCTION medical_request_security.guard_request_scope() RETURNS trigger
-LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog AS $$
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
 DECLARE bound_org uuid;
 BEGIN
   IF TG_OP='UPDATE' THEN
@@ -48,13 +47,14 @@ BEGIN
   SELECT b.organization_id INTO bound_org
   FROM medical_request_security.source_binding b
   JOIN public.organizations o ON o.id=b.organization_id
-  WHERE b.source_key='muslly_public_store' AND o.status='active';
+  WHERE b.source_key='muslly_public_store' AND o.status='active'
+  FOR SHARE OF b,o;
   IF bound_org IS NULL OR NEW.organization_id IS DISTINCT FROM bound_org OR NEW.status <> 'new' THEN
     RAISE EXCEPTION 'medical request source binding unverified' USING ERRCODE='42501';
   END IF;
   RETURN NEW;
 END $$;
-REVOKE ALL ON FUNCTION medical_request_security.guard_request_scope() FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION medical_request_security.guard_request_scope() FROM PUBLIC, anon, authenticated, service_role;
 CREATE TRIGGER enforce_medical_request_scope
   BEFORE INSERT OR UPDATE OF organization_id ON public.medical_requests
   FOR EACH ROW EXECUTE FUNCTION medical_request_security.guard_request_scope();
@@ -103,4 +103,33 @@ FOR UPDATE TO authenticated USING (
       AND o.status='active'
   )
 );
+-- Trusted narrow RPC. No read of medical_requests, no SELECT RETURNING, no
+-- upsert, no duplicate acknowledgement, no tenant supplied by guest clients.
+-- The server supplies verified deployment org; the above trigger checks and
+-- locks authoritative binding before insertion succeeds. A mismatch rejects
+-- the entire transaction without a receipt.
+CREATE FUNCTION public.submit_bound_medical_request(
+  p_request_id uuid,
+  p_organization_id uuid,
+  p_full_name text,
+  p_phone text,
+  p_request_type text,
+  p_note text
+) RETURNS uuid
+LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog AS $$
+BEGIN
+  IF p_request_id IS NULL OR p_request_id::text !~ '^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
+     OR p_organization_id IS NULL
+     OR p_full_name IS NULL OR length(trim(p_full_name)) NOT BETWEEN 2 AND 120
+     OR p_phone IS NULL OR p_phone !~ '^\+?[0-9]{7,15}$'
+     OR p_request_type IS NULL OR p_request_type NOT IN ('medication','consultation','delivery','other')
+     OR length(p_note)>500
+  THEN RAISE EXCEPTION 'medical request input invalid' USING ERRCODE='22023';
+  END IF;
+  INSERT INTO public.medical_requests(id, organization_id, full_name, phone, request_type, note, status)
+    VALUES(p_request_id,p_organization_id,trim(p_full_name),p_phone,p_request_type,nullif(trim(p_note),''),'new');
+  RETURN p_request_id;
+END $$;
+REVOKE ALL ON FUNCTION public.submit_bound_medical_request(uuid,uuid,text,text,text,text) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.submit_bound_medical_request(uuid,uuid,text,text,text,text) TO service_role;
 COMMIT;
