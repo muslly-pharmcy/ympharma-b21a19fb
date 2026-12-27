@@ -18,7 +18,7 @@ import { createLovableAiGatewayProvider } from '../gateway.server'
 import { getTool, listTools } from '../tools.server'
 import { loadApprovedPrompt, PromptRegistryError, type RegisteredPrompt } from './prompt-registry.server'
 import { routeModel, type ModelTier } from './model-router'
-import { getToolMeta, runToolWithPolicy, validateToolInput } from './tool-registry.server'
+import { getToolMeta, runToolWithPolicy, prepareRequestedKernelTools, reviewedPublicToolContext, KernelToolGateError } from './tool-registry.server'
 import { CapabilityLookupError, loadCapabilities, requireCapability } from './capability-registry.server'
 import { preflight } from './safety-layer.server'
 import { checkBudgets, settleBudgets } from './budget-engine.server'
@@ -106,7 +106,7 @@ function emergencyResponse(reason: string, t0: number): KernelDispatchResult {
   return {
     runId: `emergency-${crypto.randomUUID()}`,
     output:
-      '⚠️ نظام الذكاء الاصطناعي في وضع الطوارئ حالياً وتعذّر الوصول لطبقة الحوكمة. حاول مجدداً بعد قليل — تم تسجيل الحادثة.',
+      '⚠️ نظام الذكاء الاصطناعي في وضع الطوارئ حالياً وتعذّر الوصول لطبقة الحوكمة. حاول مجدداً بعد قليل أو راجع الفريق المسؤول.',
     toolsUsed: [],
     totalTokens: null,
     latencyMs: Date.now() - t0,
@@ -151,7 +151,7 @@ export async function dispatch(actor: Actor, req: KernelDispatchInput): Promise<
     const isInfraFailure =
       /fetch failed|ECONNREFUSED|ETIMEDOUT|network|Failed to fetch|503|504/i.test(msg)
     if (isInfraFailure) {
-      console.warn(`[Kernel] Survival mode engaged — DB unreachable: ${msg}`)
+      console.warn('[Kernel] Survival mode engaged — DB unreachable')
       return emergencyResponse('db_unreachable', t0)
     }
     throw err
@@ -233,38 +233,35 @@ export async function dispatch(actor: Actor, req: KernelDispatchInput): Promise<
     throw new Error(reason)
   }
 
-  // 6. Tool context (only allowed + capability-checked + policied)
+  // 6. Tool context: explicitly requested, fully preflighted before execution,
+  // and limited to reviewed public lookup metadata. No private or raw output.
   const toolsUsed: string[] = []
   const toolChunks: string[] = []
-  if (caps.can_call_tools) {
-    const allowedToolKeys = new Set(agent.allowed_tools ?? [])
-    // Fail closed instead of silently ignoring a caller-supplied tool name.
-    // This prevents an untrusted client payload from becoming an accidental
-    // capability probe when new tools are added later.
-    for (const key of Object.keys(req.toolInputs ?? {})) {
-      if (!allowedToolKeys.has(key)) throw new Error(`tool is not allowed for agent: ${key}`)
-      validateToolInput(key, req.toolInputs![key])
-    }
-    for (const key of agent.allowed_tools ?? []) {
-      const def = getTool(key)
-      const meta = getToolMeta(key)
-      if (!def || !meta) continue
-      const input = req.toolInputs?.[key] ?? {}
-      // Skip tools that need explicit input.
-      const requiresInput = key === 'search_products' || key === 'get_product_stock'
-      if (requiresInput && Object.keys(input).length === 0) continue
+  try {
+    const plan = prepareRequestedKernelTools(actor, caps, agent, req.toolInputs, getTool)
+    for (const { tool, input } of plan) {
+      let result
       try {
-        const res = await runToolWithPolicy(def, { actor }, input)
-        toolsUsed.push(key)
-        toolChunks.push(`### tool:${key}\n${JSON.stringify(res, null, 2)}`)
-      } catch (err) {
-        toolChunks.push(`### tool:${key}\n${JSON.stringify({ ok: false, error: (err as Error).message })}`)
+        result = await runToolWithPolicy(tool, { actor }, input)
+      } catch {
+        throw new KernelToolGateError('tool_execution_failed')
       }
+      const context = reviewedPublicToolContext(result, input)
+      toolsUsed.push(tool.key)
+      toolChunks.push('### reviewed public lookup\n' + context)
     }
+  } catch (error) {
+    const denial = error instanceof KernelToolGateError ? error : new KernelToolGateError('tool_metadata_denied')
+    try {
+      await auditKernelCall(actor, call, false, { policyKey: 'tool_authorization_required', deniedReason: denial.code })
+    } catch {
+      console.warn('[Kernel] tool denial audit not confirmed')
+    }
+    throw denial
   }
 
-  // No legacy org/agent or patient history in model context. Only the
-  // existing independently governed tool context remains.
+  // No legacy org/agent or patient history in model context. Only reviewed
+  // public lookup counts and static guidance remain; raw tool outputs are held.
   const contextBlock = toolChunks.join('\n\n')
 
   // 7c. Volition loop — Thought → Plan → Critique before Execution (deep/vision only).

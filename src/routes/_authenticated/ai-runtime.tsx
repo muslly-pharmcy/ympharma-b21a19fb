@@ -6,6 +6,7 @@ import { agentSkill, proposeSkillRevision, proposalAfterConsecutiveFailures } fr
 import { createProjectSkillDraft, skillAreas, skillReasons, type ProjectSkillDraft } from '@/lib/ai/runtime/project-skill-creator'
 import { projectSkillSignalInbox } from '@/lib/ai/runtime/project-skill-signals'
 import { inspectSpecialistRegistry, specialistReadiness } from '@/lib/ai/runtime/specialist-readiness'
+import { RoleDesignCoverageBoard } from '@/components/admin/RoleDesignCoverageBoard'
 import { explicitGuideProductId } from '@/lib/ai/explicit-guide-product-id'
 import { ProductAiGuide } from '@/components/store/ProductAiGuide'
 import { invokeAgent, listAgents, listAvailableToolsFn, listRuns } from '@/lib/ai.functions'
@@ -155,6 +156,7 @@ function AiRuntimePage() {
           </div>
         </section>
       )}
+      <RoleDesignCoverageBoard registrations={agentsQ.isSuccess ? agentsQ.data : null} />
       {agentsQ.isSuccess && <ProjectSkillCreator draft={projectDraft} onDraft={setProjectDraft} />}
 
       <section className="grid lg:grid-cols-2 gap-6">
