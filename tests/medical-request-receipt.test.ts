@@ -11,6 +11,7 @@ function result(status=201,error:unknown=null) {
  return Object.assign(Promise.resolve({data:null,error,status}),{select})
 }
 beforeEach(()=>{
+ vi.stubGlobal('fetch', () => { throw Error('Unit fixture forbids external network access') })
  vi.clearAllMocks()
  from.mockReturnValue({insert})
  select.mockReturnValue({single:async()=>({data:null,error:authError,status:403})})
@@ -19,7 +20,7 @@ beforeEach(()=>{
  vi.stubEnv('PHARMACY_INBOX_EMAIL','')
  vi.stubEnv('VERIFIED_MEDICAL_NOTIFICATION_INBOX','')
 })
-afterEach(()=>vi.unstubAllEnvs())
+afterEach(()=>{vi.unstubAllGlobals();vi.unstubAllEnvs()})
 describe('guest request receipt privacy and retry',()=>{
  it('saves with caller attempt id and authentic 201, never asks for SELECT',async()=>{
   expect(await submitMedicalRequestServer(data)).toEqual({id,ok:true})
