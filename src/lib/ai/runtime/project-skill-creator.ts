@@ -108,8 +108,8 @@ export function createProjectSkillDraft(input: unknown) {
   if (!hasKey(skillAreas, area) || !hasKey(skillReasons, reason)) return null
   const domain = skillAreas[area]
   const issue = skillReasons[reason]
-  const acceptanceCases = criteria(area, reason)
-  return {
+  const acceptanceCases = Object.freeze(criteria(area, reason).map((criterion) => Object.freeze(criterion)))
+  return Object.freeze({
     creator: 'Skill Creator',
     key: 'skill-draft:' + area + ':' + reason + ':v2',
     version: 2,
@@ -119,14 +119,14 @@ export function createProjectSkillDraft(input: unknown) {
     owner: domain.owner,
     permittedScope: domain.scope,
     rule: issue.rule,
-    tests: acceptanceCases.map((criterion) => criterion.scenario),
+    tests: Object.freeze(acceptanceCases.map((criterion) => criterion.scenario)),
     acceptanceCases,
     rollback: 'اترك الإصدار المعتمد كما هو؛ تجاهل المسودة فحسب.',
     state: 'draft_review_required' as const,
     canExecute: false as const,
     canDeploy: false as const,
-    addedCapabilities: [] as string[],
-  }
+    addedCapabilities: Object.freeze([] as string[]),
+  })
 }
 
 export type ProjectSkillDraft = NonNullable<ReturnType<typeof createProjectSkillDraft>>
@@ -142,14 +142,14 @@ export function reviewSkillEvidence(input: unknown, evidence: unknown) {
   if (!draft) return rejected('unknown_draft')
   const data = exactDataRecord(evidence, ['draftKey', 'sourceCommit', 'isolated', 'cases'])
   if (!data || data.draftKey !== draft.key || data.isolated !== true ||
-      typeof data.sourceCommit !== 'string' || !/^[a-f0-9]{40}$/.test(data.sourceCommit) ||
-      !Array.isArray(data.cases) || data.cases.length !== draft.acceptanceCases.length)
+      typeof data.sourceCommit !== 'string' || !/^[a-f0-9]{40}$/.test(data.sourceCommit))
     return rejected('invalid_evidence_manifest')
   // Reject sparse arrays, accessors and extra hidden properties as well as
   // malformed JSON-shaped case records; do not invoke user-supplied getters.
   const values: unknown[] = []
   try {
-    if (Object.getPrototypeOf(data.cases) !== Array.prototype ||
+    if (!Array.isArray(data.cases) || Object.getPrototypeOf(data.cases) !== Array.prototype ||
+        Object.getOwnPropertyDescriptor(data.cases, 'length')?.value !== draft.acceptanceCases.length ||
         Reflect.ownKeys(data.cases).length !== draft.acceptanceCases.length + 1)
       return rejected('invalid_case_list')
     for (let i = 0; i < draft.acceptanceCases.length; i++) {

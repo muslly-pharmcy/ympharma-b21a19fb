@@ -42,10 +42,10 @@ describe('evidence-gated skill proposals',()=>{
    let now=0;const inbox=createSkillSignalInbox(()=>now)
    inbox.record('/product/abc','server');now=3000;inbox.record('/product/def','server')
    expect(inbox.getSnapshot()).toHaveLength(1)
-   now=304001;expect(inbox.getSnapshot()).toHaveLength(0)
+   now=304001;inbox.refresh();expect(inbox.getSnapshot()).toHaveLength(0)
    now=310000;inbox.record('/product/abc','server');now=314000;inbox.record('/product/def','server')
    expect(inbox.getSnapshot()).toHaveLength(1)
-   now=1;expect(inbox.getSnapshot()).toHaveLength(0)
+   now=1;inbox.refresh();expect(inbox.getSnapshot()).toHaveLength(0)
  })
 })
 
@@ -61,7 +61,7 @@ describe('signal window safeguards',()=>{
     let now=0;const inbox=createSkillSignalInbox(()=>now)
     inbox.record('/shop','server');now=3000;inbox.record('/shop','server')
     expect(inbox.getSnapshot()).toHaveLength(1)
-    now=NaN;expect(inbox.getSnapshot()).toHaveLength(0)
+    now=NaN;inbox.refresh();expect(inbox.getSnapshot()).toHaveLength(0)
     now=4000;inbox.record('/shop','server');expect(inbox.getSnapshot()).toHaveLength(0)
   })
 })
@@ -90,4 +90,39 @@ it('does not read an accessor placed in a case list',()=>{
   Object.defineProperty(cases,'0',{get(){reads++;return {}},enumerable:true})
   const result=(creator as any).reviewSkillEvidence({area:'medicine',reason:'missing_source'},{draftKey:draft.key,sourceCommit:'a'.repeat(40),isolated:true,cases})
   expect(result.evidenceComplete).toBe(false);expect(reads).toBe(0)
+})
+
+it('getter is pure before timer callback and every subscriber receives expiration',()=>{
+  vi.useFakeTimers()
+  try {
+    vi.setSystemTime(0)
+    const inbox=createSkillSignalInbox();const a=vi.fn(), b=vi.fn()
+    const detachA=inbox.subscribe(a); const detachB=inbox.subscribe(b)
+    inbox.record('/shop','server');vi.advanceTimersByTime(3000);inbox.record('/shop','server')
+    const current=inbox.getSnapshot()
+    vi.setSystemTime(300001) // time advances before scheduler callback
+    expect(inbox.getSnapshot()).toBe(current)
+    inbox.refresh()
+    expect(a).toHaveBeenCalledTimes(2);expect(b).toHaveBeenCalledTimes(2)
+    expect(inbox.getSnapshot()).toEqual([])
+    detachA();detachB()
+  } finally {vi.useRealTimers()}
+})
+it('rejects revoked or trap-throwing array without reading its length',()=>{
+  const d=make() as any
+  const create=()=>({draftKey:d.key,sourceCommit:'a'.repeat(40),isolated:true,cases:[] as unknown})
+  const r=Proxy.revocable([],{});r.revoke()
+  expect((creator as any).reviewSkillEvidence({area:'medicine',reason:'missing_source'},{...create(),cases:r.proxy}).evidenceComplete).toBe(false)
+  let calls=0
+  const cases=new Proxy([], {get(_target,key){if(key==='length'){calls++;throw Error('bad')}return undefined}})
+  expect((creator as any).reviewSkillEvidence({area:'medicine',reason:'missing_source'},{...create(),cases}).evidenceComplete).toBe(false)
+  expect(calls).toBe(0)
+})
+it('freezes returned draft and evidence cases; consumers cannot corrupt shared snapshot',()=>{
+  const d=make() as any
+  expect(Object.isFrozen(d)).toBe(true)
+  expect(Object.isFrozen(d.acceptanceCases)).toBe(true)
+  expect(Object.isFrozen(d.acceptanceCases[0])).toBe(true)
+  expect(Object.isFrozen(d.tests)).toBe(true)
+  expect(Object.isFrozen(d.addedCapabilities)).toBe(true)
 })

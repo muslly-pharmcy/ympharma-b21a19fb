@@ -27,7 +27,7 @@ export function classifySkillSignal(path: string | undefined, kind: string): Sig
 const WINDOW_MS = 5 * 60_000
 const MIN_GAP_MS = 2000
 const MAX_ENTRIES = 20
-const EMPTY: readonly SkillSuggestion[] = []
+const EMPTY: readonly SkillSuggestion[] = Object.freeze([])
 
 export function createSkillSignalInbox(now: () => number = Date.now) {
   // Enum-derived keys only; fixed observation windows and bounded counts.
@@ -49,7 +49,7 @@ export function createSkillSignalInbox(now: () => number = Date.now) {
     }
     const fresh = snapshot.filter(({ draft }) => counts.has(draft.key))
     if (fresh.length === snapshot.length) return false
-    snapshot = fresh.length ? fresh : EMPTY
+    snapshot = fresh.length ? Object.freeze(fresh) : EMPTY
     return true
   }
   const schedule = () => {
@@ -87,19 +87,26 @@ export function createSkillSignalInbox(now: () => number = Date.now) {
         if (oldest !== undefined) counts.delete(oldest)
       }
       const next = snapshot.filter((item) => counts.has(item.draft.key) && item.draft.key !== draft.key)
-      if (count >= 2) next.unshift({ draft, occurrences: count })
+      if (count >= 2) next.unshift(Object.freeze({ draft, occurrences: count }))
       if (changed || count >= 2 || next.length !== snapshot.length) {
-        snapshot = next.length ? next : EMPTY
+        snapshot = next.length ? Object.freeze(next) : EMPTY
         notify()
       }
       schedule()
     },
     subscribe(listener: () => void) {
       subscribers.add(listener)
+      if (prune(now())) notify()
       schedule()
       return () => { subscribers.delete(listener); if (!subscribers.size) cancelTimer() }
     },
-    getSnapshot: () => { prune(now()); return snapshot },
+    // useSyncExternalStore expects a pure, reference-stable getter. Only
+    // record/subscribe/refresh/timer may prune and notify listeners.
+    getSnapshot: () => snapshot,
+    refresh() {
+      if (prune(now())) notify()
+      schedule()
+    },
     reset() {
       cancelTimer()
       counts.clear()
