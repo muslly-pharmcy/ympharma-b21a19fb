@@ -56,7 +56,7 @@ export function HeroBanner({
             صيدلية المصلي — <span className="bg-gradient-to-l from-primary via-teal-600 to-cyan-600 bg-clip-text text-transparent">دواؤك يصلك بثقة</span>
           </h2>
           <p className="mt-3 max-w-2xl text-sm leading-relaxed text-muted-foreground sm:text-base">
-            تصفّح المنتجات المتاحة وارفع وصفتك، مع مراجعة صيدلية وتأكيد السعر وموعد
+            تصفّح المنتجات المتاحة وتواصل مع الصيدلي لمراجعة وصفتك وتأكيد السعر وموعد
             التوصيل قبل إتمام الطلب.
           </p>
 
@@ -90,7 +90,7 @@ export function HeroBanner({
               onClick={onUploadRx}
               className="press-scale rounded-2xl border border-primary/30 bg-white/70 px-5 py-2.5 text-sm font-bold text-primary backdrop-blur-md dark:bg-slate-900/50"
             >
-              رفع الوصفة الطبية
+              مراجعة الوصفة مع الصيدلي
             </button>
             <Link
               to="/tools"

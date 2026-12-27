@@ -1,0 +1,62 @@
+name: Guest medical intake HTTP contract
+on:
+  pull_request:
+    paths:
+      - 'src/lib/medical-request*'
+      - 'src/routes/request.tsx'
+      - 'src/components/store/MedicalRequestPage.tsx'
+      - 'tests/medical-request*'
+      - 'tests/fixtures/medical-request-postgrest.sql'
+      - '.github/workflows/guest-medical-intake-http.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  guest-intake:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.3
+      - run: bun install --frozen-lockfile
+      - name: Real PostgREST isolated guest receipt and concurrency
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker pull node:22
+          docker network create --internal intake-fixture
+          [ "$(docker network inspect -f '{{.Internal}}' intake-fixture)" = 'true' ]
+          trap 'docker rm -f intake-api intake-db >/dev/null 2>&1 || true; docker network rm intake-fixture >/dev/null 2>&1 || true' EXIT
+          docker run -d --name intake-db --network intake-fixture -e POSTGRES_HOST_AUTH_METHOD=trust postgres:17
+          for i in $(seq 1 45); do
+            if docker exec intake-db pg_isready -h 127.0.0.1 -U postgres; then break; fi
+            sleep 1
+          done
+          docker exec intake-db pg_isready -h 127.0.0.1 -U postgres
+          docker exec -i intake-db psql -U postgres -v ON_ERROR_STOP=1 < tests/fixtures/medical-request-postgrest.sql
+          docker run -d --name intake-api --network intake-fixture \
+            -e PGRST_DB_URI=postgres://postgres@intake-db:5432/postgres \
+            -e PGRST_DB_SCHEMAS=public -e PGRST_DB_ANON_ROLE=fixture_guest postgrest/postgrest:v16.8
+          test_status=0
+          docker run --rm --network intake-fixture --user "$(id -u):$(id -g)" \
+            -e MEDICAL_INTAKE_POSTGREST=1 -e MEDICAL_INTAKE_FIXTURE_ORIGIN=http://intake-api:3000 \
+            -e HOME=/tmp -v "$PWD:/work" -w /work node:22 sh -ec '
+            node -e "const wait=ms=>new Promise(r=>setTimeout(r,ms));(async()=>{for(let i=0;i<45;i++){try{if((await fetch(\"http://intake-api:3000/medical_requests\")).ok)return}catch{}await wait(1000)}throw Error(\"fixture not ready\")})().catch(e=>{console.error(e);process.exit(1)})"
+            node node_modules/vitest/vitest.mjs run tests/medical-request-postgrest.test.ts
+          ' || test_status=$?
+          docker exec intake-db psql -U postgres -c "select id,count(*) from public.medical_requests group by id order by id"
+          rows="$(docker exec intake-db psql -U postgres -Atc "select count(*) from public.medical_requests")"
+          handler_rows="$(docker exec intake-db psql -U postgres -Atc "select count(*) from public.medical_requests where id='40d33b09-c987-4909-bad0-fc805f41f0aa'")"
+          raw_rows="$(docker exec intake-db psql -U postgres -Atc "select count(*) from public.medical_requests where id='26f96e4a-506a-4e81-8a54-244bbdce409e'")"
+          [ "$test_status" = "0" ]
+          [ "$rows" = "2" ]
+          [ "$handler_rows" = "1" ]
+          [ "$raw_rows" = "1" ]
+          echo 'GUEST_INTAKE_HTTP_PASS: exactly one synthetic row per key after raw and handler duplicates, no guest read, no production connection' 

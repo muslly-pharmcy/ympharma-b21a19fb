@@ -47,8 +47,8 @@ export const checkIngredientInteractions = createServerFn({ method: 'POST' })
     if (names.length < 2) return { warnings: [], checked: names.length }
 
     try {
-      const { localDbProvider } = await import('@/lib/clinical/local-db-provider.server')
-      const warnings = await localDbProvider.interaction.check({
+      const { checkPublicInteractions } = await import('@/lib/clinical/local-db-provider.server')
+      const warnings = await checkPublicInteractions({
         patient: {
           patientId: 'public-tool',
           knownAllergies: [],

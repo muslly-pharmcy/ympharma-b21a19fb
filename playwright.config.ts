@@ -3,6 +3,14 @@ import { defineConfig, devices } from '@playwright/test'
 
 const BASE_URL = process.env['E2E_BASE_URL'] ?? 'http://localhost:8080'
 
+if (process.env.E2E_MOCK_SERVER === '1') {
+  const target = new URL(BASE_URL)
+  if (!['http://localhost:8080', 'http://127.0.0.1:8080'].includes(target.origin) ||
+      target.pathname !== '/' || target.search || target.hash || target.username || target.password) {
+    throw new Error('Synthetic E2E preview must use the fresh loopback fixture on port 8080')
+  }
+}
+
 /**
  * Some environments ship a preinstalled Chromium instead of the browser build
  * Playwright downloads. Reuse it when present so `playwright test` runs without

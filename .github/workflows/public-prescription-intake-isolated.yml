@@ -1,0 +1,71 @@
+name: Public prescription privacy native fixture
+
+on:
+  pull_request:
+    paths:
+      - 'scripts/sql/public-prescription-intake-hold-*.sql'
+      - 'scripts/sql/public-prescription-intake-hold-guard*.sh'
+      - '.github/workflows/public-prescription-intake-isolated.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify only on a network-disabled disposable PostgreSQL fixture
+        run: |
+          set -euo pipefail
+          root=scripts/sql
+          bash "$root/public-prescription-intake-hold-guard.test.sh"
+          export PRESCRIPTION_FIXTURE_EXPECTED_LABEL="prescription-fixture-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          if ! fixture_id="$(docker run -d --network none --label "io.ympharma.prescription-fixture=$PRESCRIPTION_FIXTURE_EXPECTED_LABEL" \
+            -e POSTGRES_PASSWORD=synthetic-ci-only -e POSTGRES_DB=prescription_fixture postgres:17 -c listen_addresses='')"; then
+            echo "Could not create disposable prescription fixture" >&2
+            exit 1
+          fi
+          export PRESCRIPTION_FIXTURE_CONTAINER_ID="$fixture_id"
+          if ! [[ "$PRESCRIPTION_FIXTURE_CONTAINER_ID" =~ ^[0-9a-f]{64}$ ]]; then
+            echo "Invalid disposable prescription fixture identity" >&2
+            exit 1
+          fi
+          source "$root/public-prescription-intake-hold-guard.sh"
+          trap 'fixture_cleanup || true' EXIT
+          ready=false
+          for i in $(seq 1 40); do
+            # The image uses a temporary Unix-socket server during initialization.
+            # Wait for the final postgres process at PID 1 and its own socket.
+            if fixture_final_process && fixture_psql -At -c "SELECT current_database() || '|' || current_user || '|' || (inet_server_addr() IS NULL)::text || '|' || current_setting('listen_addresses')" 2>/dev/null | grep -qx 'prescription_fixture|postgres|true|'; then
+              ready=true
+              break
+            fi
+            sleep 1
+          done
+          if [[ "$ready" != true ]]; then
+            echo "Isolated socket fixture refused or not ready" >&2
+            exit 1
+          fi
+          if ! fixture_empty="$(fixture_psql -At -c "SELECT (to_regclass('public.store_prescription_uploads') IS NULL AND to_regclass('storage.objects') IS NULL AND NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname IN ('anon','authenticated')))::text")"; then
+            echo "Fixture emptiness check failed" >&2
+            exit 1
+          fi
+          if [[ "$fixture_empty" != true ]]; then
+            echo "Refusing non-empty prescription fixture" >&2
+            exit 1
+          fi
+          # Copy precisely the fixture and its two review-only SQL inputs.
+          # Keep their original names and \ir semantics; do not copy other SQL.
+          fixture_copy_sql "$root" public-prescription-intake-hold-fixture.sql
+          fixture_copy_sql "$root" public-prescription-intake-hold-review.sql
+          fixture_copy_sql "$root" public-prescription-intake-hold-revert-review.sql
+          fixture_psql -f /tmp/public-prescription-intake-hold-fixture.sql | tee prescription-proof.log
+          if [[ "$(grep -c 'PASS: direct grants, role checks, storage scope, drift guard and rollback' prescription-proof.log)" != 1 ]]; then
+            echo "Required native grant/role/rollback evidence missing" >&2
+            exit 1
+          fi

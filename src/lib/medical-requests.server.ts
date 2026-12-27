@@ -1,10 +1,10 @@
 import { submitSchema } from './medical-request-schema'
+import { getPublicSupabase } from './supabase-public.server'
 
 const UNCONFIRMED = 'تعذّر تأكيد تسجيل الطلب. احتفظ برقم المتابعة واستفسر من الصيدلية أو أعد المحاولة بنفس الرقم.'
 
 export async function submitMedicalRequestServer(raw: unknown) {
   const data = submitSchema.parse(raw)
-  const { getPublicSupabase } = await import('./supabase-public.server')
   const supabase = getPublicSupabase()
 
   // Guest INSERT is permitted, but SELECT is not. The attempt UUID is generated

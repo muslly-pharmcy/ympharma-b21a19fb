@@ -1,0 +1,153 @@
+import { Link } from '@tanstack/react-router'
+import { Baby, Network, Stethoscope, CalendarClock, ArrowLeft, Scale } from 'lucide-react'
+import { Reveal, Stagger, RevealItem } from '@/shared/components/motion/Reveal'
+import { ToolsIntroSection } from '@/shared/components/home/ToolsIntroSection'
+
+
+export const TOOLS = [
+  {
+    to: '/tools/pediatric-dose' as const,
+    icon: Baby,
+    title: 'إرشاد جرعات الأطفال',
+    desc: 'جهّز معلومات الدواء والوصفة لمراجعة الصيدلي؛ الحساب الرقمي غير متاح.',
+    long: 'لا تصدر الأداة جرعات رقمية دون تحقق من المستحضر وتعليمات المختص.',
+    accent: 'from-sky-500/20 to-cyan-400/10',
+    iconClass: 'text-sky-600 bg-sky-50',
+  },
+  {
+    to: '/tools/interactions' as const,
+    icon: Network,
+    title: 'فاحص التداخلات الدوائية',
+    desc: 'استعرض التداخلات المسجلة ضمن قاعدة بيانات محدودة.',
+    long: 'غياب نتيجة لا يؤكد الأمان ولا يغني عن مراجعة الصيدلي.',
+    accent: 'from-emerald-500/20 to-teal-400/10',
+    iconClass: 'text-emerald-600 bg-emerald-50',
+  },
+  {
+    to: '/tools/symptoms' as const,
+    icon: Stethoscope,
+    title: 'مرشد الأعراض',
+    desc: 'تعرف على علامات الخطر ومتى تطلب تقييمًا من مختص.',
+    long: 'مرشد توعوي محدود لا يشخّص الحالة ولا يقترح شراء علاج.',
+    accent: 'from-violet-500/20 to-fuchsia-400/10',
+    iconClass: 'text-violet-600 bg-violet-50',
+  },
+  {
+    to: '/tools/schedule' as const,
+    icon: CalendarClock,
+    title: 'مخطط جدول الأدوية',
+    desc: 'دوّن المواعيد المؤكدة من الوصفة دون حساب تلقائي.',
+    long: 'الجدول مؤقت داخل الصفحة ولا يرسل تنبيهات أو يصدّر تقويمًا.',
+    accent: 'from-amber-500/20 to-orange-400/10',
+    iconClass: 'text-amber-600 bg-amber-50',
+  },
+  {
+    to: '/tools/bmi' as const,
+    icon: Scale,
+    title: 'حاسبة كتلة الجسم للبالغين',
+    desc: 'احسب مؤشر كتلة الجسم للبالغين فقط.',
+    long: 'نتيجة حسابية للفرز العام، وليست تشخيصًا أو توصية بكمية الماء.',
+    accent: 'from-cyan-500/20 to-blue-400/10',
+    iconClass: 'text-cyan-600 bg-cyan-50',
+  },
+]
+
+export const TOOL_FAQS = [
+  {
+    q: 'هل استخدام الأدوات مجاني؟',
+    a: 'نعم، جميع الأدوات مجانية ولا تحتاج تسجيل دخول.',
+  },
+  {
+    q: 'هل تغني هذه الأدوات عن الطبيب أو الصيدلي؟',
+    a: 'لا. الأدوات توعوية محدودة، والقرار الطبي يعود للطبيب أو الصيدلي المختص.',
+  },
+  {
+    q: 'هل تُحفظ بياناتي الصحية؟',
+    a: 'لا تدخل بيانات هوية أو بيانات مرضى. تُرسل أسماء المواد الفعالة إلى الخادم لفحص السجلات؛ جدول المواعيد الجديد مؤقت داخل الصفحة.',
+  },
+  {
+    q: 'هل يمكنني طلب الدواء بعد استخدام الأداة؟',
+    a: 'نعم، يمكنك تصفّح المتجر أو إرسال طلب عبر واتساب ليراجعه الصيدلي قبل الصرف والتوصيل داخل عدن.',
+  },
+]
+
+
+
+export function ToolsHub() {
+  return (
+    <div dir="rtl" className="mx-auto max-w-5xl px-4 py-10">
+      <Reveal className="mb-8 text-center">
+        <p className="mb-2 inline-flex items-center gap-2 rounded-full border border-primary/20 bg-white/60 px-3 py-1 text-[11px] font-semibold text-primary backdrop-blur">
+          أدوات إرشادية · لا تغني عن استشارة الطبيب
+        </p>
+        <h1 className="text-fluid-title font-black text-gray-900">الأدوات الطبية التفاعلية</h1>
+        <p className="mx-auto mt-2 max-w-2xl text-sm leading-7 text-gray-600">
+          خمس أدوات عربية توعوية، تعرض حدود المعلومات بوضوح، وتدعم مراجعة المختص دون اتخاذ قرار طبي نيابة عن المستخدم.
+        </p>
+
+      </Reveal>
+
+      <Stagger className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        {TOOLS.map((tool) => (
+          <RevealItem key={tool.to}>
+            <Link
+              to={tool.to}
+              preload="intent"
+              className="glass-card press-scale group relative flex h-full flex-col gap-3 overflow-hidden p-5"
+            >
+              <span
+                aria-hidden
+                className={`pointer-events-none absolute -left-10 -top-10 h-32 w-32 rounded-full bg-gradient-to-br ${tool.accent} blur-2xl`}
+              />
+              <span
+                className={`relative flex h-12 w-12 items-center justify-center rounded-2xl ${tool.iconClass}`}
+              >
+                <tool.icon className="h-6 w-6" aria-hidden />
+              </span>
+              <div className="relative">
+                <h2 className="text-base font-bold text-gray-900">{tool.title}</h2>
+                <p className="mt-1 text-xs leading-6 text-gray-600">{tool.desc}</p>
+                <p className="mt-2 text-xs leading-6 text-gray-500">{tool.long}</p>
+              </div>
+
+              <span className="relative mt-auto inline-flex items-center gap-1 text-xs font-semibold text-primary">
+                ابدأ الآن
+                <ArrowLeft className="h-3.5 w-3.5 transition group-hover:-translate-x-1" aria-hidden />
+              </span>
+            </Link>
+          </RevealItem>
+        ))}
+      </Stagger>
+
+      <section className="mt-10">
+        <h2 className="mb-3 text-lg font-bold text-gray-900">متى تستخدم هذه الأدوات؟</h2>
+        <p className="text-sm leading-8 text-gray-600">
+          استخدم إرشاد الجرعات للتحضير لمراجعة المختص؛ وفاحص التداخلات للاطلاع على السجلات المحدودة. دوّن مواعيد الوصفة المؤكدة، أو احسب مؤشر كتلة الجسم للبالغين. يمكنك دائماً
+          مراجعة{' '}
+          <Link to="/guides" className="font-semibold text-primary">
+            الأدلة الدوائية
+          </Link>{' '}
+          أو التواصل مع صيدلي عبر{' '}
+          <Link to="/request" className="font-semibold text-primary">
+            نموذج الطلب
+          </Link>
+          .
+        </p>
+      </section>
+
+      <section className="mt-8">
+        <h2 className="mb-3 text-lg font-bold text-gray-900">أسئلة شائعة</h2>
+        <div className="space-y-3">
+          {TOOL_FAQS.map((f) => (
+            <div key={f.q} className="glass-card p-4">
+              <h3 className="text-sm font-bold text-gray-900">{f.q}</h3>
+              <p className="mt-1 text-sm leading-7 text-gray-600">{f.a}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <ToolsIntroSection />
+    </div>
+  )
+}
