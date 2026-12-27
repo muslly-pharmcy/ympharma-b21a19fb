@@ -1,0 +1,31 @@
+name: Public prescription privacy native fixture
+
+on:
+  pull_request:
+    paths:
+      - 'scripts/sql/public-prescription-intake-hold-*.sql'
+      - '.github/workflows/public-prescription-intake-isolated.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify only on disposable PostgreSQL
+        run: |
+          docker run -d --name prescription-fixture -e POSTGRES_HOST_AUTH_METHOD=trust postgres:17
+          trap 'docker rm -f prescription-fixture >/dev/null 2>&1 || true' EXIT
+          for i in $(seq 1 40); do
+            if docker exec prescription-fixture pg_isready -h 127.0.0.1 -U postgres; then break; fi
+            sleep 1
+          done
+          docker exec prescription-fixture pg_isready -h 127.0.0.1 -U postgres
+          docker cp scripts/sql prescription-fixture:/fixture
+          docker exec prescription-fixture psql -U postgres -v ON_ERROR_STOP=1 -f /fixture/public-prescription-intake-hold-fixture.sql

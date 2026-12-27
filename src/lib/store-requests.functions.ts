@@ -14,8 +14,6 @@ const phoneSchema = z
 
 const nameSchema = z.string().trim().min(2, 'الاسم قصير جداً').max(120)
 
-const MAX_FILE_BYTES = 6 * 1024 * 1024 // 6MB decoded
-
 const prescriptionSchema = z.object({
   fullName: nameSchema,
   phone: phoneSchema,
@@ -25,61 +23,11 @@ const prescriptionSchema = z.object({
   fileData: z.string().max(9_000_000).optional(),
 })
 
-function decodeDataUrl(dataUrl: string): { bytes: Uint8Array; contentType: string } | null {
-  const match = dataUrl.match(/^data:([\w/+.-]+);base64,(.+)$/)
-  if (!match) return null
-  const contentType = match[1] ?? 'application/octet-stream'
-  if (!/^image\/(png|jpe?g|webp|heic|heif)$|^application\/pdf$/.test(contentType)) return null
-  const binary = atob(match[2] ?? '')
-  const bytes = new Uint8Array(binary.length)
-  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i)
-  if (bytes.byteLength > MAX_FILE_BYTES) return null
-  return { bytes, contentType }
-}
-
-/** Submit a prescription photo + contact details. Staff preview requires fresh authorization. */
+/** Legacy guest prescription intake is held until protected storage and staff access are verified. */
 export const submitPrescriptionUpload = createServerFn({ method: 'POST' })
   .validator((raw: unknown) => prescriptionSchema.parse(raw))
-  .handler(async ({ data }) => {
-    const { supabaseAdmin } = await import('@/integrations/supabase/client.server')
-
-    let filePath: string | null = null
-
-    if (data.fileData) {
-      const decoded = decodeDataUrl(data.fileData)
-      if (!decoded) throw new Error('صيغة الملف غير مدعومة أو الحجم كبير (الحد 6 ميجابايت)')
-      const ext = decoded.contentType === 'application/pdf' ? 'pdf' : decoded.contentType.split('/')[1] ?? 'jpg'
-      const path = `uploads/${new Date().toISOString().slice(0, 10)}/${crypto.randomUUID()}.${ext}`
-      const { error: upErr } = await supabaseAdmin.storage
-        .from('prescriptions')
-        .upload(path, decoded.bytes, { contentType: decoded.contentType, upsert: false })
-      if (upErr) throw new Error('تعذّر رفع الصورة، حاول مرة أخرى')
-      filePath = path
-    }
-
-    const { data: row, error } = await supabaseAdmin
-      .from('store_prescription_uploads')
-      .insert({
-        full_name: data.fullName,
-        phone: data.phone,
-        notes: data.notes ?? null,
-        file_path: filePath,
-        file_name: data.fileName ?? null,
-      })
-      .select('id')
-      .single()
-    if (error) throw new Error('تعذّر حفظ الطلب، حاول مرة أخرى')
-
-    const { syncCrmEvent } = await import('@/lib/integrations/google-sheets/sync.server')
-    void syncCrmEvent({
-      source: 'inquiry',
-      category: 'وصفة طبية',
-      fullName: data.fullName,
-      phone: data.phone,
-      details: `رفع وصفة طبية — رقم الطلب ${row.id}${data.notes ? ` — ${data.notes}` : ''}`,
-    })
-
-    return { id: row?.id as string }
+  .handler(async (): Promise<{ id: string }> => {
+    throw new Error('رفع الوصفات غير متاح حاليًا. تواصل مع الصيدلي لمعرفة طريقة التسليم الآمنة.')
   })
 
 const refillSchema = z.object({

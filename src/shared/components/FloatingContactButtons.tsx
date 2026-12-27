@@ -51,14 +51,15 @@ export function FloatingContactButtons() {
 
         <motion.button
           onClick={() => setRxOpen(true)}
-          aria-label="رفع الوصفة الطبية"
+          aria-label="مراجعة الوصفة الطبية"
+          aria-haspopup="dialog"
           whileHover={hover}
           whileTap={tap}
           transition={spring}
           className="dock-item group flex h-12 w-12 items-center justify-center rounded-2xl bg-white text-primary shadow-lg ring-1 ring-primary/20"
         >
           <FileImage className="h-6 w-6" />
-          <span className="dock-tip">رفع الوصفة</span>
+          <span className="dock-tip">مراجعة الوصفة</span>
         </motion.button>
       </div>
       {open && <AiHealthBot onClose={() => setOpen(false)} />}
