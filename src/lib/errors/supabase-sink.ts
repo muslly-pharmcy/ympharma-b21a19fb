@@ -69,7 +69,7 @@ function shouldSend(key: string): boolean {
 
 type ErrorRow = {
   level: 'error'
-  source: string
+  source: 'client'
   message: string
   stack: string | null
   url: string | null
@@ -120,6 +120,7 @@ async function buildPayload(report: ErrorReport): Promise<ErrorRow | null> {
   const extra = {
     ...deviceInfo(),
     ...(report.extra ?? {}),
+    boundary: truncate(report.boundary, 100) ?? 'unknown',
     correlationId: report.correlationId,
     kind: report.kind,
     status: report.status,
@@ -130,7 +131,7 @@ async function buildPayload(report: ErrorReport): Promise<ErrorRow | null> {
 
   const payload: ErrorRow = {
     level: 'error',
-    source: truncate(report.boundary, 100) ?? 'unknown',
+    source: 'client',
     message: truncate(report.message, 2000) ?? 'unknown',
     stack: truncate(report.stack ?? null, 20000),
     url: truncate(report.route ?? null, 2000),
@@ -143,6 +144,7 @@ async function buildPayload(report: ErrorReport): Promise<ErrorRow | null> {
   if (extraStr.length > 7500) {
     payload.extra = {
       truncated: true,
+      boundary: truncate(report.boundary, 100) ?? 'unknown',
       kind: report.kind,
       correlationId: report.correlationId,
     } as unknown as Record<string, never>
