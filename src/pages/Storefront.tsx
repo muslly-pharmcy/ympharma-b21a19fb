@@ -83,7 +83,7 @@ export default function Storefront() {
       <section className="px-4 pt-6 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-6xl">
           <GlassHero search={<HeroSearch search={rawSearch} onSearchChange={setRawSearch} resultCount={data?.total ?? products.length} />} />
-          <nav aria-label="الأقسام المختارة" className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
+          <nav aria-label="الأقسام المختارة" className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
             <Link to="/shop" search={{ q: 'بشرة', page: 1 }} className="musally-category press-scale">
               <span className="musally-tile-icon" aria-hidden="true"><Droplets className="h-5 w-5" /></span>
               <span>العناية بالبشرة</span>
@@ -92,9 +92,13 @@ export default function Storefront() {
               <span className="musally-tile-icon" aria-hidden="true"><Leaf className="h-5 w-5" /></span>
               <span>العناية بالشعر</span>
             </Link>
-            <Link to="/ai-chat" className="musally-category press-scale col-span-2 sm:col-span-1">
+            <a href="https://guide.muslly.com/" target="_blank" rel="noopener noreferrer" className="musally-category press-scale">
               <span className="musally-tile-icon" aria-hidden="true"><BookOpen className="h-5 w-5" /></span>
-              <span>دليل الأدوية</span>
+              <span>دليل الدواء اليمني</span>
+            </a>
+            <Link to="/ai-chat" className="musally-category press-scale">
+              <span className="musally-tile-icon" aria-hidden="true"><MessageCircle className="h-5 w-5" /></span>
+              <span>المساعد الصيدلاني</span>
             </Link>
           </nav>
         </div>
