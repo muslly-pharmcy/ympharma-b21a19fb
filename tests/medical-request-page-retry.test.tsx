@@ -18,6 +18,7 @@ function fill(){
  fireEvent.change(screen.getByLabelText('رقم الهاتف / واتساب *'),{target:{value:'777000000'}})
 }
 beforeEach(()=>{
+ vi.stubGlobal('fetch',()=>{throw Error('UI fixture forbids external network access')})
  sessionStorage.clear();submit.mockReset()
  vi.stubGlobal('crypto',{randomUUID:vi.fn().mockReturnValueOnce(first).mockReturnValueOnce(second)})
 })
