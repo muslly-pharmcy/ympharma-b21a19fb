@@ -1,4 +1,7 @@
 import { readFileSync } from 'node:fs'
+import { runInNewContext } from 'node:vm'
+import ts from 'typescript'
+import { z } from 'zod'
 import { describe, expect, it } from 'vitest'
 
 const read = (file: string) => readFileSync(new URL('../' + file, import.meta.url), 'utf8')
@@ -37,5 +40,62 @@ describe('public prescription and OCR privacy boundary', () => {
     const block = source.split('export const submitPrescriptionUpload')[1]?.split('const refillSchema')[0] ?? ''
     expect(block).toContain('throw new Error')
     expect(block).not.toMatch(/supabaseAdmin|syncCrmEvent|\.upload\(|\.insert\(|console\./)
+  })
+})
+
+/** Run the actual endpoint handler with only framework plumbing injected.
+ * Any attempt to load a provider, database, or external connector throws.
+ */
+function loadHeldEndpoints(file: string) {
+  type Handler = (context: { data: unknown }) => Promise<unknown>
+  type Validator = (raw: unknown) => unknown
+  function createServerFn() {
+    let validate: Validator | undefined
+    const chain = {
+      middleware: () => chain,
+      validator: (fn: Validator) => { validate = fn; return chain },
+      handler: (fn: Handler) => (input: { data: unknown }) =>
+        fn({ data: validate ? validate(input.data) : input.data }),
+    }
+    return chain
+  }
+  const dependencies: Record<string, unknown> = {
+    '@tanstack/react-start': { createServerFn },
+    zod: { z },
+    '@/integrations/supabase/auth-middleware': { requireSupabaseAuth: () => {} },
+  }
+  const exports: Record<string, (input: { data: unknown }) => Promise<unknown>> = {}
+  const requireMock = (id: string) => {
+    if (Object.prototype.hasOwnProperty.call(dependencies, id)) return dependencies[id]
+    throw new Error('Unexpected dependency: ' + id)
+  }
+  const compiled = ts.transpileModule(read(file), {
+    fileName: file,
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
+    reportDiagnostics: true,
+  })
+  expect(compiled.diagnostics ?? []).toEqual([])
+  runInNewContext(compiled.outputText, { exports, module: { exports }, require: requireMock })
+  return exports
+}
+
+describe('legacy server handler privacy hold (synthetic)', () => {
+  it.each(['prescription', 'lab'])('refuses %s OCR without ever loading a provider', async (mode) => {
+    const { scanPrescriptionImage } = loadHeldEndpoints('src/lib/rx-scan.functions.ts')
+    const result = await scanPrescriptionImage!({ data: {
+      imageData: 'data:image/png;base64,' + 'A'.repeat(64),
+      mode,
+    } })
+    expect(result).toMatchObject({ ok: false, scan: null, matches: [] })
+  })
+
+  it.each([false, true])('refuses guest intake with file present = %s, without opening storage or CRM', async (withFile) => {
+    const { submitPrescriptionUpload } = loadHeldEndpoints('src/lib/store-requests.functions.ts')
+    await expect(submitPrescriptionUpload!({ data: {
+      fullName: 'Synthetic Test',
+      phone: '00000000',
+      notes: 'Synthetic',
+      ...(withFile ? { fileName: 'synthetic.png', fileData: 'data:image/png;base64,' + 'A'.repeat(64) } : {}),
+    } })).rejects.toThrow('رفع الوصفات غير متاح')
   })
 })
