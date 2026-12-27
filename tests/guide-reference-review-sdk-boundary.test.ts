@@ -1,7 +1,6 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import type { Database } from '../src/integrations/supabase/types'
 import { beforeEach,afterEach,describe,expect,it,vi } from 'vitest'
-import { readGuideReferenceReview, readGuideReferenceSummary, readGuideReferenceScope } from '../src/lib/guide-reference-review.functions'
 
 type FixtureContext={supabase:SupabaseClient<Database>;userId:string}
 type FixtureRequest={data?:unknown;context:FixtureContext}
@@ -19,10 +18,16 @@ vi.mock('@tanstack/react-start',()=>({
     const builder={
       middleware:(chain:FixtureMiddleware[])=>{middleware.push(...chain);return builder},
       validator:(fn:(value:unknown)=>unknown)=>{validator=fn;return builder},
-      handler:(handler:FixtureHandler)=>async({data,context}:FixtureRequest)=>{
-        const parsed=validator(data)
-        const run=(i:number):unknown =>i===middleware.length?handler({data:parsed,context}):middleware[i]!({context,next:()=>run(i+1)})
-        return run(0)
+      handler:(rpcOrHandler:FixtureHandler,providerHandler?:FixtureHandler)=>{
+        // The actual TanStack compiler emits .handler(extractedRpc, serverHandler)
+        // for provider modules. Raw-source unit runners pass just serverHandler.
+        const handler=providerHandler??rpcOrHandler
+        const execute=async({data,context}:FixtureRequest)=>{
+          const parsed=validator(data)
+          const run=(i:number):unknown =>i===middleware.length?handler({data:parsed,context}):middleware[i]!({context,next:()=>run(i+1)})
+          return run(0)
+        }
+        return Object.assign(execute,{__executeServer:execute})
       },
     }
     return builder
@@ -31,6 +36,22 @@ vi.mock('@tanstack/react-start',()=>({
 vi.mock('@tanstack/react-start/server',()=>({getRequest:()=>undefined,getRequestHeader:()=>undefined,setResponseHeader:headers,setResponseHeaders:headers}))
 vi.mock('@/integrations/supabase/auth-middleware',()=>({requireSupabaseAuth:({next}:{next:()=>unknown})=>next()}))
 vi.mock('@/lib/supabase-user.server',()=>({createCallerSupabaseClient:()=>{throw new Error('No external auth client permitted')}}))
+
+// In CI the Vite/TanStack compiler exports RPC callers in the unsplit file;
+// execute the real provider-side implementation, not the SSR network thunk.
+// In a standalone unit runner without that compiler, the same module query
+// exposes the raw functions, so the one-argument fixture above still applies.
+type GuideFunctions=typeof import('../src/lib/guide-reference-review.functions')
+type GuideServerName='readGuideReferenceReview'|'readGuideReferenceSummary'|'readGuideReferenceScope'
+const provider=await vi.importActual<Record<string,unknown>>('../src/lib/guide-reference-review.functions.ts?tss-serverfn-split')
+function serverProvider<K extends GuideServerName>(name:K):GuideFunctions[K] {
+  const candidate=provider[name+'_createServerFn_handler']??provider[name]
+  if(typeof candidate!=='function') throw new Error('Guide server provider export missing: '+name)
+  return candidate as GuideFunctions[K]
+}
+const readGuideReferenceReview=serverProvider('readGuideReferenceReview')
+const readGuideReferenceSummary=serverProvider('readGuideReferenceSummary')
+const readGuideReferenceScope=serverProvider('readGuideReferenceScope')
 
 const counters={total:4,invalid_name:1,new_reference_only:2,review_name_or_conflicting_fields:1,exact_reference_fields_review:0,available_reference:2,missing_or_nonpositive:1,conflict:1,verified_identity:0,auto_publish:0}
 type Key=keyof typeof counters

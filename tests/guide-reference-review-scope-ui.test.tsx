@@ -18,6 +18,7 @@ const counters={total:1,invalid_name:0,new_reference_only:1,review_name_or_confl
 const data=(scopeKey:string,name:string)=>({scopeKey,batch:{id:'batch-'+scopeKey,expected_rows:1,source_retrieved_on:'synthetic-date',sealed_at:'synthetic'},count:1,page:1,pageSize:50,summary:counters,anomaly:null,rows:[{source_id:1,name,scientific_name:null,manufacturer:null,concentration:null,packaging:null,agent_name:null,source_item_code:null,reference_price_yer:null,price_status:'missing_or_nonpositive',decision:'new_reference_only',candidates_count:0}]})
 function deferred<T>() {let resolve!:(v:T)=>void;let reject!:(reason:unknown)=>void;const promise=new Promise<T>((a,b)=>{resolve=a;reject=b});return {promise,resolve,reject}}
 let client:QueryClient
+let visibility:DocumentVisibilityState='visible'
 function mount() {
   const view=render(<QueryClientProvider client={client}><GuideReferenceReview/></QueryClientProvider>)
   const open=()=>fireEvent.click(screen.getByRole('button',{name:/دليل الدواء اليمني/}))
@@ -26,6 +27,8 @@ function mount() {
 describe('guide panel revalidates and retires scope/session cache',()=>{
   beforeEach(()=>{
     vi.resetAllMocks()
+    visibility='visible'
+    vi.spyOn(document,'visibilityState','get').mockImplementation(()=>visibility)
     fixture.session={user:{id:'synthetic-a'},access_token:'must-not-enter-query-key'}
     fixture.scope.mockResolvedValue({scopeKey:scopeA})
     fixture.review.mockResolvedValue(data(scopeA,'Reference Organization A'))
@@ -33,7 +36,7 @@ describe('guide panel revalidates and retires scope/session cache',()=>{
     client=new QueryClient({defaultOptions:{queries:{retry:false}}})
     vi.stubGlobal('fetch',vi.fn(()=>Promise.reject(new Error('No external network'))))
   })
-  afterEach(()=>{cleanup();client.clear();focusManager.setFocused(undefined);onlineManager.setOnline(true);expect(globalThis.fetch).not.toHaveBeenCalled();vi.unstubAllGlobals()})
+  afterEach(()=>{cleanup();client.clear();focusManager.setFocused(undefined);onlineManager.setOnline(true);expect(globalThis.fetch).not.toHaveBeenCalled();vi.unstubAllGlobals();vi.restoreAllMocks();vi.useRealTimers()})
   it('same-user organization or role change hides prior rows while scope is revalidated, then retires the old data cache',async()=>{
     const view=mount();view.open()
     await screen.findByText('Reference Organization A')
@@ -111,4 +114,82 @@ describe('guide panel revalidates and retires scope/session cache',()=>{
     expect(screen.queryByText('Must Not Render')).toBeNull()
     expect(screen.queryByLabelText('حالة مراجعة الدفعة')).toBeNull()
   })
+  it('pagehide synchronously removes private content before BFCache, and pageshow requires a fresh scope response',async()=>{
+    const view=mount();view.open();await screen.findByText('Reference Organization A')
+    const next=deferred<{scopeKey:string}>()
+    fixture.scope.mockReturnValue(next.promise)
+    fireEvent(window,new Event('pagehide'))
+    expect(screen.queryByText('Reference Organization A')).toBeNull()
+    expect(screen.queryByLabelText('حالة مراجعة الدفعة')).toBeNull()
+    fireEvent(window,new Event('pageshow'))
+    await waitFor(()=>expect(fixture.scope.mock.calls.length).toBeGreaterThan(1))
+    expect(screen.queryByText('Reference Organization A')).toBeNull()
+    await act(async()=>next.resolve({scopeKey:scopeA}))
+    await screen.findByText('Reference Organization A')
+  })
+  it('document hidden remains masked even when an outstanding scope promise resolves, then visible requires fresh proof',async()=>{
+    const view=mount();view.open();await screen.findByText('Reference Organization A')
+    const first=deferred<{scopeKey:string}>()
+    fixture.scope.mockReturnValue(first.promise)
+    visibility='hidden';fireEvent(document,new Event('visibilitychange'))
+    expect(screen.queryByText('Reference Organization A')).toBeNull()
+    visibility='visible';fireEvent(document,new Event('visibilitychange'))
+    await waitFor(()=>expect(fixture.scope.mock.calls.length).toBeGreaterThan(1))
+    visibility='hidden';fireEvent(document,new Event('visibilitychange'))
+    await act(async()=>first.resolve({scopeKey:scopeA}))
+    expect(screen.queryByText('Reference Organization A')).toBeNull()
+    const second=deferred<{scopeKey:string}>()
+    fixture.scope.mockReturnValue(second.promise)
+    visibility='visible';fireEvent(document,new Event('visibilitychange'))
+    expect(screen.queryByText('Reference Organization A')).toBeNull()
+    await act(async()=>second.resolve({scopeKey:scopeA}))
+    await screen.findByText('Reference Organization A')
+  })
+  it('absolute scope expiry refuses a previously successful cached scope snapshot',async()=>{
+    const view=mount();view.open();await screen.findByText('Reference Organization A')
+    const now=Date.now()
+    vi.spyOn(Date,'now').mockReturnValue(now+11_000)
+    view.rerenderSession()
+    expect(screen.queryByText('Reference Organization A')).toBeNull()
+    expect(screen.queryByLabelText('حالة مراجعة الدفعة')).toBeNull()
+  })
+  it('expiry timer masks cached private data even when scope polling is suspended',async()=>{
+    vi.useFakeTimers()
+    const view=mount();view.open()
+    for(let i=0;i<5;i++) await act(async()=>vi.advanceTimersByTimeAsync(1))
+    expect(screen.queryByText('Reference Organization A')).not.toBeNull()
+    await act(async()=>{focusManager.setFocused(false)})
+    await act(async()=>vi.advanceTimersByTimeAsync(10_001))
+    expect(screen.queryByText('Reference Organization A')).toBeNull()
+    expect(screen.queryByLabelText('حالة مراجعة الدفعة')).toBeNull()
+  })
+
+  it('the display lease does not extend when the wall clock is moved backward',async()=>{
+    vi.useFakeTimers()
+    const view=mount();view.open()
+    for(let i=0;i<5;i++) await act(async()=>vi.advanceTimersByTimeAsync(1))
+    expect(screen.queryByText('Reference Organization A')).not.toBeNull()
+    await act(async()=>{focusManager.setFocused(false)})
+    await act(async()=>vi.advanceTimersByTimeAsync(5_000))
+    vi.setSystemTime(Date.now()-4_000)
+    await act(async()=>vi.advanceTimersByTimeAsync(5_001))
+    expect(screen.queryByText('Reference Organization A')).toBeNull()
+  })
+
+  it('pageshow restarts an unfinished initial proof instead of accepting a pre-hide response',async()=>{
+    const first=deferred<{scopeKey:string}>()
+    const fresh=deferred<{scopeKey:string}>()
+    fixture.scope.mockReturnValueOnce(first.promise).mockReturnValue(fresh.promise)
+    const view=mount();view.open()
+    await waitFor(()=>expect(fixture.scope).toHaveBeenCalledTimes(1))
+    fireEvent(window,new Event('pagehide'))
+    fireEvent(window,new Event('pageshow'))
+    await waitFor(()=>expect(fixture.scope).toHaveBeenCalledTimes(2))
+    await act(async()=>first.resolve({scopeKey:scopeA}))
+    expect(screen.queryByText('Reference Organization A')).toBeNull()
+    fixture.review.mockResolvedValue(data(scopeB,'Reference Fresh Scope B'))
+    await act(async()=>fresh.resolve({scopeKey:scopeB}))
+    await screen.findByText('Reference Fresh Scope B')
+  })
+
 })

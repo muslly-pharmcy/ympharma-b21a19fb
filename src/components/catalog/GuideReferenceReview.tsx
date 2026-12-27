@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { readGuideReferenceReview, readGuideReferenceScope } from '@/lib/guide-reference-review.functions'
 import { missingReferenceFields } from '@/lib/guide-reference-review-summary'
@@ -13,6 +14,7 @@ type PriceState = keyof typeof priceStates
 type Decision = 'all'|keyof typeof decisions
 const privateKey='private-guide-reference-review'
 const scopePattern=/^[0-9a-f]{64}$/
+const SCOPE_LEASE_MS=10_000
 export function GuideReferenceReview() {
   const {session,isLoading}=useAuth()
   const [open,setOpen]=useState(false)
@@ -39,9 +41,64 @@ function GuideReviewPanel({sessionKey}:{sessionKey:string}) {
     queryKey:[privateKey,sessionKey,'scope'],
     queryFn:()=>readGuideReferenceScope(),
     gcTime:0,staleTime:0,retry:false,
-    refetchInterval:10_000,refetchIntervalInBackground:false,
+    refetchInterval:SCOPE_LEASE_MS,refetchIntervalInBackground:false,
     refetchOnWindowFocus:'always',refetchOnReconnect:'always',
   })
+  // A successful scope probe grants only a short display lease. Expiry is
+  // independent of the query's polling timer, including when polling pauses.
+  const [expiredProbeAt,setExpiredProbeAt]=useState<number|null>(null)
+  useEffect(()=>{
+    const updatedAt=scope.dataUpdatedAt
+    const age=Date.now()-updatedAt
+    if(!updatedAt || age<0 || age>=SCOPE_LEASE_MS) return
+    const timer=setTimeout(()=>setExpiredProbeAt(updatedAt),SCOPE_LEASE_MS-age)
+    return ()=>clearTimeout(timer)
+  },[scope.dataUpdatedAt])
+  const age=Date.now()-scope.dataUpdatedAt
+  const leaseFresh=scope.dataUpdatedAt>0 && expiredProbeAt!==scope.dataUpdatedAt && age>=0 && age<SCOPE_LEASE_MS
+  const [visibilityBlocked,setVisibilityBlocked]=useState(
+    ()=>typeof document==='undefined' || document.visibilityState!=='visible',
+  )
+  const visibilityEpoch=useRef(0)
+  const discardVisibilityProof=useCallback(()=>{visibilityEpoch.current++},[])
+  const maskVisibility=useCallback(()=>{
+    discardVisibilityProof()
+    // A BFCache snapshot may be taken immediately after pagehide. Commit
+    // removal of the sensitive DOM synchronously, not in a later effect.
+    flushSync(()=>setVisibilityBlocked(true))
+  },[discardVisibilityProof])
+  const refetchScope=scope.refetch
+  const revalidateVisibleScope=useCallback(()=>{
+    maskVisibility()
+    if(document.visibilityState!=='visible') return
+    const epoch=visibilityEpoch.current
+    const requestedAt=Date.now()
+    // A request begun before pagehide is not proof of the resumed session.
+    void client.cancelQueries({queryKey:[privateKey,sessionKey,'scope'],exact:true}).then(()=>{
+      if(visibilityEpoch.current!==epoch || document.visibilityState!=='visible') return null
+      return refetchScope({cancelRefetch:true})
+    }).then(next=>{
+      if(next && visibilityEpoch.current===epoch && document.visibilityState==='visible' &&
+         next.isSuccess && next.fetchStatus==='idle' && next.dataUpdatedAt>=requestedAt) {
+        setVisibilityBlocked(false)
+      }
+    }).catch(()=>{/* fail closed until a new successful scope read */})
+  },[client,sessionKey,maskVisibility,refetchScope])
+  useEffect(()=>{
+    const onVisibility=()=>{
+      if(document.visibilityState==='visible') revalidateVisibleScope()
+      else maskVisibility()
+    }
+    window.addEventListener('pagehide',maskVisibility)
+    window.addEventListener('pageshow',revalidateVisibleScope)
+    document.addEventListener('visibilitychange',onVisibility)
+    return ()=>{
+      discardVisibilityProof()
+      window.removeEventListener('pagehide',maskVisibility)
+      window.removeEventListener('pageshow',revalidateVisibleScope)
+      document.removeEventListener('visibilitychange',onVisibility)
+    }
+  },[discardVisibilityProof,maskVisibility,revalidateVisibleScope])
   const scopeKey=scope.isSuccess && typeof scope.data?.scopeKey==='string' && scopePattern.test(scope.data.scopeKey) ? scope.data.scopeKey : null
   const priorScope=useRef<string|null>(null)
   useEffect(()=>{
@@ -57,13 +114,14 @@ function GuideReviewPanel({sessionKey}:{sessionKey:string}) {
     refetchOnWindowFocus:'always',refetchOnReconnect:'always',
   })
   const scopeReady=scope.isSuccess && scopeKey!==null && scope.fetchStatus==='idle'
+    && leaseFresh && !visibilityBlocked && typeof document!=='undefined' && document.visibilityState==='visible'
   const dataReady=scopeReady && result.isSuccess && result.fetchStatus==='idle' && result.data.scopeKey===scopeKey
   const response=dataReady?result.data:null
   const data=response&&!response.anomaly?response:null
   const summary=data?.batch&&data.summary?{expectedRows:data.batch.expected_rows,summary:data.summary}:null
   const scopeDenied=scope.isError || (scope.isSuccess && scopeKey===null)
   const wrongScope=scopeReady&&result.isSuccess&&result.fetchStatus==='idle'&&result.data.scopeKey!==scopeKey
-  const retry=()=>{void scope.refetch();if(scopeKey)void result.refetch()}
+  const retry=()=>{revalidateVisibleScope();if(scopeKey)void result.refetch()}
   const selectDecision=(value:Decision)=>{setDecision(value);setQuery(q=>({...q,decision:value,page:1}))}
   return <div className="mt-4 space-y-4">
       <p className="rounded-lg bg-muted p-3 text-sm">مكتبة منفصلة عن المخزون. أسعار الدليل مرجعية من المصدر بتاريخ جمع البيانات، لا تعني سعر بيع أو توفرًا حاليًا. لا تُدمج الأصناف المتشابهة أو تُغيّر الأسعار تلقائيًا. اكتمال الحقول لا يثبت هوية الصنف.</p>
