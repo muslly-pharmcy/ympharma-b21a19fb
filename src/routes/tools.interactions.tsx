@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { useMutation } from '@tanstack/react-query'
 import { useServerFn } from '@tanstack/react-start'
 import { AnimatePresence, motion } from 'framer-motion'
-import { Network, Plus, X, ShieldCheck, AlertTriangle, Loader2 } from 'lucide-react'
+import { Network, Plus, X, AlertTriangle, Loader2 } from 'lucide-react'
 import { checkIngredientInteractions, type IngredientWarning } from '@/lib/tools.functions'
 import { Reveal } from '@/shared/components/motion/Reveal'
 
@@ -11,7 +11,7 @@ export const Route = createFileRoute('/tools/interactions')({
   head: () => {
     const title = 'فاحص التداخلات الدوائية — صيدلية المصلي'
     const description =
-      'أدخل المواد الفعالة لأدويتك واعرض شدة التداخلات المحتملة بشارات واضحة مبنية على قاعدة المعرفة الدوائية لدينا.'
+      'استعرض التداخلات المسجلة ضمن قاعدة بيانات محدودة؛ غياب التحذير ليس دليلاً على سلامة الجمع بين الأدوية.'
     return {
       meta: [
         { title },
@@ -71,7 +71,7 @@ function InteractionsTool() {
         </span>
         <h1 className="text-fluid-title font-black text-gray-900">فاحص التداخلات الدوائية</h1>
         <p className="mt-2 text-sm text-gray-600">
-          أضف مادتين فعّالتين أو أكثر لعرض التداخلات الموثّقة في قاعدة معرفتنا الدوائية.
+          أضف مادتين فعّالتين أو أكثر للاطلاع على السجلات المتاحة. التغطية محدودة ولا تشمل كل الأدوية والحالات الصحية.
         </p>
       </Reveal>
 
@@ -145,11 +145,11 @@ function InteractionsTool() {
         >
           {warnings.length === 0 ? (
             <div className="glass-card flex items-start gap-3 p-5">
-              <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" aria-hidden />
+              <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" aria-hidden />
               <div>
-                <p className="text-sm font-bold text-gray-900">لا توجد تداخلات موثّقة لدينا</p>
+                <p className="text-sm font-bold text-gray-900">النتيجة غير حاسمة: لم نجد تداخلاً في البيانات المتاحة</p>
                 <p className="mt-1 text-xs leading-6 text-gray-600">
-                  عدم وجود نتيجة لا يعني الأمان المطلق — قد لا تكون المادة مُفهرسة بعد. راجع
+                  عدم وجود نتيجة لا يؤكد الأمان — قد تكون بيانات المادة أو التداخل ناقصة. راجع
                   الصيدلي قبل الجمع بين الأدوية.
                 </p>
               </div>
@@ -170,12 +170,13 @@ function InteractionsTool() {
               )
             })
           )}
+          <p role="status" className="rounded-xl bg-amber-50 p-3 text-xs leading-6 text-amber-900">هذه السجلات لا تشكل فحصًا شاملًا؛ لا توقف علاجًا أو تغيّر جرعة من تلقاء نفسك.</p>
           <div className="flex flex-wrap justify-center gap-2 pt-1">
             <Link
-              to="/ai-chat"
+              to="/request"
               className="press-scale rounded-xl bg-primary px-4 py-2 text-xs font-semibold text-white"
             >
-              ناقش النتيجة مع الصيدلي الذكي
+              اطلب مراجعة صيدلي
             </Link>
             <Link
               to="/tools/schedule"
@@ -190,7 +191,7 @@ function InteractionsTool() {
       <section className="mt-6 rounded-2xl border border-primary/10 bg-white p-5 text-right">
         <h2 className="mb-2 text-lg font-bold text-gray-900">قبل استخدام نتائج الفحص</h2>
         <p className="text-sm leading-7 text-gray-700">
-          أدخل أسماء المواد الفعالة إن أمكن، وليس الاسم التجاري فقط. قد يحتوي
+          أدخل أسماء المواد الفعالة فقط دون أسماء المرضى أو أي بيانات صحية شخصية. تُرسل الأسماء إلى الخادم لإجراء البحث المحدود. قد يحتوي
           المستحضر الواحد على أكثر من مادة فعالة، وقد تختلف الأسماء والتهجئة بين العبوات.
           نتائج الأداة تقتصر على المعلومات المتاحة في قاعدة المعرفة المستخدمة هنا.
         </p>
