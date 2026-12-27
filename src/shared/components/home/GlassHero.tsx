@@ -58,11 +58,16 @@ export function GlassHero({ search }: { search: ReactNode }) {
               </motion.div>
 
               <motion.div whileHover={hover} whileTap={tap} transition={spring}>
-                <Link
-                  to="/ai-chat"
+                <a
+                  href="https://guide.muslly.com/" target="_blank" rel="noopener noreferrer"
                   className="musally-action"
                 >
-                  دليل الأدوية
+                  دليل الدواء اليمني
+                </a>
+              </motion.div>
+              <motion.div whileHover={hover} whileTap={tap} transition={spring}>
+                <Link to="/ai-chat" className="musally-action">
+                  المساعد الصيدلاني
                 </Link>
               </motion.div>
             </div>

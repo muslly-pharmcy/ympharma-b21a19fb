@@ -73,7 +73,7 @@ export default function Navbar() {
         <div className={`hidden items-center gap-1 lg:gap-2 ${isAuthenticated ? 'xl:flex' : 'md:flex'}`}>
           <Link to="/" className="musally-nav-link">الرئيسية</Link>
           <Link to="/women-care" className="musally-nav-link">العناية الشخصية</Link>
-          <Link to="/ai-chat" className="musally-nav-link">دليل الأدوية</Link>
+          <a href="https://guide.muslly.com/" target="_blank" rel="noopener noreferrer" className="musally-nav-link">دليل الدواء اليمني</a>
           {isAuthenticated && (
           <Link
             to="/medical-directory"
