@@ -9,24 +9,18 @@ const scanInput = z.object({
   mode: z.enum(['prescription', 'lab']).default('prescription'),
 })
 
-const scanSchema = z.object({
-  documentType: z.string(),
-  summaryAr: z.string(),
-  medicines: z.array(
-    z.object({
-      name: z.string(),
-      strength: z.string().nullable(),
-      dosageAr: z.string().nullable(),
-      durationAr: z.string().nullable(),
-    }),
-  ),
-  labValues: z.array(
-    z.object({ parameter: z.string(), value: z.string(), flagAr: z.string().nullable() }),
-  ),
-  cautionsAr: z.array(z.string()),
-})
-
-export type PrescriptionScan = z.infer<typeof scanSchema>
+export interface PrescriptionScan {
+  documentType: string
+  summaryAr: string
+  medicines: Array<{
+    name: string
+    strength: string | null
+    dosageAr: string | null
+    durationAr: string | null
+  }>
+  labValues: Array<{ parameter: string; value: string; flagAr: string | null }>
+  cautionsAr: string[]
+}
 
 export interface ScanResult {
   ok: boolean
