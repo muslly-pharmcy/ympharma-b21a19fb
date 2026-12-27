@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
+import { shopPageSeo } from '@/lib/shop-navigation'
 
 const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8')
 
@@ -25,7 +26,11 @@ describe('public SEO metadata and crawl policy', () => {
 
   it('has canonical URLs for the homepage and shop index', () => {
     expect(read('src/routes/index.tsx')).toContain("rel: 'canonical', href: 'https://muslly.com/'")
-    expect(read('src/routes/shop.tsx')).toContain("rel: 'canonical', href: 'https://muslly.com/shop'")
+    const shop = read('src/routes/shop.tsx')
+    expect(shop).toContain('shopPageSeo(')
+    expect(shop).toContain("rel: 'canonical', href: seo.canonical")
+    expect(shopPageSeo({}, 49).canonical).toBe('https://muslly.com/shop')
+    expect(shopPageSeo({ page: 2 }, 49).canonical).toBe('https://muslly.com/shop?page=2')
   })
 
   it('keeps search, authentication and recovery screens out of the index', () => {
@@ -73,3 +78,4 @@ describe('public SEO metadata and crawl policy', () => {
     expect(robots).not.toContain('Disallow: /search')
   })
 })
+

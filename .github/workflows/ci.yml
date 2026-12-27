@@ -74,7 +74,7 @@ jobs:
             sleep 1
           done
           curl -fsS http://127.0.0.1:3100/catalog_products >/dev/null
-          CATALOG_FIXTURE_POSTGREST=1 bunx vitest run tests/agent-decimal-postgrest.test.ts
+          CATALOG_FIXTURE_POSTGREST=1 bunx vitest run tests/agent-decimal-postgrest.test.ts tests/public-shop-range-postgrest.test.ts
 
       - name: Verify mandatory database gate rejects missing connection
         run: |
@@ -101,6 +101,9 @@ jobs:
       - name: Connection and offline browser regression tests
         run: E2E_MOCK_SERVER=1 bunx playwright test e2e/connection-repair.e2e.ts e2e/clinical-safety.e2e.ts --fail-on-flaky-tests
 
+      - name: Public shop recovery and mobile pagination (synthetic fixture)
+        run: E2E_MOCK_SERVER=1 E2E_SHOP_PAGING=1 bunx playwright test e2e/shop-paging.e2e.ts --fail-on-flaky-tests
+
       - name: Build independent Cloudflare Worker bundle
         run: WORKERS_CI=1 bun run build
 
@@ -120,3 +123,4 @@ jobs:
           printf 'Commit: `%s`\n\n' "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
           printf 'Node and Cloudflare targets built; Cloudflare dry-run completed.\n' >> "$GITHUB_STEP_SUMMARY"
           printf 'No production release, DNS update, or credential provisioning was performed.\n' >> "$GITHUB_STEP_SUMMARY"
+
