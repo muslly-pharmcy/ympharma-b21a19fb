@@ -37,4 +37,5 @@ jobs:
           psql -X -v ON_ERROR_STOP=1 -f "$root/staff-scope.fixture.sql"
           psql -X -v ON_ERROR_STOP=1 -f "$root/medical-request-staff-scope.review.sql"
           psql -X -v ON_ERROR_STOP=1 -f "$root/staff-scope.assertions.sql" 2>&1 | tee scope-proof.log
-          test "$(grep -c 'NOTICE:.*PASS ' scope-proof.log)" -eq 18
+          test "$(grep -c 'NOTICE:.*PASS ' scope-proof.log)" -eq 25
+          bash "$root/staff-scope.concurrent.sh"
