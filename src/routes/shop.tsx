@@ -140,7 +140,7 @@ function ShopPage() {
         </form>
 
         <div className="grid gap-2 sm:grid-cols-2">
-          <Link to="/ai-chat" className="flex min-h-12 items-center gap-3 rounded-2xl border border-border bg-card px-4 py-3 font-semibold text-primary"><BookOpen className="h-5 w-5 shrink-0" aria-hidden="true" /> دليل الأدوية المراجع</Link>
+          <a href="https://guide.muslly.com/" target="_blank" rel="noopener noreferrer" className="flex min-h-12 items-center gap-3 rounded-2xl border border-border bg-card px-4 py-3 font-semibold text-primary"><BookOpen className="h-5 w-5 shrink-0" aria-hidden="true" /> دليل الدواء اليمني</a>
           <Link to="/contact" className="flex min-h-12 items-center gap-3 rounded-2xl border border-border bg-card px-4 py-3 font-semibold text-primary"><MessageCircle className="h-5 w-5 shrink-0" aria-hidden="true" /> تواصل مع الصيدلي</Link>
         </div>
 
