@@ -49,6 +49,7 @@ interface InteractionRow {
 /** Resolve prescribed drug names to curated medical_entities ids. */
 async function resolveEntities(
   names: string[],
+  exactPublic = false,
 ): Promise<Map<string, { entityId: string; label: string }>> {
   const { supabaseAdmin } = await import('@/integrations/supabase/client.server')
   const resolved = new Map<string, { entityId: string; label: string }>()
@@ -64,22 +65,27 @@ async function resolveEntities(
 
   const rows = (data ?? []) as EntityRow[]
   const index = new Map<string, { entityId: string; label: string }>()
+  const ambiguous = new Set<string>()
   for (const row of rows) {
     const label = row.name_ar || row.name_en || ''
     for (const candidate of [row.name_ar, row.name_en]) {
       if (!candidate) continue
-      index.set(normalizeName(candidate), { entityId: row.id, label })
+      const normalized = normalizeName(candidate)
+      const previous = index.get(normalized)
+      if (previous && previous.entityId !== row.id) ambiguous.add(normalized)
+      index.set(normalized, { entityId: row.id, label })
     }
   }
 
   for (const name of names) {
     const key = normalizeName(name)
-    if (!key) continue
+    if (!key || (exactPublic && ambiguous.has(key))) continue
     const direct = index.get(key)
     if (direct) {
       resolved.set(name, direct)
       continue
     }
+    if (exactPublic) continue
     // token-prefix fallback: "Amoxicillin 500mg" -> "amoxicillin"
     const token = key.split(' ')[0]
     if (!token || token.length < 4) continue
@@ -94,11 +100,14 @@ async function resolveEntities(
   return resolved
 }
 
-async function interactionCheck(input: ClinicalCheckInput): Promise<ClinicalWarning[]> {
+async function interactionCheck(input: ClinicalCheckInput, exactPublic = false): Promise<ClinicalWarning[]> {
   const drugs = input.drugs.filter((d) => d.name?.trim())
-  if (drugs.length < 2) return []
+  if (drugs.length < 2) {
+    if (exactPublic) throw new Error('CLINICAL_DISTINCT_INGREDIENTS_REQUIRED')
+    return []
+  }
 
-  const resolved = await resolveEntities(drugs.map((d) => d.name))
+  const resolved = await resolveEntities(drugs.map((d) => d.name), exactPublic)
   if (drugs.some((drug) => !resolved.has(drug.name))) throw new Error('CLINICAL_INGREDIENT_NOT_RECOGNIZED')
 
   const byEntity = new Map<string, { itemIds: string[]; label: string }>()
@@ -111,6 +120,7 @@ async function interactionCheck(input: ClinicalCheckInput): Promise<ClinicalWarn
   }
 
   const ids = Array.from(byEntity.keys())
+  if (exactPublic && ids.length !== drugs.length) throw new Error('CLINICAL_DISTINCT_INGREDIENTS_REQUIRED')
   if (ids.length < 2) return []
 
   const { supabaseAdmin } = await import('@/integrations/supabase/client.server')
@@ -130,7 +140,7 @@ async function interactionCheck(input: ClinicalCheckInput): Promise<ClinicalWarn
 
     const severity = SEVERITY_MAP[raw.severity] ?? 'moderate'
     const effect = raw.clinical_effect_ar ?? raw.mechanism ?? 'تداخل دوائي محتمل'
-    const advice = raw.recommendation_ar ? ` — التوصية: ${raw.recommendation_ar}` : ''
+    const advice = !exactPublic && raw.recommendation_ar ? ` — التوصية: ${raw.recommendation_ar}` : ''
 
     warnings.push({
       category: 'interaction',
@@ -144,6 +154,11 @@ async function interactionCheck(input: ClinicalCheckInput): Promise<ClinicalWarn
   }
 
   return warnings
+}
+
+/** Public tool requires unique exact aliases and never relays treatment instructions. */
+export function checkPublicInteractions(input: ClinicalCheckInput): Promise<ClinicalWarning[]> {
+  return interactionCheck(input, true)
 }
 
 async function allergyCheck(input: ClinicalCheckInput): Promise<ClinicalWarning[]> {
