@@ -2,6 +2,9 @@
 \set ON_ERROR_STOP 1
 CREATE ROLE anon NOLOGIN;
 CREATE ROLE authenticated NOLOGIN;
+CREATE ROLE service_role NOLOGIN BYPASSRLS;
+-- Model legacy Supabase automatic grants and prove that the migration removes them.
+ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON TABLES TO anon, authenticated, service_role;
 CREATE SCHEMA auth;
 CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$
   SELECT nullif(current_setting('request.jwt.claim.sub', true), '')::uuid
@@ -40,7 +43,7 @@ INSERT INTO public.organization_members VALUES
 
 INSERT INTO public.iss_private_dispense_snapshots
  (organization_id, branch_id, issuer_ref, beneficiary_ref_mac, source_invoice_ref, dispensed_at, display_name, historical_items)
-SELECT organization_id, id, 'fixture-issuer', repeat('a',64), 'fixture-invoice', now(), 'Mock subject',
+SELECT organization_id, id, 'fixture-issuer', repeat('a',64), 'fixture-invoice', now(), CASE WHEN organization_id='10000000-0000-0000-0000-000000000002' THEN 'Mock second organization' ELSE 'Mock subject' END,
        '[{"recordedName":"Synthetic item","quantity":1,"unit":"pack"}]'::jsonb FROM public.branches;
 
 CREATE FUNCTION public.fixture_assert(ok boolean, scenario text) RETURNS text LANGUAGE plpgsql AS $$
@@ -51,10 +54,14 @@ END; $$;
 SET ROLE anon;
 SELECT public.fixture_assert(NOT has_table_privilege('public.iss_private_dispense_snapshots','SELECT'), 'anonymous receives no SELECT privilege');
 RESET ROLE;
+SET ROLE service_role;
+SELECT public.fixture_assert(NOT has_table_privilege('public.iss_private_dispense_snapshots','SELECT,INSERT,UPDATE,DELETE,TRUNCATE'), 'service role cannot read or write the dormant table');
+RESET ROLE;
 
 SET ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub','30000000-0000-0000-0000-000000000001',false);
 SELECT public.fixture_assert((SELECT count(*)=1 FROM public.iss_private_dispense_snapshots), 'pharmacist sees only one active assigned branch');
+SELECT public.fixture_assert(has_column_privilege('public.iss_private_dispense_snapshots','display_name','SELECT') AND NOT has_column_privilege('public.iss_private_dispense_snapshots','beneficiary_ref_mac','SELECT') AND NOT has_column_privilege('public.iss_private_dispense_snapshots','source_invoice_ref','SELECT'), 'client cannot read hidden linkage identifiers');
 SELECT public.fixture_assert(NOT has_table_privilege('public.iss_private_dispense_snapshots','INSERT') AND NOT has_table_privilege('public.iss_private_dispense_snapshots','UPDATE') AND NOT has_table_privilege('public.iss_private_dispense_snapshots','DELETE'), 'no client write');
 SELECT set_config('request.jwt.claim.sub','30000000-0000-0000-0000-000000000002',false);
 SELECT public.fixture_assert((SELECT count(*)=1 FROM public.iss_private_dispense_snapshots), 'authorized manager sees assigned branch');
@@ -63,7 +70,7 @@ SELECT public.fixture_assert((SELECT count(*)=0 FROM public.iss_private_dispense
 SELECT set_config('request.jwt.claim.sub','30000000-0000-0000-0000-000000000004',false);
 SELECT public.fixture_assert((SELECT count(*)=0 FROM public.iss_private_dispense_snapshots), 'suspended pharmacist blocked');
 SELECT set_config('request.jwt.claim.sub','30000000-0000-0000-0000-000000000005',false);
-SELECT public.fixture_assert((SELECT count(*)=1 FROM public.iss_private_dispense_snapshots) AND NOT EXISTS (SELECT 1 FROM public.iss_private_dispense_snapshots WHERE organization_id='10000000-0000-0000-0000-000000000001'), 'no cross-organization disclosure');
+SELECT public.fixture_assert((SELECT count(*)=1 FROM public.iss_private_dispense_snapshots) AND EXISTS (SELECT 1 FROM public.iss_private_dispense_snapshots WHERE display_name='Mock second organization'), 'no cross-organization disclosure');
 SELECT set_config('request.jwt.claim.sub','30000000-0000-0000-0000-000000000006',false);
 SELECT public.fixture_assert((SELECT count(*)=0 FROM public.iss_private_dispense_snapshots), 'owner role alone does not inherit access');
 SELECT set_config('request.jwt.claim.sub','30000000-0000-0000-0000-000000000007',false);
