@@ -1,12 +1,13 @@
 import { createServer } from 'node:http'
-import { expect, test } from '@playwright/test'
+import { expect, test, type Route } from '@playwright/test'
 import { PUBLIC_BACKEND } from '../config/public-backend'
 
 test.describe('home hero typography and primary action contrast', () => {
   // Visual tests must never contact a live backend or follow a remote redirect.
   // The CI server's upstream mock boundary is a separate, required guard.
   test.use({ serviceWorkers: 'block' })
-  const blockedByContext = new WeakMap<object, string[]>()
+  type GuardState = { denied: string[]; pending: Set<Promise<void>>; draining: boolean }
+  const guardByContext = new WeakMap<object, GuardState>()
 
   test.beforeEach(async ({ context, baseURL }) => {
     if (!baseURL) throw new Error('An isolated loopback browser fixture is required')
@@ -16,9 +17,10 @@ test.describe('home hero typography and primary action contrast', () => {
         (process.env.CI && process.env.E2E_MOCK_SERVER !== '1')) {
       throw new Error('Live/non-mocked browser fixture is forbidden for hero regression')
     }
-    const denied: string[] = []
-    blockedByContext.set(context, denied)
-    await context.route('**/*', async (route) => {
+    const state: GuardState = { denied: [], pending: new Set(), draining: false }
+    guardByContext.set(context, state)
+    const denied = state.denied
+    const handleRoute = async (route: Route): Promise<void> => {
       const request = route.request()
       const requested = new URL(request.url())
       // Guest feature flags are a no-argument read-only RPC, issued as POST by
@@ -44,15 +46,35 @@ test.describe('home hero typography and primary action contrast', () => {
         await route.abort('blockedbyclient')
         return
       }
-      // Playwright's default redirect handling could bypass a route check.
-      // Fetch only the already-approved loopback request, never follow a redirect.
-      const response = await route.fetch({ maxRedirects: 0 })
-      if (response.status() >= 300 && response.status() < 400 && response.headers()['location']) {
-        denied.push('unexpected redirect')
+      // During test teardown, keep the network boundary installed but stop
+      // creating new APIRequestContext responses for late local requests.
+      if (state.draining) {
         await route.abort('blockedbyclient')
         return
       }
-      await route.fulfill({ response })
+      // Playwright's default redirect handling could bypass a route check.
+      // Fetch only the already-approved loopback request, never follow a redirect.
+      const response = await route.fetch({ maxRedirects: 0 })
+      try {
+        const status = response.status()
+        const headers = response.headers()
+        if (status >= 300 && status < 400 && headers['location']) {
+          denied.push('unexpected redirect')
+          await route.abort('blockedbyclient')
+          return
+        }
+        // Copy bytes while the fetched response is alive instead of giving
+        // fulfill a context-owned response UID that teardown can dispose.
+        const body = await response.body()
+        await route.fulfill({ status, headers, body })
+      } finally {
+        await response.dispose()
+      }
+    }
+    await context.route('**/*', (route) => {
+      const pending = handleRoute(route)
+      state.pending.add(pending)
+      return pending.finally(() => { state.pending.delete(pending) })
     })
     await context.routeWebSocket('**/*', async (socket) => {
       const requested = new URL(socket.url())
@@ -66,9 +88,21 @@ test.describe('home hero typography and primary action contrast', () => {
     })
   })
 
-  test.afterEach(({ context }) => {
-    expect(blockedByContext.get(context) ?? []).toEqual([])
-    blockedByContext.delete(context)
+  test.afterEach(async ({ context }) => {
+    const state = guardByContext.get(context)
+    if (!state) return // A failing beforeEach already reports invalid fixture configuration.
+    state.draining = true
+    // Keep the route deny boundary active while draining in-flight handlers.
+    // Do not dispose the browser/APIRequestContext until their work is settled.
+    const failures: unknown[] = []
+    while (state.pending.size > 0) {
+      for (const result of await Promise.allSettled([...state.pending])) {
+        if (result.status === 'rejected') failures.push(result.reason)
+      }
+    }
+    if (failures.length > 0) throw new AggregateError(failures, 'Visual fixture route handler failed')
+    expect(state.denied).toEqual([])
+    guardByContext.delete(context)
   })
   for (const mode of ['light', 'dark'] as const) {
     test(`Arabic hero keeps readable spacing and CTA contrast in ${mode} mode`, async ({ page }) => {
@@ -412,3 +446,4 @@ test('quick-menu trigger waits for hydration on a freshly navigated tools page',
     releaseScripts()
   }
 })
+
