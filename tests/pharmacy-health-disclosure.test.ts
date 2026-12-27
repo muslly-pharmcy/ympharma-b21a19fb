@@ -19,7 +19,10 @@ describe('pharmacy health disclosures', () => {
   })
 
   it('acknowledges a recorded request rather than promising a response time', () => {
-    const request = source('request')
+    const route = source('request')
+    expect(route).toContain("import { RequestPage } from '@/components/store/MedicalRequestPage'")
+    expect(route).toContain('component: RequestPage')
+    const request = readFileSync(new URL('../src/components/store/MedicalRequestPage.tsx', import.meta.url), 'utf8')
     expect(request).toContain('تم تسجيل طلبك')
     expect(request).toContain('لا يوجد وقت رد مضمون')
     expect(request).not.toContain('خلال دقائق')
