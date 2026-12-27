@@ -191,3 +191,20 @@ test('a product inquiry opens the pharmacy chat directly and offers direct conta
   await expect(page).toHaveURL(/\/contact#contact-options$/)
   await expect(page.getByRole('region', { name: 'خيارات التواصل مع الصيدلية' })).toBeVisible()
 })
+
+// Exercise the offline notice in the local fixture without disabling loopback transport.
+test('offline status stays visible without covering or blocking the navigation', async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => false }))
+  await page.goto('/')
+  await page.locator('html[data-hydrated="true"]').waitFor()
+  const banner = page.getByRole('status').filter({ hasText: 'لا يوجد اتصال بالإنترنت' })
+  await expect(banner).toBeVisible()
+  const mode = page.getByRole('button', { name: 'تبديل الوضع' })
+  const buttonBox = await mode.boundingBox()
+  const bannerBox = await banner.boundingBox()
+  expect(buttonBox).not.toBeNull()
+  expect(bannerBox).not.toBeNull()
+  expect(bannerBox!.y).toBeGreaterThanOrEqual(buttonBox!.y + buttonBox!.height)
+  await mode.click()
+  await expect(banner).toBeVisible()
+})

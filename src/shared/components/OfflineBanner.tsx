@@ -30,7 +30,7 @@ export function OfflineBanner() {
       <div
         role="status"
         dir="rtl"
-        className="fixed inset-x-0 top-0 z-[100] flex items-center justify-center gap-2 bg-emerald-600 px-4 py-2 text-center text-xs font-medium text-white shadow-md sm:text-sm"
+        className="pointer-events-none fixed inset-x-0 top-16 z-[100] flex items-center justify-center gap-2 bg-emerald-600 px-4 py-2 text-center text-xs font-medium text-white shadow-md sm:text-sm"
       >
         <RefreshCw className="h-4 w-4 shrink-0 animate-spin" />
         <span>عاد الاتصال — تتم مزامنة العمليات المعلّقة تلقائياً.</span>
@@ -41,7 +41,7 @@ export function OfflineBanner() {
   return (
     <div
       role="status"
-      className="fixed inset-x-0 top-0 z-[100] flex items-center justify-center gap-2 bg-amber-500 px-4 py-2 text-center text-xs font-medium text-white shadow-md sm:text-sm"
+      className="pointer-events-none fixed inset-x-0 top-16 z-[100] flex items-center justify-center gap-2 bg-amber-500 px-4 py-2 text-center text-xs font-medium text-white shadow-md sm:text-sm"
       dir="rtl"
     >
       <WifiOff className="h-4 w-4 shrink-0" />
