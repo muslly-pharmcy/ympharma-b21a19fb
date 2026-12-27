@@ -279,28 +279,52 @@ const TOOLS: Record<string, ToolDefinition> = {
       const sb = await admin()
       const org = actor.organizationId
       const branch = actor.branchId
-      // Count on the server: limited result arrays cannot establish an exact total.
-      // Branch-scoped staff may not read metrics from any other branch.
-      let poQuery = sb.from('purchase_orders')
-        .select('id,wh_warehouses!inner(id)', { count: 'exact', head: true })
-        .eq('organization_id', org).eq('wh_warehouses.organization_id', org)
-        .in('status', ['draft', 'submitted', 'approved'])
-      let rxQuery = sb.from('hc_prescriptions').select('id', { count: 'exact', head: true })
-        .eq('organization_id', org).in('status', ['submitted', 'validated', 'approved'])
-      let claimsQuery = sb.from('insv2_claims').select('id', { count: 'exact', head: true })
-        .eq('organization_id', org).in('status', ['submitted', 'in_review'])
-      if (branch) {
-        poQuery = poQuery.eq('wh_warehouses.branch_id', branch)
-        rxQuery = rxQuery.eq('branch_id', branch)
-        claimsQuery = claimsQuery.eq('branch_id', branch)
+      // The prescription schema has no branch FK, and the other sources only
+      // enforce individual FKs. Obtain a bounded exact local branch allowlist;
+      // refuse unknown/malformed scopes or changes while computing the snapshot.
+      // An atomic service-only RPC is separately maintained as review-only SQL.
+      const validId = (v: unknown): v is string => typeof v === 'string' && /^[A-Za-z0-9-]+$/.test(v)
+      if (!validId(org) || (branch !== null && !validId(branch))) return { ok: false, error: 'Operational snapshot unavailable' }
+      async function branchIds() {
+        let q = sb.from('branches').select('id', { count: 'exact' }).eq('organization_id', org)
+        if (branch) q = q.eq('id', branch)
+        const result = await q.order('id').limit(101)
+        if (result.error !== null || !Array.isArray(result.data) || !Number.isSafeInteger(result.count) || result.count !== result.data.length || result.data.length > 100) throw Error('Incomplete branch scope')
+        const ids = result.data.map((r) => r.id)
+        if (!ids.every(validId) || new Set(ids).size !== ids.length || (branch && (ids.length !== 1 || ids[0] !== branch))) throw Error('Invalid branch scope')
+        return ids.sort()
       }
       try {
+        const before = await branchIds()
+        let poQuery = sb.from('purchase_orders')
+          .select('id,wh_warehouses!inner(id)', { count: 'exact', head: true })
+          .eq('organization_id', org).eq('wh_warehouses.organization_id', org)
+          .in('status', ['draft', 'submitted', 'approved'])
+        let rxQuery = sb.from('hc_prescriptions').select('id', { count: 'exact', head: true })
+          .eq('organization_id', org).in('status', ['submitted', 'validated', 'approved'])
+        let claimsQuery = sb.from('insv2_claims').select('id', { count: 'exact', head: true })
+          .eq('organization_id', org).in('status', ['submitted', 'in_review'])
+        if (branch) {
+          poQuery = poQuery.eq('wh_warehouses.branch_id', branch)
+          rxQuery = rxQuery.eq('branch_id', branch)
+          claimsQuery = claimsQuery.eq('branch_id', branch)
+        } else if (before.length) {
+          const filter = `branch_id.is.null,branch_id.in.(${before.join(',')})`
+          poQuery = poQuery.or(filter, { referencedTable: 'wh_warehouses' })
+          rxQuery = rxQuery.or(filter)
+          claimsQuery = claimsQuery.or(filter)
+        } else {
+          poQuery = poQuery.is('wh_warehouses.branch_id', null)
+          rxQuery = rxQuery.is('branch_id', null)
+          claimsQuery = claimsQuery.is('branch_id', null)
+        }
         const [po, rx, cl] = await Promise.all([poQuery, rxQuery, claimsQuery])
         for (const result of [po, rx, cl]) {
           if (!result || result.error !== null || typeof result.count !== 'number' || !Number.isSafeInteger(result.count) || result.count < 0) {
             return { ok: false, error: 'Operational snapshot unavailable' }
           }
         }
+        if (JSON.stringify(await branchIds()) !== JSON.stringify(before)) return { ok: false, error: 'Operational snapshot unavailable' }
         return { ok: true, data: {
           open_purchase_orders: po.count,
           active_prescriptions: rx.count,

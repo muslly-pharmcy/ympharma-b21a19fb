@@ -103,7 +103,7 @@ jobs:
           grant select on public.purchase_orders,public.hc_prescriptions,public.insv2_claims to fixture_reader;
           -- Analytics regression fixtures: separate UUID namespaces preserve older parser cases.
           create table public.branches(id text primary key, organization_id text not null, is_active boolean not null default true);
-          insert into public.branches values ('a-one','org-a',true),('a-two','org-a',true),('b-one','org-b',true),
+          insert into public.branches values ('a-one','org-a',true),('a-two','org-a',true),('b-one','org-b',true),('a-empty','org-a',true),
             ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0001','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',true),
             ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0002','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',true),
             ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbb0001','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',true);
@@ -138,6 +138,12 @@ jobs:
           insert into public.inv_stock_batches(organization_id,warehouse_id,product_id,qty_on_hand,expiry_date) values
             ('org-a','a-wh2','foreign-private',19,current_date+30),('org-a','a-wh2','shared-stock',17,current_date+30),
             ('org-a','a-corrupt','corrupt-only',71,current_date+30),('org-a','a-central','central-stock',13,current_date+30);
+          -- Executive counts: corrupt foreign/nonexistent branches excluded; legitimate null stays org-wide.
+          alter table public.hc_prescriptions alter column branch_id drop not null;
+          alter table public.insv2_claims alter column branch_id drop not null;
+          insert into public.purchase_orders(organization_id,warehouse_id,status) values ('org-a','a-corrupt','draft'),('org-a','a-central','approved');
+          insert into public.hc_prescriptions(organization_id,branch_id,status) values ('org-a','b-one','approved'),('org-a','untracked','submitted'),('org-a',null,'validated');
+          insert into public.insv2_claims(organization_id,branch_id,status) values ('org-a','b-one','in_review'),('org-a',null,'submitted');
           create table public.hc_dispenses(id bigint generated always as identity primary key,organization_id text not null,branch_id text, status text, created_at timestamptz,deleted_at timestamptz);
           insert into public.hc_dispenses(organization_id,branch_id,status,created_at,deleted_at)
              select 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0001','dispensed','2026-12-26T21:05:00Z'::timestamptz,null::timestamptz from generate_series(1,1101)

@@ -21,11 +21,13 @@ describe.skipIf(process.env.CATALOG_FIXTURE_POSTGREST!=='1')('actual isolated op
     expect(await call()).toEqual({ok:true,data:{open_purchase_orders:1201,active_prescriptions:1302,pending_claims:1403}})
   })
   it('retains correct totals for org-wide actor and second branch',async()=>{
-    expect(await call({branchId:null})).toEqual({ok:true,data:{open_purchase_orders:1206,active_prescriptions:1308,pending_claims:1410}})
+    expect(await call({branchId:null})).toEqual({ok:true,data:{open_purchase_orders:1207,active_prescriptions:1309,pending_claims:1411}})
     expect(await call({branchId:'a-two'})).toEqual({ok:true,data:{open_purchase_orders:5,active_prescriptions:6,pending_claims:7}})
   })
   it('returns actual known empty scope and denies unauthorized role',async()=>{
-    expect(await call({branchId:'untracked'})).toEqual({ok:true,data:{open_purchase_orders:0,active_prescriptions:0,pending_claims:0}})
+    expect(await call({branchId:'a-empty'})).toEqual({ok:true,data:{open_purchase_orders:0,active_prescriptions:0,pending_claims:0}})
+    expect(await call({branchId:'untracked'})).toMatchObject({ok:false})
+    expect(await call({branchId:'b-one'})).toMatchObject({ok:false})
     expect(await call({orgRole:'customer'})).toMatchObject({ok:false})
   })
 })
