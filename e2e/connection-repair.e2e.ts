@@ -2,6 +2,160 @@ import { createServer } from 'node:http'
 import { expect, test } from '@playwright/test'
 import { PUBLIC_BACKEND } from '../config/public-backend'
 
+test.describe('home hero typography and primary action contrast', () => {
+  // Visual tests must never contact a live backend or follow a remote redirect.
+  // The CI server's upstream mock boundary is a separate, required guard.
+  test.use({ serviceWorkers: 'block' })
+  const blockedByContext = new WeakMap<object, string[]>()
+
+  test.beforeEach(async ({ context, baseURL }) => {
+    if (!baseURL) throw new Error('An isolated loopback browser fixture is required')
+    const local = new URL(baseURL)
+    if (!['localhost', '127.0.0.1', '[::1]'].includes(local.hostname) ||
+        !['http:', 'https:'].includes(local.protocol) || local.username || local.password ||
+        (process.env.CI && process.env.E2E_MOCK_SERVER !== '1')) {
+      throw new Error('Live/non-mocked browser fixture is forbidden for hero regression')
+    }
+    const denied: string[] = []
+    blockedByContext.set(context, denied)
+    await context.route('**/*', async (route) => {
+      const requested = new URL(route.request().url())
+      if (requested.origin !== local.origin || requested.username || requested.password) {
+        denied.push('external HTTP request')
+        await route.abort('blockedbyclient')
+        return
+      }
+      // Playwright's default redirect handling could bypass a route check.
+      // Fetch only the already-approved loopback request, never follow a redirect.
+      const response = await route.fetch({ maxRedirects: 0 })
+      if (response.status() >= 300 && response.status() < 400 && response.headers()['location']) {
+        denied.push('unexpected redirect')
+        await route.abort('blockedbyclient')
+        return
+      }
+      await route.fulfill({ response })
+    })
+    await context.routeWebSocket('**/*', async (socket) => {
+      const requested = new URL(socket.url())
+      const protocol = local.protocol === 'https:' ? 'wss:' : 'ws:'
+      if (requested.host === local.host && requested.protocol === protocol && !requested.username && !requested.password) {
+        socket.connectToServer()
+        return
+      }
+      denied.push('external WebSocket request')
+      await socket.close({ code: 1008, reason: 'External network blocked in visual test' })
+    })
+  })
+
+  test.afterEach(({ context }) => {
+    expect(blockedByContext.get(context) ?? []).toEqual([])
+    blockedByContext.delete(context)
+  })
+  for (const mode of ['light', 'dark'] as const) {
+    test(`Arabic hero keeps readable spacing and CTA contrast in ${mode} mode`, async ({ page }) => {
+      await page.addInitScript((theme) => {
+        localStorage.setItem('mussly-theme', JSON.stringify({ mode: theme, primary: '#005D4F', secondary: '#0F766E', accent: '#C9A227' }))
+      }, mode)
+      await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: mode })
+      await page.goto('/')
+      await page.evaluate(async (theme) => {
+        document.documentElement.classList.toggle('dark', theme === 'dark')
+        await document.fonts.ready
+      }, mode)
+
+      const title = page.getByRole('heading', { name: 'صحتك تبدأ من المصلي', exact: true })
+      await expect(title).toBeVisible()
+      const typography = await title.evaluate((h) => {
+        const style = getComputedStyle(h)
+        const tagline = h.nextElementSibling!
+        const range = document.createRange()
+        range.selectNodeContents(h)
+        const lineRects = Array.from(range.getClientRects()).map((r) => ({ top: r.top, bottom: r.bottom }))
+        range.selectNodeContents(tagline)
+        const taglineTop = Math.min(...Array.from(range.getClientRects()).map((r) => r.top))
+        return {
+          lineHeight: parseFloat(style.lineHeight) / parseFloat(style.fontSize),
+          font: style.fontFamily,
+          fontLoaded: document.fonts.check('700 32px "IBM Plex Sans Arabic"', 'صحتك'),
+          taglineGap: taglineTop - Math.max(...lineRects.map((r) => r.bottom)),
+          titleWidth: h.getBoundingClientRect().width,
+          parentWidth: h.parentElement!.getBoundingClientRect().width,
+        }
+      })
+      expect(typography.font).toContain('IBM Plex Sans Arabic')
+      expect(typography.fontLoaded).toBe(true)
+      console.log('hero typography', mode, typography)
+      expect.soft(typography.lineHeight).toBeGreaterThanOrEqual(1.35)
+      expect.soft(typography.taglineGap).toBeGreaterThanOrEqual(4)
+      expect(typography.titleWidth).toBeLessThanOrEqual(typography.parentWidth + 1)
+
+      const action = page.getByRole('link', { name: 'تسوّق الآن', exact: true })
+      await expect(action).toBeVisible()
+      const contrast = await action.evaluate((el) => {
+        function luminance(color: string) {
+          const rgb = color.match(/[\d.]+/g)?.slice(0, 3).map(Number)
+          if (!rgb || rgb.length !== 3) throw new Error(`Unexpected color: ${color}`)
+          const [r, g, b] = rgb.map((v) => {
+            const s = v / 255
+            return s <= 0.04045 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4)
+          })
+          return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!
+        }
+        const style = getComputedStyle(el)
+        const foreground = luminance(style.color)
+        const background = luminance(style.backgroundColor)
+        return (Math.max(foreground, background) + 0.05) / (Math.min(foreground, background) + 0.05)
+      })
+      console.log('primary action contrast', mode, contrast)
+      expect.soft(contrast).toBeGreaterThanOrEqual(4.5)
+      const primary = page.getByRole('link', { name: 'تصفّح الأصناف', exact: true })
+      await expect(primary).toBeVisible()
+      await expect(primary).toHaveCSS('animation-name', 'none')
+      await expect(page.locator('.musally-hero-lockup img')).toBeVisible()
+      await expect(page.locator('.musally-symbol-mark')).toBeVisible()
+      const typographyPair = await page.locator('.musally-symbol-panel').evaluate((panel) => {
+        const title = document.getElementById('storefront-hero-title')!
+        const caption = panel.querySelector('figcaption')!
+        const mark = panel.querySelector('img')!
+        const type = (el: Element) => {
+          const style = getComputedStyle(el)
+          return [style.fontFamily, style.fontSize, style.fontWeight, style.lineHeight]
+        }
+        const bounds = panel.getBoundingClientRect()
+        const inside = (el: Element) => {
+          const rect = el.getBoundingClientRect()
+          return rect.top >= bounds.top - 1 && rect.bottom <= bounds.bottom + 1 && rect.left >= bounds.left - 1 && rect.right <= bounds.right + 1
+        }
+        return { title: type(title), caption: type(caption), markInside: inside(mark), captionInside: inside(caption) }
+      })
+      expect(typographyPair.caption).toEqual(typographyPair.title)
+      expect(typographyPair.markInside).toBe(true)
+      expect(typographyPair.captionInside).toBe(true)
+      await expect(page.locator('.musally-hero-motion canvas')).toHaveCount(0)
+    })
+  }
+
+  for (const width of [320, 375]) {
+    test(`logo and caption stay inside the signature art at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 812 })
+      await page.emulateMedia({ reducedMotion: 'reduce' })
+      await page.goto('/')
+      await page.evaluate(() => document.fonts.ready)
+      const panel = page.locator('.musally-symbol-panel')
+      await expect(panel).toBeVisible()
+      const contained = await panel.evaluate((el) => {
+        const bounds = el.getBoundingClientRect()
+        return Array.from(el.querySelectorAll('img, figcaption')).every((child) => {
+          const rect = child.getBoundingClientRect()
+          return rect.top >= bounds.top - 1 && rect.bottom <= bounds.bottom + 1 && rect.left >= bounds.left - 1 && rect.right <= bounds.right + 1
+        })
+      })
+      expect(contained).toBe(true)
+    })
+  }
+})
+
+
 test('a bound www host redirects to HTTPS canonical with its path and query', async ({ request }) => {
   const response = await request.get('/shop?q=synthetic&page=2', { headers: { Host: 'www.muslly.com' }, maxRedirects: 0 })
   expect(response.status()).toBe(308)
