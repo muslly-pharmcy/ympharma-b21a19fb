@@ -45,7 +45,9 @@ jobs:
 
       - name: Verify decimal search against an isolated PostgREST parser
         run: |
-          docker network create decimal-fixture
+          docker pull node:22
+          docker network create --internal decimal-fixture
+          [ "$(docker network inspect -f '{{.Internal}}' decimal-fixture)" = 'true' ]
           trap 'docker rm -f decimal-api decimal-db >/dev/null 2>&1 || true; docker network rm decimal-fixture >/dev/null 2>&1 || true' EXIT
           docker run -d --name decimal-db --network decimal-fixture -e POSTGRES_HOST_AUTH_METHOD=trust postgres:17
           for i in $(seq 1 45); do
@@ -66,15 +68,15 @@ jobs:
             ('hidden', 'صنف اختبار 2.5', null, 'approved', false),
             ('pending', 'صنف اختبار 2.5', null, 'pending', true);
           SQL
-          docker run -d --name decimal-api --network decimal-fixture -p 127.0.0.1:3100:3000 \
+          docker run -d --name decimal-api --network decimal-fixture \
             -e PGRST_DB_URI=postgres://postgres@decimal-db:5432/postgres \
             -e PGRST_DB_SCHEMAS=public -e PGRST_DB_ANON_ROLE=fixture_reader postgrest/postgrest:v16.8
-          for i in $(seq 1 45); do
-            if curl -fsS http://127.0.0.1:3100/catalog_products >/dev/null; then break; fi
-            sleep 1
-          done
-          curl -fsS http://127.0.0.1:3100/catalog_products >/dev/null
-          CATALOG_FIXTURE_POSTGREST=1 bunx vitest run tests/agent-decimal-postgrest.test.ts
+          docker run --rm --network decimal-fixture --user "$(id -u):$(id -g)" \
+            -e CATALOG_FIXTURE_POSTGREST=1 -e CATALOG_FIXTURE_ORIGIN=http://decimal-api:3000 \
+            -e HOME=/tmp -v "$PWD:/work" -w /work node:22 sh -ec '
+            node -e "const wait=ms=>new Promise(r=>setTimeout(r,ms));(async()=>{for(let i=0;i<45;i++){try{if((await fetch(\"http://decimal-api:3000/catalog_products\")).ok)return}catch{}await wait(1000)}throw Error(\"fixture not ready\")})().catch(e=>{console.error(e);process.exit(1)})"
+            node node_modules/vitest/vitest.mjs run tests/agent-decimal-postgrest.test.ts
+          '
 
       - name: Verify mandatory database gate rejects missing connection
         run: |
