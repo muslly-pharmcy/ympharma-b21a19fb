@@ -1,14 +1,13 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createElement, type ComponentType, type ReactNode } from 'react'
+import { createElement, type ReactNode } from 'react'
 import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 const { submit } = vi.hoisted(()=>({submit:vi.fn()}))
-vi.mock('@tanstack/react-router',()=>({createFileRoute:()=> (opts:unknown)=>opts,Link:({children}: {children:ReactNode})=>createElement('a',{href:'#'},children)}))
+vi.mock('@tanstack/react-router',()=>({Link:({children}: {children:ReactNode})=>createElement('a',{href:'#'},children)}))
 vi.mock('@/lib/medical-requests.functions',()=>({submitMedicalRequest:submit}))
 vi.mock('@/shared/branding',()=>({PHARMACY:{nameAr:'Synthetic Pharmacy',whatsapp:'+967777000000'}}))
-import { Route } from '@/routes/request'
-const Component=(Route as unknown as {component:ComponentType}).component
+import { RequestPage as Component } from '@/components/store/MedicalRequestPage'
 const first='40d33b09-c987-4909-bad0-fc805f41f0aa'
 const second='7725b752-2f41-417e-9d0b-1a2759f17d89'
 function start(){
