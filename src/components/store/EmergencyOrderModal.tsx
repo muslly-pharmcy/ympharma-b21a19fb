@@ -1,144 +1,64 @@
-import { useState } from 'react'
-import { AnimatePresence, motion } from 'framer-motion'
-import { Siren, MapPin, Loader2, X, Send } from 'lucide-react'
-import { toast } from 'sonner'
-import { buildWhatsAppUrl, requestLocation } from '@/lib/store/whatsapp'
+import * as Dialog from '@radix-ui/react-dialog'
+import { Clock, MessageCircle, X } from 'lucide-react'
+import { PHARMACY } from '@/shared/branding'
 
 /**
- * Emergency fast-pass ordering: captures the acute medicine, patient phone and
- * (optionally) live GPS coordinates, then hands a high-priority structured
- * payload to the pharmacy's WhatsApp line.
+ * Guest availability inquiry, not an emergency response or dispatch service.
+ * The external link contains only a generic draft, never customer information.
  */
 export function EmergencyOrderModal({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const [medicine, setMedicine] = useState('')
-  const [phone, setPhone] = useState('')
-  const [notes, setNotes] = useState('')
-  const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null)
-  const [locating, setLocating] = useState(false)
-
-  const pickLocation = async () => {
-    setLocating(true)
-    const c = await requestLocation()
-    setLocating(false)
-    if (c) {
-      setCoords(c)
-      toast.success('تم تحديد موقعك بدقة')
-    } else {
-      toast.error('تعذّر تحديد الموقع — يمكنك كتابة العنوان في الملاحظات')
-    }
-  }
-
-  const submit = () => {
-    if (medicine.trim().length < 2) return toast.error('اكتب اسم الدواء المطلوب')
-    if (phone.trim().length < 6) return toast.error('اكتب رقم هاتف للتواصل')
-    const url = buildWhatsAppUrl({
-      kind: 'emergency',
-      phone: phone.trim(),
-      items: medicine
-        .split(/[,،\n]/)
-        .map((m) => m.trim())
-        .filter(Boolean)
-        .map((name) => ({ name, quantity: 1 })),
-      notes: notes.trim() || undefined,
-      location: coords ?? undefined,
-    })
-    window.open(url, '_blank', 'noopener,noreferrer')
-    onClose()
-  }
+  const draft = 'مرحبًا، أود الاستفسار عن توفر دواء بشكل عاجل.'
 
   return (
-    <AnimatePresence>
-      {open && (
-        <motion.div
+    <Dialog.Root open={open} onOpenChange={(nextOpen) => { if (!nextOpen) onClose() }}>
+      <Dialog.Portal>
+        <Dialog.Overlay className="fixed inset-0 z-[70] bg-black/45 backdrop-blur-sm" />
+        <Dialog.Content
           dir="rtl"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          onClick={onClose}
-          className="fixed inset-0 z-[70] flex items-end justify-center bg-black/45 p-3 backdrop-blur-sm sm:items-center"
+          className="glass-card fixed inset-x-3 bottom-3 z-[71] mx-auto max-h-[calc(100dvh-1.5rem)] w-auto max-w-md overflow-y-auto overscroll-contain rounded-3xl border border-amber-200/60 p-5 shadow-2xl sm:bottom-auto sm:top-1/2 sm:-translate-y-1/2"
         >
-          <motion.div
-            initial={{ y: 40, opacity: 0, scale: 0.97 }}
-            animate={{ y: 0, opacity: 1, scale: 1 }}
-            exit={{ y: 30, opacity: 0 }}
-            transition={{ type: 'spring', stiffness: 240, damping: 24 }}
-            onClick={(e) => e.stopPropagation()}
-            className="glass-card w-full max-w-md rounded-3xl border border-red-200/60 p-5 shadow-2xl"
-          >
-            <div className="mb-4 flex items-start justify-between gap-3">
-              <div className="flex items-center gap-2">
-                <span className="grid h-10 w-10 place-items-center rounded-2xl bg-red-500/15 text-red-600">
-                  <Siren className="h-5 w-5" />
-                </span>
-                <div>
-                  <h2 className="text-lg font-black text-foreground">وضع الطوارئ</h2>
-                  <p className="text-[11px] text-muted-foreground">للأدوية العاجلة — يُعالج فوراً بأولوية قصوى.</p>
-                </div>
+          <div className="mb-4 flex items-start justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-amber-500/15 text-amber-700 dark:text-amber-300">
+                <Clock className="h-5 w-5" aria-hidden="true" />
+              </span>
+              <div>
+                <Dialog.Title className="text-lg font-black text-foreground">استفسار دواء عاجل</Dialog.Title>
+                <Dialog.Description className="mt-1 text-sm text-muted-foreground">
+                  للاستفسار عن توفر دواء. ليست خدمة طوارئ ولا نضمن وقت الرد أو توفر الدواء.
+                </Dialog.Description>
               </div>
-              <button onClick={onClose} aria-label="إغلاق" className="rounded-xl p-1.5 text-muted-foreground hover:bg-black/5">
-                <X className="h-4 w-4" />
-              </button>
             </div>
-
-            <div className="space-y-3">
-              <label className="block">
-                <span className="mb-1 block text-xs font-bold text-foreground">الدواء المطلوب *</span>
-                <textarea
-                  value={medicine}
-                  onChange={(e) => setMedicine(e.target.value)}
-                  rows={2}
-                  placeholder="مثال: فنتولين بخاخ، أنسولين لانتوس"
-                  className="w-full rounded-2xl border border-white/50 bg-white/80 p-3 text-sm outline-none focus:border-primary/50 dark:bg-slate-900/60"
-                />
-              </label>
-
-              <label className="block">
-                <span className="mb-1 block text-xs font-bold text-foreground">رقم الهاتف *</span>
-                <input
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  inputMode="tel"
-                  placeholder="7XXXXXXXX"
-                  className="w-full rounded-2xl border border-white/50 bg-white/80 p-3 text-sm outline-none focus:border-primary/50 dark:bg-slate-900/60"
-                />
-              </label>
-
-              <label className="block">
-                <span className="mb-1 block text-xs font-bold text-foreground">ملاحظات / العنوان</span>
-                <textarea
-                  value={notes}
-                  onChange={(e) => setNotes(e.target.value)}
-                  rows={2}
-                  placeholder="وصف الحالة أو أقرب معلم للعنوان"
-                  className="w-full rounded-2xl border border-white/50 bg-white/80 p-3 text-sm outline-none focus:border-primary/50 dark:bg-slate-900/60"
-                />
-              </label>
-
-              <button
-                type="button"
-                onClick={pickLocation}
-                disabled={locating}
-                className="press-scale flex w-full items-center justify-center gap-2 rounded-2xl border border-primary/40 bg-primary/10 px-4 py-2.5 text-sm font-bold text-primary"
-              >
-                {locating ? <Loader2 className="h-4 w-4 animate-spin" /> : <MapPin className="h-4 w-4" />}
-                {coords ? `تم تحديد الموقع (${coords.lat}, ${coords.lng})` : 'إرفاق موقعي الحالي'}
+            <Dialog.Close asChild>
+              <button type="button" aria-label="إغلاق" className="grid h-11 w-11 shrink-0 place-items-center rounded-xl text-muted-foreground hover:bg-black/5">
+                <X className="h-5 w-5" aria-hidden="true" />
               </button>
+            </Dialog.Close>
+          </div>
 
-              <button
-                type="button"
-                onClick={submit}
-                className="press-scale flex w-full items-center justify-center gap-2 rounded-2xl bg-red-600 px-6 py-3 text-sm font-black text-white shadow-lg"
-              >
-                <Send className="h-4 w-4" /> إرسال طلب الطوارئ الآن
-              </button>
-              <p className="text-center text-[11px] text-muted-foreground">
-                في الحالات المهدِّدة للحياة اتصل بالإسعاف فوراً قبل إرسال الطلب.
-              </p>
-            </div>
-          </motion.div>
-        </motion.div>
-      )}
-    </AnimatePresence>
+          <div className="space-y-3">
+            <p className="rounded-2xl border border-red-300 bg-red-50 p-3 text-sm font-bold text-red-900 dark:bg-red-950/60 dark:text-red-100">
+              في الحالات الطبية الطارئة أو المهددة للحياة، اتصل بالإسعاف أو توجّه فورًا إلى أقرب قسم طوارئ. لا تنتظر رد الصيدلية.
+            </p>
+            <p className="text-sm text-foreground">
+              يمكنك فتح مسودة عامة في واتساب وإضافة اسم الدواء هناك إن أردت. لا نطلب رقم هاتفك أو موقعك أو معلوماتك الصحية هنا. تجنّب مشاركة بيانات المريض الحساسة.
+            </p>
+            <p className="rounded-xl bg-muted/60 p-3 text-sm text-foreground">{draft}</p>
+            <p className="text-sm text-muted-foreground">
+              لن تُرسل الرسالة إلا إذا ضغطت إرسال داخل واتساب. فتح المسودة لا يؤكد استلام الطلب.
+            </p>
+            <a
+              href={`${PHARMACY.whatsappUrl}?text=${encodeURIComponent(draft)}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="press-scale flex min-h-11 w-full items-center justify-center gap-2 rounded-2xl bg-emerald-700 px-6 py-3 text-sm font-black text-white shadow-lg"
+            >
+              <MessageCircle className="h-4 w-4" aria-hidden="true" /> فتح مسودة واتساب
+            </a>
+          </div>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
   )
 }
 
