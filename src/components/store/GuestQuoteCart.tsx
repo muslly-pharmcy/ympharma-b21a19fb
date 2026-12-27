@@ -4,7 +4,7 @@ import { ShoppingCart, Minus, Plus, Trash2 } from 'lucide-react'
 import { getProduct } from '@/lib/catalog.functions'
 import { changeGuestLine, clearGuestLines } from '@/lib/guest-cart-store'
 import { useGuestCart } from '@/lib/use-guest-cart'
-import { GUEST_INQUIRY_CONTACT, guestInquiryUrl } from '@/lib/guest-inquiry'
+import { GUEST_INQUIRY_CONTACTS, guestCartInquiryNames, guestInquiryUrl } from '@/lib/guest-inquiry'
 
 const counterClass = 'rounded-lg border px-3 py-2 disabled:opacity-40'
 
@@ -18,14 +18,8 @@ export function GuestQuoteCart({ signedIn = false }: { signedIn?: boolean }) {
       retry: false,
     })),
   })
-  const verified =
-    list.length > 0 &&
-    products.every(
-      (p) => p.isSuccess && p.data?.product?.requires_prescription === false,
-    )
-  const contact = guestInquiryUrl(
-    verified ? products.map((p) => p.data?.product?.name_ar) : [],
-  )
+  const names = guestCartInquiryNames(list, products)
+  const verified = names !== null
 
   return (
     <section
@@ -130,21 +124,33 @@ export function GuestQuoteCart({ signedIn = false }: { signedIn?: boolean }) {
               طلب. اسألي عن التوفر؛ لا نعرض توفرًا غير مؤكد.
             </p>
             {verified ? (
-              <a
-                href={contact}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-block rounded-lg bg-primary px-4 py-3 font-semibold text-primary-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-              >
-                اسأل الصيدلية عن التوفر عبر واتساب
-              </a>
+              <div className="grid gap-2 sm:grid-cols-2">
+                <a
+                  href={guestInquiryUrl(names, undefined, 'primary')}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex min-h-11 flex-col items-center justify-center rounded-lg bg-primary px-4 py-3 text-center font-semibold text-primary-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                >
+                  اسأل الصيدلية عن التوفر عبر واتساب
+                  <span className="text-sm">{GUEST_INQUIRY_CONTACTS.primary.labelAr} · <bdi>+{GUEST_INQUIRY_CONTACTS.primary.number}</bdi></span>
+                </a>
+                <a
+                  href={guestInquiryUrl(names, undefined, 'secondary')}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex min-h-11 flex-col items-center justify-center rounded-lg border border-primary px-4 py-3 text-center font-semibold text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                >
+                  استفسر عبر واتساب الإضافي
+                  <span className="text-sm">{GUEST_INQUIRY_CONTACTS.secondary.labelAr} · <bdi>+{GUEST_INQUIRY_CONTACTS.secondary.number}</bdi></span>
+                </a>
+              </div>
             ) : (
               <p className="text-sm">راجع الأصناف قبل فتح طلب التأكيد.</p>
             )}
             <p className="text-xs text-muted-foreground">
-              يفتح الزر {GUEST_INQUIRY_CONTACT.labelAr} بمسودة تحتوي أسماء
+              اختر أحد رقمي واتساب الصيدلية للعملاء. يفتح كل رابط مسودة تحتوي أسماء
               الأصناف فقط. لا تُرسل الرسالة تلقائيًا ولا يُنشأ طلب. لا يوجد حاليًا
-              رقم مؤكد لكل فرع، لذلك لا نحدد فرعًا. لا تضع بيانات الوصفة أو الهاتف
+              رقم مؤكد لكل فرع، والرقمان عامّان للعملاء؛ لذلك لا نحدد فرعًا. لا تضع بيانات الوصفة أو الهاتف
               أو العنوان في المسودة.
             </p>
           </div>
