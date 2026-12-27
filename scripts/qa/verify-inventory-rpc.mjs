@@ -48,4 +48,14 @@ eq(expiring.items.every(r=>r.product_id!==id(22)),true)
 eq((await previewCall(id(20),null,null,20,{p_branch:id(9)})).ok,false)
 eq((await previewCall(id(20),null,null,20,{},false)).ok,false)
 
-console.log(JSON.stringify({synthetic:true,production_touched:false,actual_postgrest_http:true,checks,stock_rows:115005,catalog_products:15005,native_exact_total:'12500.000',distinct_catalog_preview:50,public_identity_scoped:true}))
+const ownerScope={p_actor_user:id(4),p_branch:null}
+eq((await ok(roll(id(25),null,ownerScope))).total_on_hand,null)
+eq((await ok(roll(id(26),null,ownerScope))).total_on_hand,'13.000')
+eq((await ok(roll(id(26)))).total_on_hand,null)
+eq((await ok(search('corrupt-only',ownerScope))).total_matching,0)
+eq((await ok(search('central shared',ownerScope))).total_matching,1)
+eq((await ok(previewCall(id(20),null,null,20,ownerScope))).total_batches,100001)
+eq((await ok(previewCall(id(25),null,null,20,ownerScope))).total_batches,0)
+eq((await ok(previewCall(id(26),null,null,20,ownerScope))).total_batches,1)
+console.log(JSON.stringify({synthetic:true,production_touched:false,actual_postgrest_http:true,checks,stock_rows:115008,catalog_products:15007,native_exact_total:'12500.000',distinct_catalog_preview:50,public_identity_scoped:true,branch_relationship_guard:true}))
+

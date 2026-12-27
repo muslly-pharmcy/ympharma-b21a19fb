@@ -38,10 +38,16 @@ async function admin() {
 // batch tenant; a mismatched warehouse must not contribute to any total.
 async function scopedBatchQuery(actor: Actor, columns: string) {
   const sb = await admin()
+  if (!/^[A-Za-z0-9-]+$/.test(actor.organizationId)) throw new Error('Invalid inventory organization scope')
+  // Independently validate the warehouse branch and product relationship. A
+  // null warehouse branch is a legitimate central warehouse for org-wide staff.
   let query = sb.from('inv_stock_batches')
-    .select(columns + ',wh_warehouses!inner()', { count: 'exact' })
+    .select(columns + ',wh_warehouses!inner(branches()),catalog_products!inner()', { count: 'exact' })
     .eq('organization_id', actor.organizationId)
     .eq('wh_warehouses.organization_id', actor.organizationId)
+    .eq('wh_warehouses.branches.organization_id', actor.organizationId)
+    .or('branch_id.is.null,branches.not.is.null', { referencedTable: 'wh_warehouses' })
+    .or(`organization_id.eq.${actor.organizationId},and(status.eq.approved,is_public.eq.true)`, { referencedTable: 'catalog_products' })
   if (actor.branchId) query = query.eq('wh_warehouses.branch_id', actor.branchId)
   return { query }
 }
@@ -479,4 +485,5 @@ export function getTool(key: string): ToolDefinition | undefined {
 export function listTools(): ToolDefinition[] {
   return Object.values(TOOLS)
 }
+
 

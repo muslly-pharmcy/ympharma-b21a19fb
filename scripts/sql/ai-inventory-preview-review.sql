@@ -25,7 +25,8 @@ BEGIN
  FROM public.inv_stock_batches b
  JOIN public.wh_warehouses w ON w.id=b.warehouse_id
  JOIN public.catalog_products p ON p.id=b.product_id
- WHERE b.organization_id=p_organization AND w.organization_id=p_organization AND (p_branch IS NULL OR w.branch_id=p_branch)
+ WHERE b.organization_id=p_organization AND w.organization_id=p_organization
+      AND (w.branch_id IS NULL OR EXISTS (SELECT 1 FROM public.branches br WHERE br.id=w.branch_id AND br.organization_id=p_organization)) AND (p_branch IS NULL OR w.branch_id=p_branch)
  AND (p.organization_id=p_organization OR (p.status::text='approved' AND p.is_public IS TRUE))
  AND b.qty_on_hand>0
  AND ((p_product IS NOT NULL AND b.product_id=p_product)
@@ -47,3 +48,4 @@ END$$;
 REVOKE ALL ON FUNCTION public.ai_scoped_stock_preview_v1(uuid,uuid,uuid,uuid,date,integer,integer) FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION public.ai_scoped_stock_preview_v1(uuid,uuid,uuid,uuid,date,integer,integer) TO service_role;
 COMMIT;
+

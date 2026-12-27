@@ -23,6 +23,9 @@ const bounded = () => {
   expect(calls.some(([t,m,a])=>t==='inv_stock_batches' && m==='select' && String(a[0]).includes('wh_warehouses!inner'))).toBe(true)
   expect(calls).toContainEqual(['inv_stock_batches','eq',['organization_id','org-a']])
   expect(calls).toContainEqual(['inv_stock_batches','eq',['wh_warehouses.organization_id','org-a']])
+  expect(calls).toContainEqual(['inv_stock_batches','eq',['wh_warehouses.branches.organization_id','org-a']])
+  expect(calls).toContainEqual(['inv_stock_batches','or',['branch_id.is.null,branches.not.is.null',{referencedTable:'wh_warehouses'}]])
+  expect(calls).toContainEqual(['inv_stock_batches','or',['organization_id.eq.org-a,and(status.eq.approved,is_public.eq.true)',{referencedTable:'catalog_products'}]])
   expect(calls).toContainEqual(['inv_stock_batches','eq',['wh_warehouses.branch_id','branch-a']])
 }
 describe('AI inventory data is bounded and never presented as false stock',()=>{
@@ -93,3 +96,4 @@ describe('AI inventory data is bounded and never presented as false stock',()=>{
     expect(calls).toHaveLength(0)
   })
 })
+

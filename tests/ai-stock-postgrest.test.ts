@@ -44,8 +44,19 @@ describe.skipIf(process.env.CATALOG_FIXTURE_POSTGREST !== '1')('inventory tool H
     expect(await call('get_product_stock', { product_id: 'other-stock' }))
       .toMatchObject({ ok: true, data: { total_batches: 0, returned_count: 0, truncated: false, batches: [] } })
   })
+  it('denies foreign private product and foreign branch even when batch and warehouse org match', async () => {
+    const otherBranch = { ...actor, branchId: 'a-two' }
+    const owner = { ...actor, branchId: null }
+    expect(await call('get_product_stock', { product_id: 'foreign-private' }, otherBranch)).toMatchObject({ ok: true, data: { total_batches: 0, batches: [] } })
+    expect(await call('get_product_stock', { product_id: 'foreign-private' }, owner)).toMatchObject({ ok: true, data: { total_batches: 0, batches: [] } })
+    expect(await call('get_product_stock', { product_id: 'corrupt-only' }, owner)).toMatchObject({ ok: true, data: { total_batches: 0, batches: [] } })
+    expect(await call('get_product_stock', { product_id: 'shared-stock' }, otherBranch)).toMatchObject({ ok: true, data: { total_batches: 1 } })
+    expect(await call('get_product_stock', { product_id: 'central-stock' }, owner)).toMatchObject({ ok: true, data: { total_batches: 1 } })
+    expect(await call('get_product_stock', { product_id: 'central-stock' }, otherBranch)).toMatchObject({ ok: true, data: { total_batches: 0 } })
+  })
   it('returns explicit partial expiry results and excludes expired batches', async () => {
     expect(await call('list_expiring_soon', { days: 60 }))
       .toMatchObject({ ok: true, data: { total_batches: 1200, returned_count: 50, truncated: true } })
   })
 })
+

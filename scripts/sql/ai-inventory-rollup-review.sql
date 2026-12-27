@@ -35,6 +35,7 @@ BEGIN
     JOIN public.wh_warehouses w ON w.id=b.warehouse_id
     JOIN public.catalog_products p ON p.id=b.product_id
     WHERE b.organization_id=p_organization AND w.organization_id=p_organization
+      AND (w.branch_id IS NULL OR EXISTS (SELECT 1 FROM public.branches br WHERE br.id=w.branch_id AND br.organization_id=p_organization))
       AND (p.organization_id=p_organization OR (p.status::text='approved' AND p.is_public IS TRUE))
       AND (p_branch IS NULL OR w.branch_id=p_branch)
       AND (p_product IS NULL OR b.product_id=p_product)
@@ -58,3 +59,4 @@ $$;
 REVOKE ALL ON FUNCTION public.ai_stock_rollup_v1(uuid,uuid,uuid,uuid,numeric) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.ai_stock_rollup_v1(uuid,uuid,uuid,uuid,numeric) TO service_role;
 COMMIT;
+

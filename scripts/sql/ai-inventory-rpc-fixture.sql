@@ -5,17 +5,19 @@ CREATE ROLE authenticated NOLOGIN;
 CREATE ROLE service_role NOLOGIN;
 CREATE TABLE public.organization_members(organization_id uuid,user_id uuid,role text NOT NULL,status text NOT NULL,branch_scope uuid[] NOT NULL,unique(organization_id,user_id));
 CREATE TABLE public.user_roles(user_id uuid,role text NOT NULL);
-CREATE TABLE public.wh_warehouses(id uuid PRIMARY KEY,organization_id uuid NOT NULL,branch_id uuid);
+CREATE TABLE public.branches(id uuid PRIMARY KEY,organization_id uuid,is_active boolean NOT NULL DEFAULT true);
+CREATE TABLE public.wh_warehouses(id uuid PRIMARY KEY,organization_id uuid NOT NULL,branch_id uuid REFERENCES public.branches(id));
 CREATE TABLE public.catalog_products(id uuid PRIMARY KEY,organization_id uuid,name_ar text NOT NULL,name_en text,barcode text,store_code text,supplier_name_text text,generic_name text,brand text,status text NOT NULL,is_public boolean NOT NULL);
 CREATE TABLE public.inv_stock_batches(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),organization_id uuid NOT NULL,warehouse_id uuid NOT NULL REFERENCES public.wh_warehouses(id),product_id uuid NOT NULL REFERENCES public.catalog_products(id),qty_on_hand numeric(14,3) NOT NULL CHECK(qty_on_hand>=0));
 CREATE INDEX ON public.inv_stock_batches(organization_id);
 CREATE INDEX ON public.inv_stock_batches(warehouse_id,product_id);
-GRANT SELECT ON public.organization_members,public.user_roles,public.wh_warehouses,public.catalog_products,public.inv_stock_batches TO service_role;
+GRANT SELECT ON public.organization_members,public.user_roles,public.branches,public.wh_warehouses,public.catalog_products,public.inv_stock_batches TO service_role;
 -- a=1,b=2, scoped actor=3, owner=4, customer=5, branch=8, other_branch=9
 INSERT INTO public.organization_members VALUES
 ('00000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000003','pharmacist','active',ARRAY['00000000-0000-4000-8000-000000000008'::uuid]),
 ('00000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000004','owner','active','{}'),
 ('00000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000005','customer','active','{}');
+INSERT INTO public.branches VALUES ('00000000-0000-4000-8000-000000000008','00000000-0000-4000-8000-000000000001',true),('00000000-0000-4000-8000-000000000009','00000000-0000-4000-8000-000000000001',true),('00000000-0000-4000-8000-000000000013','00000000-0000-4000-8000-000000000002',true);
 INSERT INTO public.wh_warehouses VALUES
 ('00000000-0000-4000-8000-000000000010','00000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000008'),
 ('00000000-0000-4000-8000-000000000011','00000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000009'),
@@ -47,3 +49,16 @@ ADD COLUMN agent_name text,ADD COLUMN manufacturer_country text,ADD COLUMN categ
 ALTER TABLE public.inv_stock_batches ADD COLUMN qty_reserved numeric(14,3) NOT NULL DEFAULT 0,
 ADD COLUMN expiry_date date, ADD COLUMN batch_no text;
 UPDATE public.inv_stock_batches SET expiry_date=current_date+30,batch_no='fixture';
+
+
+-- Relationship integrity regressions: individually valid FKs, invalid tenant pairing.
+INSERT INTO public.wh_warehouses VALUES
+('00000000-0000-4000-8000-000000000014','00000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000013'),
+('00000000-0000-4000-8000-000000000015','00000000-0000-4000-8000-000000000001',NULL);
+INSERT INTO public.catalog_products(id,organization_id,name_ar,status,is_public) VALUES
+('00000000-0000-4000-8000-000000000025','00000000-0000-4000-8000-000000000002','corrupt-only reference','approved',true),
+('00000000-0000-4000-8000-000000000026',NULL,'central shared reference','approved',true);
+INSERT INTO public.inv_stock_batches(organization_id,warehouse_id,product_id,qty_on_hand,expiry_date) VALUES
+('00000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000014','00000000-0000-4000-8000-000000000020',71,current_date+30),
+('00000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000014','00000000-0000-4000-8000-000000000025',81,current_date+30),
+('00000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000015','00000000-0000-4000-8000-000000000026',13,current_date+30);

@@ -28,7 +28,8 @@ BEGIN
  v_s:='%'||replace(replace(replace(v_s,E'\\',E'\\\\'),'%',E'\\%'),'_',E'\\_')||'%';
  WITH scoped_stock AS MATERIALIZED (
     SELECT DISTINCT b.product_id FROM public.inv_stock_batches b JOIN public.wh_warehouses w ON w.id=b.warehouse_id
-    WHERE b.organization_id=p_organization AND w.organization_id=p_organization AND (p_branch IS NULL OR w.branch_id=p_branch)
+    WHERE b.organization_id=p_organization AND w.organization_id=p_organization
+      AND (w.branch_id IS NULL OR EXISTS (SELECT 1 FROM public.branches br WHERE br.id=w.branch_id AND br.organization_id=p_organization)) AND (p_branch IS NULL OR w.branch_id=p_branch)
  ), matches AS MATERIALIZED (
   SELECT p.id,p.name_ar,p.name_en,p.barcode,(p.organization_id=p_organization) IS TRUE AS owned,
     CASE WHEN p.organization_id=p_organization THEN p.store_code END AS store_code,
@@ -65,3 +66,4 @@ $$;
 REVOKE ALL ON FUNCTION public.ai_scoped_catalog_search_v1(uuid,uuid,uuid,text,text,text,integer) FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION public.ai_scoped_catalog_search_v1(uuid,uuid,uuid,text,text,text,integer) TO service_role;
 COMMIT;
+

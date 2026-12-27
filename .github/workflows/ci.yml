@@ -103,12 +103,14 @@ jobs:
           grant select on public.purchase_orders,public.hc_prescriptions,public.insv2_claims to fixture_reader;
           -- Analytics regression fixtures: separate UUID namespaces preserve older parser cases.
           create table public.branches(id text primary key, organization_id text not null, is_active boolean not null default true);
-          insert into public.branches values ('a-one','org-a',true),('a-two','org-a',true),
+          insert into public.branches values ('a-one','org-a',true),('a-two','org-a',true),('b-one','org-b',true),
             ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0001','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',true),
             ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0002','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',true),
             ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbb0001','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',true);
           alter table public.wh_warehouses add column is_active boolean not null default true;
           alter table public.wh_warehouses add foreign key(branch_id) references public.branches(id);
+          alter table public.wh_warehouses alter column branch_id drop not null;
+          alter table public.catalog_products add column organization_id text;
           insert into public.wh_warehouses values
              ('analytics-a1','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0001',true),
              ('analytics-a2','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0002',true),
@@ -124,6 +126,18 @@ jobs:
              union all select 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','analytics-corrupt','foreign branch',99,'2027-01-01'
              union all select 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','analytics-inactive','inactive',99,'2027-01-01'
              union all select 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','analytics-a1','foreign batch',99,'2027-01-01';
+          -- Add catalog relationships for the stock fixtures after the decimal search cases.
+          insert into public.catalog_products(id,name_ar,status,is_public,organization_id) values
+            ('stock-p','Stock fixture','draft',false,'org-a'),('expired-stock','Expired fixture','draft',false,'org-a'),('other-stock','Other fixture','draft',false,'org-b'),
+            ('foreign-private','Foreign private fixture','draft',false,'org-b'),('shared-stock','Shared fixture','approved',true,null),
+            ('corrupt-only','Corrupt fixture','approved',true,'org-b'),('central-stock','Central fixture','draft',false,'org-a');
+          insert into public.catalog_products(id,name_ar,status,is_public,organization_id)
+            select distinct product_id,product_id,'draft',false,null from public.inv_stock_batches where product_id not in ('stock-p','expired-stock','other-stock');
+          alter table public.inv_stock_batches add foreign key(product_id) references public.catalog_products(id);
+          insert into public.wh_warehouses values ('a-corrupt','org-a','b-one',true),('a-central','org-a',null,true);
+          insert into public.inv_stock_batches(organization_id,warehouse_id,product_id,qty_on_hand,expiry_date) values
+            ('org-a','a-wh2','foreign-private',19,current_date+30),('org-a','a-wh2','shared-stock',17,current_date+30),
+            ('org-a','a-corrupt','corrupt-only',71,current_date+30),('org-a','a-central','central-stock',13,current_date+30);
           create table public.hc_dispenses(id bigint generated always as identity primary key,organization_id text not null,branch_id text, status text, created_at timestamptz,deleted_at timestamptz);
           insert into public.hc_dispenses(organization_id,branch_id,status,created_at,deleted_at)
              select 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0001','dispensed','2026-12-26T21:05:00Z'::timestamptz,null::timestamptz from generate_series(1,1101)
@@ -197,4 +211,5 @@ jobs:
           printf 'Commit: `%s`\n\n' "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
           printf 'Node and Cloudflare targets built; Cloudflare dry-run completed.\n' >> "$GITHUB_STEP_SUMMARY"
           printf 'No production release, DNS update, or credential provisioning was performed.\n' >> "$GITHUB_STEP_SUMMARY"
+
 
