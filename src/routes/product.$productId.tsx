@@ -288,7 +288,6 @@ function ProductDetailPage() {
             )}
 
             <PharmacologyPanel
-              product={product}
               displayName={product.name_ar ?? product.name_en ?? 'المنتج'}
             />
 
