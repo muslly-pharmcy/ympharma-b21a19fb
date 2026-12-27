@@ -1,20 +1,43 @@
-import { describe, it, expect, vi } from 'vitest'
+import { afterAll, afterEach, describe, it, expect, vi } from 'vitest'
+
+// Set before importing the code under test. Any unexpected fetch is blocked
+// even if the application catches the error; teardown also fails the test.
+const outbound = vi.hoisted(() => {
+  const fetch = vi.fn(() => { throw new Error('SYNTHETIC_TEST_NETWORK_DENIED') })
+  vi.stubGlobal('fetch', fetch)
+  return { fetch }
+})
+afterEach(() => {
+  try { expect(outbound.fetch).not.toHaveBeenCalled() }
+  finally { outbound.fetch.mockClear() }
+})
+afterAll(() => {
+  try { expect(outbound.fetch).not.toHaveBeenCalled() }
+  finally { vi.unstubAllGlobals() }
+})
+it('enforces the synthetic network denial before transport', () => {
+  try {
+    expect(() => globalThis.fetch('https://example.invalid/blocked')).toThrow('SYNTHETIC_TEST_NETWORK_DENIED')
+    expect(outbound.fetch).toHaveBeenCalledTimes(1)
+  } finally { outbound.fetch.mockClear() }
+})
 const mock = vi.hoisted(() => ({entities: [] as object[], interactions: [] as object[], interactionQueries: 0}))
-vi.mock('@/integrations/supabase/client.server', () => ({
+const fixtureAdmin = vi.hoisted(() => ({
   supabaseAdmin: {
     from(table: string) {
       if (table === 'medical_entities') return {select: () => ({eq: () => ({limit: async () => ({data: mock.entities, error: null})})})}
+      if (table !== 'drug_interactions') throw new Error('Unexpected table in synthetic fixture')
       mock.interactionQueries++
       return {select: () => ({in: () => ({in: async () => ({data:mock.interactions,error:null})})})}
     },
   },
 }))
-import * as provider from '@/lib/clinical/local-db-provider.server'
+vi.mock('@/integrations/supabase/client.server', () => fixtureAdmin)
+vi.mock('@/lib/backend/admin.server', () => fixtureAdmin)
+import { checkPublicInteractions } from '@/lib/clinical/local-db-provider.server'
 const check = (names: string[]) => {
-  const callable = (provider as unknown as {checkPublicInteractions?: (input: typeof fields) => Promise<unknown[]>}).checkPublicInteractions
   const fields = { patient: {patientId:'synthetic',knownAllergies:[],activeConditions:[]}, drugs: names.map((name,i)=>({itemId:String(i),name,productId:null,code:null}))}
-  // Exercise existing baseline via the same provider path; patched call must reject unresolved/ambiguous substances.
-  return callable ? callable(fields) : provider.localDbProvider.interaction.check(fields)
+  return checkPublicInteractions(fields)
 }
 const a = {id:'a',name_ar:'ألف',name_en:'alpha'}
 const b = {id:'b',name_ar:'باء',name_en:'bravo'}
