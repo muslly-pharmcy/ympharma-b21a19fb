@@ -62,7 +62,13 @@ export function GlassHero({ search }: { search: ReactNode }) {
                   href="https://guide.muslly.com/" target="_blank" rel="noopener noreferrer"
                   className="musally-action"
                 >
-                  دليل الدواء اليمني</a>
+                  دليل الدواء اليمني
+                </a>
+              </motion.div>
+              <motion.div whileHover={hover} whileTap={tap} transition={spring}>
+                <Link to="/ai-chat" className="musally-action">
+                  المساعد الصيدلاني
+                </Link>
               </motion.div>
             </div>
         </div>
