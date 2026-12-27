@@ -1,6 +1,9 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { submitMedicalRequestServer } from '@/lib/medical-requests.server'
 import { getPublicSupabase } from '@/lib/supabase-public.server'
+
+const fixtureOrigin = process.env.MEDICAL_INTAKE_FIXTURE_ORIGIN ?? 'http://127.0.0.1:3115'
+if (!['http://127.0.0.1:3115','http://intake-api:3000'].includes(fixtureOrigin)) throw Error('Unknown fixture origin')
 
 const { wire } = vi.hoisted(() => ({ wire: [] as Array<{ method: string; id?: string; prefer: string | null; status: number; code?: string }> }))
 
@@ -8,11 +11,11 @@ const { wire } = vi.hoisted(() => ({ wire: [] as Array<{ method: string; id?: st
 vi.mock('@/lib/supabase-public.server', async () => {
   const { createClient } = await import('@supabase/supabase-js')
   return {
-    getPublicSupabase: () => createClient('http://127.0.0.1:3115', 'synthetic-only', {
+    getPublicSupabase: () => createClient(fixtureOrigin, 'synthetic-only', {
       auth: { persistSession: false, autoRefreshToken: false },
       global: { fetch: async (input, init) => {
         const url = new URL(String(input))
-        if (url.origin !== 'http://127.0.0.1:3115' || !url.pathname.startsWith('/rest/v1/')) {
+        if (url.origin !== fixtureOrigin || !url.pathname.startsWith('/rest/v1/')) {
           throw new Error('Unexpected fixture connection')
         }
         url.pathname = url.pathname.replace('/rest/v1/', '/')
@@ -31,7 +34,15 @@ vi.mock('@/lib/supabase-public.server', async () => {
 vi.mock('@/integrations/supabase/client.server', () => ({
   supabaseAdmin: { rpc: () => { throw new Error('Fixture forbids sending email') } },
 }))
-afterEach(() => vi.unstubAllEnvs())
+beforeEach(() => {
+  const isolatedFetch = globalThis.fetch
+  vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = new URL(input instanceof Request ? input.url : String(input))
+    if (url.origin !== fixtureOrigin) throw Error('Fixture forbids external network access')
+    return isolatedFetch(input, init)
+  })
+})
+afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs() })
 
 describe.skipIf(process.env.MEDICAL_INTAKE_POSTGREST !== '1')('HTTP guest medical intake on isolated PostgreSQL/PostgREST', () => {
   it('reproduces denied returning, confirms one write and rejects simultaneous duplicates without guest SELECT', async () => {
@@ -40,8 +51,8 @@ describe.skipIf(process.env.MEDICAL_INTAKE_POSTGREST !== '1')('HTTP guest medica
     const rawId = '26f96e4a-506a-4e81-8a54-244bbdce409e'
     const rawBody = JSON.stringify({id:rawId,full_name:'Synthetic Wire',phone:'777000000',request_type:'other',status:'new'})
     const rawOpts = {method:'POST',headers:{'Content-Type':'application/json',Prefer:'return=minimal'},body:rawBody}
-    const response1 = await fetch('http://127.0.0.1:3115/medical_requests', rawOpts)
-    const response2 = await fetch('http://127.0.0.1:3115/medical_requests', rawOpts)
+    const response1 = await fetch(fixtureOrigin+'/medical_requests', rawOpts)
+    const response2 = await fetch(fixtureOrigin+'/medical_requests', rawOpts)
     console.info('raw duplicate status',response1.status,response2.status,await response2.clone().json().catch(()=>null))
     expect(response1.status).toBe(201)
     expect(response2.status).toBe(409)
