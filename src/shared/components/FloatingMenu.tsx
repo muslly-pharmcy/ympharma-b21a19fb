@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useId, useState } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
-import { MessageCircle, Bot, FileImage, X, Phone, ScanLine, Siren, Stethoscope, ClipboardList } from 'lucide-react'
+import { MessageCircle, Bot, FileImage, X, Phone, ScanLine, Clock, Stethoscope, ClipboardList } from 'lucide-react'
 import { PHARMACY } from '@/shared/branding'
 import { GlassMenuGlyph } from '@/shared/components/GlassMenuGlyph'
 const AiHealthBot = lazy(() => import('@/components/store/AiHealthBot').then((module) => ({ default: module.AiHealthBot })))
@@ -77,9 +77,9 @@ export function FloatingMenu() {
     },
     {
       key: 'sos',
-      label: 'طلب طوارئ',
-      Icon: Siren,
-      className: 'bg-red-600 text-white',
+      label: 'استفسار دواء عاجل',
+      Icon: Clock,
+      className: 'bg-amber-700 text-white',
       onClick: () => setSosOpen(true),
     },
     {
