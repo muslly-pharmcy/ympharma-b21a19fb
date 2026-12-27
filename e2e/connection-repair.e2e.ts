@@ -191,3 +191,43 @@ test('a product inquiry opens the pharmacy chat directly and offers direct conta
   await expect(page).toHaveURL(/\/contact#contact-options$/)
   await expect(page.getByRole('region', { name: 'خيارات التواصل مع الصيدلية' })).toBeVisible()
 })
+
+
+test('slow network preserves the real hero without downloading or probing 3D; a later fast connection may probe', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 850 })
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await page.addInitScript(() => {
+    const connection = Object.assign(new EventTarget(), { saveData: false, effectiveType: '2g', downlink: 0.3 })
+    Object.defineProperty(navigator, 'connection', { configurable: true, get: () => connection })
+    Object.defineProperty(navigator, 'hardwareConcurrency', { configurable: true, value: 8 })
+    Object.defineProperty(navigator, 'deviceMemory', { configurable: true, value: 8 })
+    let probes = 0
+    const original = HTMLCanvasElement.prototype.getContext
+    HTMLCanvasElement.prototype.getContext = function (kind: string, ...args: unknown[]) {
+      if (kind === 'webgl' || kind === 'webgl2') { probes++; return null }
+      return Reflect.apply(original, this, [kind, ...args])
+    } as typeof HTMLCanvasElement.prototype.getContext
+    Object.defineProperty(window, '__ambientTest', { value: {
+      probes: () => probes,
+      upgrade: () => { connection.effectiveType = '4g'; connection.downlink = 10; connection.dispatchEvent(new Event('change')) },
+    } })
+  })
+  const errors: string[] = [], animationRequests: string[] = []
+  page.on('pageerror', error => errors.push(error.message))
+  page.on('request', request => { if (/AmbientMoleculeField-[^/]+\.js(?:\?|$)/.test(request.url())) animationRequests.push(request.url()) })
+  const response = await page.goto('/', { waitUntil: 'load' })
+  expect(response?.ok()).toBe(true)
+  await expect(page.locator('html')).toHaveAttribute('data-hydrated', 'true')
+  await expect(page.getByRole('heading', { name: 'صحتك تبدأ من المصلي' })).toBeVisible()
+  await expect(page.locator('.musally-hero-motion .gradient-glow')).toBeAttached()
+  // Longer than the optional 500ms delay + 1500ms idle timeout, so a
+  // mistakenly scheduled slow-network probe cannot slip through.
+  await page.waitForTimeout(2200)
+  expect(await page.evaluate(() => (window as unknown as {__ambientTest: {probes: () => number}}).__ambientTest.probes())).toBe(0)
+  expect(animationRequests).toEqual([])
+  await page.evaluate(() => (window as unknown as {__ambientTest: {upgrade: () => void}}).__ambientTest.upgrade())
+  await expect.poll(() => page.evaluate(() => (window as unknown as {__ambientTest: {probes: () => number}}).__ambientTest.probes())).toBe(1)
+  expect(animationRequests).toEqual([]) // synthetic renderer reports no WebGL2 support
+  await expect(page.getByRole('link', { name: 'اسأل الصيدلي', exact: true })).toBeVisible()
+  expect(errors).toEqual([])
+})
