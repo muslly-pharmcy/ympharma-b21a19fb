@@ -94,49 +94,14 @@ const TOOLS: Record<string, ToolDefinition> = {
   },
   store_query: {
     key: 'store_query',
-    description:
-      'Return a compact structured summary of one catalog product (name, price, total on-hand stock, supplier, category, generic name, description, requires_prescription). Input: { productId: string }',
-    execute: async ({ actor }, input) => {
-      const pid = String(input.productId ?? '').trim()
-      if (!pid) return { ok: false, error: 'productId is required' }
-      const sb = await admin()
-      const { data: p, error } = await sb
-        .from('catalog_products')
-        .select(
-          'id, name_ar, name_en, brand, manufacturer, generic_name, dosage_form, strength, active_ingredients, description_ar, sbdma_official_price, requires_prescription, agent_name, manufacturer_country, category_id',
-        )
-        .eq('id', pid)
-        .maybeSingle()
-      if (error) return { ok: false, error: error.message }
-      if (!p) return { ok: false, error: 'product_not_found' }
-      const { data: batches } = await sb
-        .from('inv_stock_batches')
-        .select('qty_on_hand')
-        .eq('organization_id', actor.organizationId)
-        .eq('product_id', pid)
-      const stock_total = ((batches ?? []) as Array<{ qty_on_hand: number }>).reduce(
-        (s, r) => s + Number(r.qty_on_hand ?? 0),
-        0,
-      )
-      return {
-        ok: true,
-        data: {
-          name: p.name_ar ?? p.name_en,
-          name_en: p.name_en,
-          generic_name: p.generic_name,
-          brand: p.brand,
-          manufacturer: p.manufacturer ?? p.agent_name,
-          manufacturer_country: p.manufacturer_country,
-          dosage_form: p.dosage_form,
-          strength: p.strength,
-          active_ingredients: p.active_ingredients,
-          description: p.description_ar,
-          price_yer: p.sbdma_official_price,
-          requires_prescription: p.requires_prescription,
-          stock_total,
-        },
-      }
-    },
+    description: 'Private product and stock details are held until verified organization and branch scope; use explicit public catalog search for approved product identity only.',
+    // Defense in depth: direct callers must not bypass the kernel's private-tool
+    // hold. The current service-role lookup cannot establish authorized product,
+    // warehouse, branch, price or sellable inventory at this boundary.
+    execute: async () => ({
+      ok: false,
+      error: 'Private product and stock details unavailable pending verified scope',
+    }),
   },
   get_product_stock: {
     key: 'get_product_stock',
