@@ -236,9 +236,10 @@ const TOOLS: Record<string, ToolDefinition> = {
       const { hasPermission } = await import('../session.server')
       if (!hasPermission(actor, 'ai.loyalty.read')) return { ok: false, error: 'permission denied' }
       const sb = await admin()
-      const { data } = await sb.from('crm_loyalty_accounts')
+      const { data, error } = await sb.from('crm_loyalty_accounts')
         .select('id, points_balance, points_lifetime_earned, status, tier:crm_loyalty_tiers(name, multiplier)')
         .eq('organization_id', actor.organizationId).eq('customer_id', cid).maybeSingle()
+      if (error) return { ok: false, error: 'Loyalty account unavailable' }
       return { ok: true, data: data ?? null }
     },
   },
@@ -252,11 +253,12 @@ const TOOLS: Record<string, ToolDefinition> = {
       if (!hasPermission(actor, 'ai.loyalty.read')) return { ok: false, error: 'permission denied' }
       const limit = Math.min(Math.max(Number(input.limit ?? 20), 1), 100)
       const sb = await admin()
-      const { data } = await sb.from('crm_loyalty_transactions')
+      const { data, error } = await sb.from('crm_loyalty_transactions')
         .select('id, kind, points, reason, created_at')
         .eq('organization_id', actor.organizationId).eq('customer_id', cid)
         .order('created_at', { ascending: false }).limit(limit)
-      return { ok: true, data: data ?? [] }
+      if (error || !Array.isArray(data)) return { ok: false, error: 'CRM records unavailable' }
+      return { ok: true, data }
     },
   },
   suggest_rewards: {
@@ -268,14 +270,16 @@ const TOOLS: Record<string, ToolDefinition> = {
       const { hasPermission } = await import('../session.server')
       if (!hasPermission(actor, 'ai.loyalty.read')) return { ok: false, error: 'permission denied' }
       const sb = await admin()
-      const { data: acc } = await sb.from('crm_loyalty_accounts')
+      const { data: acc, error: accountError } = await sb.from('crm_loyalty_accounts')
         .select('points_balance').eq('organization_id', actor.organizationId).eq('customer_id', cid).maybeSingle()
-      const balance = Number(acc?.points_balance ?? 0)
-      const { data: rewards } = await sb.from('crm_reward_catalog')
+      if (accountError || !acc || acc.points_balance == null || !Number.isSafeInteger(Number(acc.points_balance)) || Number(acc.points_balance) < 0) return { ok: false, error: 'Loyalty balance unavailable' }
+      const balance = Number(acc.points_balance)
+      const { data: rewards, error: rewardError } = await sb.from('crm_reward_catalog')
         .select('id, code, name, points_cost, stock')
         .eq('organization_id', actor.organizationId).eq('is_active', true)
         .lte('points_cost', balance).order('points_cost', { ascending: false }).limit(10)
-      return { ok: true, data: { balance, suggestions: rewards ?? [] } }
+      if (rewardError || !Array.isArray(rewards)) return { ok: false, error: 'Rewards unavailable' }
+      return { ok: true, data: { balance, suggestions: rewards } }
     },
   },
   campaign_statistics: {
@@ -286,10 +290,11 @@ const TOOLS: Record<string, ToolDefinition> = {
       if (!hasPermission(actor, 'ai.campaign.read')) return { ok: false, error: 'permission denied' }
       const limit = Math.min(Math.max(Number(input.limit ?? 20), 1), 100)
       const sb = await admin()
-      const { data } = await sb.from('crm_campaigns')
+      const { data, error } = await sb.from('crm_campaigns')
         .select('id, code, name, status, audience_size, sent_count, failed_count, channel, created_at')
         .eq('organization_id', actor.organizationId).order('created_at', { ascending: false }).limit(limit)
-      return { ok: true, data: data ?? [] }
+      if (error || !Array.isArray(data)) return { ok: false, error: 'CRM records unavailable' }
+      return { ok: true, data }
     },
   },
   segment_preview: {
@@ -301,9 +306,10 @@ const TOOLS: Record<string, ToolDefinition> = {
       const { hasPermission } = await import('../session.server')
       if (!hasPermission(actor, 'ai.campaign.read')) return { ok: false, error: 'permission denied' }
       const sb = await admin()
-      const { data: seg } = await sb.from('crm_segments')
+      const { data: seg, error } = await sb.from('crm_segments')
         .select('id, name, member_count, last_recalculated_at')
         .eq('organization_id', actor.organizationId).eq('id', sid).maybeSingle()
+      if (error) return { ok: false, error: 'Segment unavailable' }
       return { ok: true, data: seg ?? null }
     },
   },
@@ -315,9 +321,10 @@ const TOOLS: Record<string, ToolDefinition> = {
       const { hasPermission } = await import('../session.server')
       if (!hasPermission(actor, 'ai.campaign.read')) return { ok: false, error: 'permission denied' }
       const sb = await admin()
-      const { data: seg } = await sb.from('crm_segments').select('member_count')
+      const { data: seg, error } = await sb.from('crm_segments').select('member_count')
         .eq('organization_id', actor.organizationId).eq('id', sid).maybeSingle()
-      const size = Number(seg?.member_count ?? 0)
+      if (error || !seg || seg.member_count == null || !Number.isSafeInteger(Number(seg.member_count)) || Number(seg.member_count) < 0) return { ok: false, error: 'Segment size unavailable' }
+      const size = Number(seg.member_count)
       const channel = size > 500 ? 'email' : size > 100 ? 'sms' : 'whatsapp'
       const angle = size > 500 ? 'newsletter (email)' : size > 100 ? 'promo alert (sms)' : 'personal outreach (whatsapp)'
       return { ok: true, data: { segment_size: size, recommended_channel: channel, angle } }
@@ -332,9 +339,10 @@ const TOOLS: Record<string, ToolDefinition> = {
       const { hasPermission } = await import('../session.server')
       if (!hasPermission(actor, 'campaign.read')) return { ok: false, error: 'permission denied' }
       const sb = await admin()
-      const { data: cc } = await sb.from('crm_coupon_codes')
+      const { data: cc, error } = await sb.from('crm_coupon_codes')
         .select('id, code, usage_limit, usage_count, is_active, expires_at, coupon_id, crm_coupons(status, expires_at, starts_at, name)')
         .eq('organization_id', actor.organizationId).eq('code', code).maybeSingle()
+      if (error) return { ok: false, error: 'Coupon validation unavailable' }
       if (!cc) return { ok: true, data: { valid: false, reason: 'not_found' } }
       const now = new Date()
       if (!cc.is_active) return { ok: true, data: { valid: false, reason: 'inactive' } }
@@ -352,12 +360,13 @@ const TOOLS: Record<string, ToolDefinition> = {
       const { hasPermission } = await import('../session.server')
       if (!hasPermission(actor, 'campaign.read')) return { ok: false, error: 'permission denied' }
       const sb = await admin()
-      const [{ data: promos }, { data: recent }] = await Promise.all([
+      const [{ data: promos, error: promoError }, { data: recent, error: recentError }] = await Promise.all([
         sb.from('crm_promotions').select('id, code, kind, status, usage_count, usage_limit')
           .eq('organization_id', actor.organizationId).order('usage_count', { ascending: false }).limit(20),
         sb.from('crm_promotion_redemptions').select('promotion_id, discount_amount, redeemed_at')
           .eq('organization_id', actor.organizationId).order('redeemed_at', { ascending: false }).limit(50),
       ])
+      if (promoError || recentError || !Array.isArray(promos) || !Array.isArray(recent)) return { ok: false, error: 'Promotion statistics unavailable' }
       const totalDiscount = ((recent ?? []) as Array<{ discount_amount: number }>).reduce((s, r) => s + Number(r.discount_amount || 0), 0)
       return { ok: true, data: { promotions: promos ?? [], recent_discount_total: Math.round(totalDiscount * 100) / 100, recent_count: (recent ?? []).length } }
     },
@@ -371,8 +380,9 @@ const TOOLS: Record<string, ToolDefinition> = {
       const { hasPermission } = await import('../session.server')
       if (!hasPermission(actor, 'campaign.read')) return { ok: false, error: 'permission denied' }
       const sb = await admin()
-      const { data } = await sb.from('crm_promotions').select('id, code, name, kind, config, priority, stackable')
+      const { data, error } = await sb.from('crm_promotions').select('id, code, name, kind, config, priority, stackable')
         .eq('organization_id', actor.organizationId).eq('status', 'active').order('priority', { ascending: true }).limit(15)
+      if (error || !Array.isArray(data)) return { ok: false, error: 'Promotion suggestions unavailable' }
       const rows = ((data ?? []) as Array<{ kind: string; config: Record<string, unknown>; code: string; name: string; priority: number; stackable: boolean }>)
       const matches = rows.filter((p) => {
         if (category && p.kind === 'category_discount') return String(p.config?.category ?? '') === category
