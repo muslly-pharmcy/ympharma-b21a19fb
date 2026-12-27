@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
-import { Stethoscope, ArrowRight, RotateCcw, ShieldAlert, ShoppingBag } from 'lucide-react'
+import { Stethoscope, ArrowRight, RotateCcw, ShieldAlert } from 'lucide-react'
 import {
   SYMPTOM_NODES,
   SYMPTOM_OUTCOMES,
@@ -14,7 +14,7 @@ export const Route = createFileRoute('/tools/symptoms')({
   head: () => {
     const title = 'مرشد الأعراض التفاعلي — صيدلية المصلي'
     const description =
-      'أجب على أسئلة قصيرة واحصل على توصية رعاية ذاتية واضحة مع تنبيهات العلامات الخطرة وروابط للمنتجات المناسبة.'
+      'مرشد توعوي محدود للعلامات الخطرة ومراجعة المختص، وليس تشخيصًا أو توصية علاج ذاتي.'
     return {
       meta: [
         { title },
@@ -31,7 +31,7 @@ export const Route = createFileRoute('/tools/symptoms')({
 })
 
 const TONE: Record<SymptomOutcome['tone'], string> = {
-  safe: 'border-emerald-200 bg-emerald-50 text-emerald-800',
+  safe: 'border-amber-200 bg-amber-50 text-amber-800',
   caution: 'border-amber-200 bg-amber-50 text-amber-800',
   urgent: 'border-red-200 bg-red-50 text-red-800',
 }
@@ -65,9 +65,11 @@ function SymptomWizard() {
         </span>
         <h1 className="text-fluid-title font-black text-gray-900">مرشد الأعراض</h1>
         <p className="mt-2 text-sm text-gray-600">
-          إرشاد أولي للرعاية الذاتية — ليس تشخيصاً طبياً.
+          هذا المرشد توعوي محدود؛ لا يشخّص الحالة ولا يحدد إن كانت الرعاية المنزلية كافية.
         </p>
       </Reveal>
+
+      <p role="alert" className="mb-5 rounded-xl border border-red-200 bg-red-50 p-4 text-sm leading-7 text-red-800">عند صعوبة التنفس أو ألم الصدر أو فقدان الوعي، توجّه إلى الطوارئ فورًا، ولا تنتظر نتيجة المرشد.</p>
 
       <AnimatePresence mode="wait">
         {outcome ? (
@@ -81,35 +83,20 @@ function SymptomWizard() {
             <div className={`mb-4 rounded-2xl border p-4 ${TONE[outcome.tone]}`}>
               <p className="flex items-center gap-2 text-sm font-bold">
                 {outcome.tone === 'urgent' && <ShieldAlert className="h-4 w-4" aria-hidden />}
-                {outcome.title}
+                {outcome.tone === 'urgent' ? 'اطلب مساعدة طبية عاجلة' : 'يلزم تقييم مختص قبل تحديد العلاج'}
               </p>
             </div>
-            <ul className="space-y-2">
-              {outcome.advice.map((line) => (
-                <li key={line} className="flex gap-2 text-sm leading-7 text-gray-700">
-                  <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-primary" aria-hidden />
-                  {line}
-                </li>
-              ))}
-            </ul>
-
+            <p className="text-sm leading-7 text-gray-700">
+              {outcome.tone === 'urgent'
+                ? 'اطلب المساعدة الطبية العاجلة؛ لا تعتمد على هذه الصفحة لتشخيص الحالة.'
+                : 'لا يمكن تأكيد السبب أو استبعاد حالة خطرة بهذه الأسئلة. استشر المختص؛ لا يوصي المرشد بشراء دواء أو تغييره.'}
+            </p>
             <div className="mt-5 flex flex-wrap gap-2">
-              {outcome.shopTerm && (
-                <Link
-                  to="/shop"
-                  search={{ q: outcome.shopTerm }}
-                  className="press-scale inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-xs font-semibold text-white"
-                >
-                  <ShoppingBag className="h-3.5 w-3.5" aria-hidden />
-                  {outcome.shopLabel ?? 'منتجات ذات صلة'}
+              {outcome.tone !== 'urgent' && (
+                <Link to="/request" className="press-scale rounded-xl border border-primary/25 bg-white/70 px-4 py-2 text-xs font-semibold text-primary">
+                  تواصل مع الصيدلية
                 </Link>
               )}
-              <Link
-                to="/ai-chat"
-                className="press-scale rounded-xl border border-primary/25 bg-white/70 px-4 py-2 text-xs font-semibold text-primary"
-              >
-                استشارة ذكية
-              </Link>
               <button
                 onClick={restart}
                 className="press-scale inline-flex items-center gap-1 rounded-xl border border-gray-200 bg-white/70 px-4 py-2 text-xs font-semibold text-gray-600"
