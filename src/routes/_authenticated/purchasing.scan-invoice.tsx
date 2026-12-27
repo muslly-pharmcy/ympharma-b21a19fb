@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { useServerFn } from '@tanstack/react-start'
 import { Camera, FileCheck2, Loader2, ScanLine } from 'lucide-react'
@@ -26,6 +26,15 @@ export const Route = createFileRoute('/_authenticated/purchasing/scan-invoice')(
 
 function ScanInvoicePage() {
   const fileRef = useRef<HTMLInputElement | null>(null)
+  // Every async upload/OCR receipt belongs to one file selection. A mutation
+  // reset does not cancel the old request or its onSuccess/onError callbacks.
+  const selection = useRef<{ generation: number; storagePath: string | null }>({ generation: 0, storagePath: null })
+  const previewUrl = useRef<string | null>(null)
+  useEffect(() => () => {
+    selection.current = { generation: selection.current.generation + 1, storagePath: null }
+    if (previewUrl.current) URL.revokeObjectURL(previewUrl.current)
+    previewUrl.current = null
+  }, [])
   const [preview, setPreview] = useState<string | null>(null)
   const [jobId, setJobId] = useState<string | null>(null)
   const [supplierId, setSupplierId] = useState('')
@@ -53,34 +62,47 @@ function ScanInvoicePage() {
   })
 
   const scan = useMutation({
-    mutationFn: async (file: File) => {
+    mutationFn: async ({ file, generation }: { file: File; generation: number }) => {
+      if (generation !== selection.current.generation) return null
       const signed = await uploadFn({
         data: { bucket: 'invoice-uploads', filename: file.name },
       })
+      // A delayed mint receipt must not transmit bytes for a superseded or
+      // unmounted selection. An already-started upload is not deleted.
+      if (generation !== selection.current.generation) return null
       const { error } = await supabase.storage
         .from(signed.bucket)
         .uploadToSignedUrl(signed.path, signed.token, file)
       if (error) throw new Error(error.message)
-      setUploadedPath(signed.path)
       return signed.path
     },
-    onSuccess: () => {
+    onSuccess: (path, { generation }) => {
+      if (path === null || generation !== selection.current.generation) return
+      selection.current = { generation, storagePath: path }
+      setUploadedPath(path)
       toast.success('تم رفع الصورة الخاصة فقط؛ لم تُحلّل ولم تُنشأ مسودة شراء.')
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error, { generation }) => {
+      if (generation === selection.current.generation) toast.error(e.message)
+    },
   })
 
   // Optional read-only OCR preview from the Windows computer's D: drive.
   // It cannot approve inventory, create a purchase order or post accounting entries.
   const localOcr = useMutation({
-    mutationFn: async () => {
-      if (!uploadedPath) throw new Error('ارفع الصورة أولًا')
-      const result = await localOcrFn({ data: { storagePath: uploadedPath } })
+    mutationFn: async ({ storagePath }: { generation: number; storagePath: string }) => {
+      const result = await localOcrFn({ data: { storagePath } })
       if (!result.ok) throw new Error(result.error)
       return result.rawText
     },
-    onSuccess: (text) => setLocalOcrText(text),
-    onError: (error: Error) => toast.error(error.message),
+    onSuccess: (text, { generation, storagePath }) => {
+      const current = selection.current
+      if (generation === current.generation && storagePath === current.storagePath) setLocalOcrText(text)
+    },
+    onError: (error: Error, { generation, storagePath }) => {
+      const current = selection.current
+      if (generation === current.generation && storagePath === current.storagePath) toast.error(error.message)
+    },
   })
 
   const draft = useMutation({
@@ -102,12 +124,16 @@ function ScanInvoicePage() {
 
   function onPick(file: File | undefined): void {
     if (!file) return
-    setPreview(URL.createObjectURL(file))
+    const generation = selection.current.generation + 1
+    selection.current = { generation, storagePath: null }
+    if (previewUrl.current) URL.revokeObjectURL(previewUrl.current)
+    previewUrl.current = URL.createObjectURL(file)
+    setPreview(previewUrl.current)
     setJobId(null)
     setUploadedPath(null)
     setLocalOcrText(null)
     localOcr.reset()
-    scan.mutate(file)
+    scan.mutate({ file, generation })
   }
 
   const matchedCount = rows.filter((r) => r.decision === 'matched').length
@@ -172,7 +198,12 @@ function ScanInvoicePage() {
           </p>
           <button
             type="button"
-            onClick={() => localOcr.mutate()}
+            onClick={() => {
+              const current = selection.current
+              // Use the synchronous selection receipt, not an old rendered
+              // storagePath captured by a stale click before React re-renders.
+              if (current.storagePath) localOcr.mutate({ generation: current.generation, storagePath: current.storagePath })
+            }}
             disabled={scan.isPending || localOcr.isPending}
             className="rounded-xl border border-gray-300 px-4 py-2 text-sm font-semibold disabled:opacity-50"
           >
