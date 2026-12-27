@@ -15,21 +15,23 @@ vi.mock('@tanstack/react-start', () => ({
     const builder = {
       middleware(value: unknown[]) { middleware = value; return builder },
       validator(fn: (raw: unknown) => unknown) { validate = fn; return builder },
-      handler(fn: (args: { data: unknown; context: unknown }) => unknown) {
-        return async (args: { data: unknown; context?: { userId?: string } }) => {
+      handler(rpc: (args: { data: unknown; context: unknown }) => unknown, serverHandler?: (args: { data: unknown; context: unknown }) => unknown) {
+        const fn = serverHandler ?? rpc
+        const execute = async (args: { data: unknown; context?: { userId?: string } }) => {
           if (!middleware.includes(fx.auth) || !args.context?.userId) throw Error('synthetic auth required')
           return fn({ data: validate(args.data), context: args.context })
         }
+        return Object.assign(execute, { __executeServer: execute })
       },
     }
     return builder
   },
 }))
+vi.mock('@tanstack/react-start/server-rpc', () => ({ createServerRpc: (_meta: unknown, fn: unknown) => fn }))
 vi.mock('@/integrations/supabase/auth-middleware', () => ({ requireSupabaseAuth: fx.auth }))
 vi.mock('@/integrations/supabase/client.server', () => ({ supabaseAdmin: { from: fx.adminFrom, storage: { from: fx.storage } } }))
 vi.mock('@/lib/backend/admin.server', () => ({ supabaseAdmin: { from: fx.adminFrom, storage: { from: fx.storage } } }))
 vi.mock('@/lib/session.server', () => ({ getActorFromSupabase: fx.actor }))
-import { analyzeInvoiceImage, analyzePrescriptionImage, createVisionUploadUrl } from '../src/lib/vision.functions'
 import { callVision, type VisionCallInput } from '../src/lib/ai/vision.server'
 import { ProviderAdmissionRequired } from '../src/lib/ai/runtime/provider-admission-hold'
 const userId = '11111111-1111-4111-8111-111111111111'
@@ -38,9 +40,16 @@ const organizationId = '33333333-3333-4333-8333-333333333333'
 const storagePath = userId + '/synthetic-private-invoice.png'
 const caller = { userId, supabase: { from: fx.callerFrom, rpc: fx.permission } }
 type Handler = (args: { data: unknown; context?: typeof caller }) => Promise<unknown>
-const rx = analyzePrescriptionImage as unknown as Handler
-const invoice = analyzeInvoiceImage as unknown as Handler
-const upload = createVisionUploadUrl as unknown as Handler
+// The actual repo Vite compiler exports provider handlers through this query.
+const provider = await vi.importActual<Record<string, unknown>>('../src/lib/vision.functions.ts?tss-serverfn-split')
+function serverProvider(name: string): Handler {
+  const fn = provider[name + '_createServerFn_handler'] ?? provider[name]
+  if (typeof fn !== 'function') throw Error('Missing synthetic provider handler: ' + name)
+  return fn as Handler
+}
+const rx = serverProvider('analyzePrescriptionImage')
+const invoice = serverProvider('analyzeInvoiceImage')
+const upload = serverProvider('createVisionUploadUrl')
 const expected = { ok: false, code: 'provider_admission_required', error: new ProviderAdmissionRequired().message }
 beforeEach(() => {
   vi.clearAllMocks()
