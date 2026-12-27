@@ -80,7 +80,7 @@ type CartProductResult = {
   isSuccess: boolean
   isFetching: boolean
   fetchStatus?: 'fetching' | 'paused' | 'idle'
-  data?: { product?: { id: string; requires_prescription?: boolean | null; name_ar?: string | null } | null }
+  data?: { product?: { id: string; requires_prescription?: boolean | null; name_ar?: string | null } | null } | null
 }
 
 // Both draft links remain unavailable until every cart row is currently
