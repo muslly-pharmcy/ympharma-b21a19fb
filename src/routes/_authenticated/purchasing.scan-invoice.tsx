@@ -1,11 +1,11 @@
-import { createFileRoute } from '@tanstack/react-router'
+import { createFileRoute, Link } from '@tanstack/react-router'
 import { useRef, useState } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { useServerFn } from '@tanstack/react-start'
 import { Camera, FileCheck2, Loader2, ScanLine } from 'lucide-react'
 import { toast } from 'sonner'
 import { supabase } from '@/integrations/supabase/client'
-import { analyzeInvoiceImage, createVisionUploadUrl } from '@/lib/vision.functions'
+import { createVisionUploadUrl } from '@/lib/vision.functions'
 import { analyzeLocalOcrInvoice } from '@/lib/local-ocr.functions'
 import {
   createDraftPoFromInvoice,
@@ -35,7 +35,6 @@ function ScanInvoicePage() {
   const [currency, setCurrency] = useState<'YER' | 'SAR' | 'USD' | ''>('')
 
   const uploadFn = useServerFn(createVisionUploadUrl)
-  const analyzeFn = useServerFn(analyzeInvoiceImage)
   const localOcrFn = useServerFn(analyzeLocalOcrInvoice)
   const draftFn = useServerFn(createDraftPoFromInvoice)
 
@@ -63,17 +62,10 @@ function ScanInvoicePage() {
         .uploadToSignedUrl(signed.path, signed.token, file)
       if (error) throw new Error(error.message)
       setUploadedPath(signed.path)
-      return analyzeFn({ data: { storagePath: signed.path, sourceName: file.name } })
+      return signed.path
     },
-    onSuccess: (res) => {
-      if (!res.ok) {
-        toast.error(res.error ?? 'تعذّر تحليل الفاتورة')
-        return
-      }
-      setJobId(res.job_id)
-      toast.success(
-        `تم الاستخراج: ${res.counts.matched} مطابق · ${res.counts.new} جديد · ${res.counts.ambiguous} يحتاج مراجعة`,
-      )
+    onSuccess: () => {
+      toast.success('تم رفع الصورة الخاصة فقط؛ لم تُحلّل ولم تُنشأ مسودة شراء.')
     },
     onError: (e: Error) => toast.error(e.message),
   })
@@ -131,11 +123,16 @@ function ScanInvoicePage() {
         <div>
           <h1 className="text-2xl font-bold text-gray-900">مسح فاتورة المورد</h1>
           <p className="text-sm text-gray-500">
-            صوّر الفاتورة، ويقوم النظام باستخراج الأصناف وتحويلها إلى أمر شراء مسودة.
+            ارفع الفاتورة للمراجعة الخاصة. التحليل الخارجي متوقف ولن تُنشأ أي مسودة تلقائيًا.
           </p>
         </div>
       </header>
 
+      <p role="status" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+        تحقق من القيم يدويًا، أو استخدم القراءة المحلية عند توفر خادم Windows المهيّأ.{' '}
+        <Link to="/purchase-orders" className="underline">أوامر الشراء</Link>{' · '}
+        <Link to="/sbdma-import" className="underline">مراجعة الاستيرادات الموجودة</Link>
+      </p>
       <section className="rounded-2xl border border-gray-200 bg-white/80 p-4 shadow-sm backdrop-blur">
         <input
           ref={fileRef}

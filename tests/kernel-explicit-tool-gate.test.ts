@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
   volition: vi.fn(), renderVolition: vi.fn(), riskFloor: vi.fn(), needsApproval: vi.fn(), approval: vi.fn(),
 }))
 vi.mock('@/integrations/supabase/client.server', () => ({ supabaseAdmin: { from: mocks.from } }))
+vi.mock('@/lib/backend/admin.server', () => ({ supabaseAdmin: { from: mocks.from } }))
 vi.mock('@/lib/session.server', () => ({ hasPermission: mocks.hasPermission }))
 vi.mock('ai', () => ({ generateText: mocks.generateText }))
 vi.mock('@/lib/ai/gateway.server', () => ({ createLovableAiGatewayProvider: mocks.gateway }))
@@ -50,9 +51,15 @@ const publicResult = {
   },
 }
 const publicQuery = { search_products: { query: 'synthetic', publicOnly: true, limit: 5 } }
-const deniedFetch = vi.fn(async () => { throw new Error('unexpected external network in synthetic tool test') })
+const deniedFetch = vi.hoisted(() => {
+  const deny = vi.fn(async () => { throw new Error('unexpected external network in synthetic tool test') })
+  vi.stubGlobal('fetch', deny)
+  return deny
+})
 let dispatch: typeof import('../src/lib/ai/runtime/kernel.server').dispatch
 let getToolMeta: typeof import('../src/lib/ai/runtime/tool-registry.server').getToolMeta
+let prepareRequestedKernelTools: typeof import('../src/lib/ai/runtime/tool-registry.server').prepareRequestedKernelTools
+let reviewedPublicToolContext: typeof import('../src/lib/ai/runtime/tool-registry.server').reviewedPublicToolContext
 
 beforeEach(async () => {
   vi.resetAllMocks()
@@ -95,7 +102,7 @@ beforeEach(async () => {
   mocks.searchExecute.mockResolvedValue(publicResult)
   mocks.privateExecute.mockResolvedValue({ ok: true, data: { confidential: 'synthetic private stock' } })
   ;({ dispatch } = await import('../src/lib/ai/runtime/kernel.server'))
-  ;({ getToolMeta } = await import('../src/lib/ai/runtime/tool-registry.server'))
+  ;({ getToolMeta, prepareRequestedKernelTools, reviewedPublicToolContext } = await import('../src/lib/ai/runtime/tool-registry.server'))
 })
 
 afterEach(() => {
@@ -113,13 +120,16 @@ function expectNoExecutorOrProvider() {
   expect(mocks.privateExecute).not.toHaveBeenCalled()
   expect(mocks.generateText).not.toHaveBeenCalled()
   expect(mocks.runInsert).not.toHaveBeenCalled()
+  expect(mocks.runUpdate).not.toHaveBeenCalled()
+  for (const fn of [mocks.gateway, mocks.volition, mocks.evaluation, mocks.budget, mocks.settle, mocks.approval]) expect(fn).not.toHaveBeenCalled()
 }
 
 describe('kernel explicit reviewed tool authorization', () => {
   it.each([undefined, {}])('does not auto-run allowlisted tools for absent/empty input', async (inputs) => {
-    await expect(request(inputs)).resolves.toMatchObject({ toolsUsed: [] })
-    expect(mocks.searchExecute).not.toHaveBeenCalled()
-    expect(mocks.privateExecute).not.toHaveBeenCalled()
+    expect(prepareRequestedKernelTools(actor, caps, agent, inputs, mocks.getTool)).toEqual([])
+    await expect(request(inputs)).rejects.toMatchObject({ code: 'provider_admission_required' })
+    expectNoExecutorOrProvider()
+    expect(mocks.getTool).not.toHaveBeenCalled()
   })
 
   it.each([
@@ -214,14 +224,16 @@ describe('kernel explicit reviewed tool authorization', () => {
     } finally { meta.capability = original }
   })
 
-  it('permits only the explicitly requested public lookup and sends only reviewed result count', async () => {
-    await expect(request(publicQuery)).resolves.toMatchObject({ toolsUsed: ['search_products'] })
-    expect(mocks.searchExecute).toHaveBeenCalledExactlyOnceWith({ actor }, publicQuery.search_products)
-    expect(mocks.privateExecute).not.toHaveBeenCalled()
-    expect(mocks.generateText).toHaveBeenCalledTimes(1)
-    const payload = JSON.stringify(mocks.generateText.mock.calls[0])
-    expect(payload).toContain('matchCount')
-    for (const secret of [productId, publicResult.data.matches[0]!.name_ar, publicResult.data.guidance]) expect(payload).not.toContain(secret)
+  it('prepares only the explicitly requested public lookup and projects only reviewed count, without execution', async () => {
+    const plan = prepareRequestedKernelTools(actor, caps, agent, publicQuery, mocks.getTool)
+    expect(plan).toHaveLength(1)
+    expect(plan[0]).toMatchObject({ tool: { key: 'search_products', execute: mocks.searchExecute }, input: publicQuery.search_products })
+    const projection = reviewedPublicToolContext(publicResult, publicQuery.search_products)
+    expect(JSON.parse(projection)).toMatchObject({ source: 'approved_public_catalog', clinicalVerified: false, matchCount: 1 })
+    for (const secret of [productId, publicResult.data.matches[0]!.name_ar, publicResult.data.guidance]) expect(projection).not.toContain(secret)
+    await expect(request(publicQuery)).rejects.toMatchObject({ code: 'provider_admission_required' })
+    expectNoExecutorOrProvider()
+    expect(mocks.auditInsert).toHaveBeenCalledWith(expect.objectContaining({ policy_key: 'provider_admission_required', allowed: false, decision: {} }))
   })
 
   it.each([
@@ -229,20 +241,27 @@ describe('kernel explicit reviewed tool authorization', () => {
     { ...publicResult, data: { ...publicResult.data, source: 'private_catalog' } },
     { ...publicResult, data: { ...publicResult.data, private: 'synthetic sensitive data' } },
     { ...publicResult, data: { ...publicResult.data, clinicalVerified: true } },
-  ])('rejects unverified result or error without provider egress', async (result) => {
+    { ...publicResult, data: { ...publicResult.data, matches: [{ ...publicResult.data.matches[0], guidePath: '/wrong-route' }] } },
+    { ...publicResult, data: { ...publicResult.data, matches: [{ ...publicResult.data.matches[0], inventory: 'synthetic sensitive inventory' }] } },
+    { ...publicResult, data: { ...publicResult.data, matches: Array.from({ length: 6 }, () => publicResult.data.matches[0]) } },
+  ])('rejects unverified result or error via direct strict projection, while kernel remains held', async (result) => {
+    // Test the actual result validator directly; invoking a paid dispatch to
+    // reach it would bypass the new admission boundary.
+    expect(() => reviewedPublicToolContext(result, publicQuery.search_products)).toThrow('AI tool authorization')
     mocks.searchExecute.mockResolvedValue(result)
-    await expect(request(publicQuery)).rejects.toThrow('AI tool authorization')
-    expect(mocks.searchExecute).toHaveBeenCalledTimes(1)
-    expect(mocks.generateText).not.toHaveBeenCalled()
-    expect(mocks.runInsert).not.toHaveBeenCalled()
+    await expect(request(publicQuery)).rejects.toMatchObject({ code: 'provider_admission_required' })
+    expectNoExecutorOrProvider()
     expect(JSON.stringify(mocks.auditInsert.mock.calls)).not.toContain('synthetic sensitive')
   })
 
-  it('does not claim an incident was logged on an unconfirmed emergency fallback', async () => {
-    mocks.agentSingle.mockResolvedValue({ error: { message: 'fetch failed' }, data: null })
-    const result = await request(publicQuery)
-    expect(result.decision.allowed).toBe(false)
-    expect(result.output).not.toContain('تم تسجيل الحادثة')
+  it('denies an unavailable registry without claiming a successful run or logged incident', async () => {
+    mocks.agentSingle.mockResolvedValue({ error: { message: 'fetch failed synthetic private driver error' }, data: null })
+    const failure = await request(publicQuery).catch((error: unknown) => error)
+    expect(failure).toBeInstanceOf(Error)
+    expect((failure as Error).message).toBe('agent registry unavailable or agent not active')
+    expect((failure as Error).message).not.toContain('تم تسجيل الحادثة')
+    expect((failure as Error).message).not.toContain('synthetic private driver error')
+    expect(mocks.auditInsert).not.toHaveBeenCalled()
     expectNoExecutorOrProvider()
   })
 })
