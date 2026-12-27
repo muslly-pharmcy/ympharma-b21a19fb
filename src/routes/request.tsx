@@ -1,8 +1,9 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useMutation } from '@tanstack/react-query'
 import { CheckCircle2, Loader2, Send } from 'lucide-react'
 import { submitMedicalRequest } from '@/lib/medical-requests.functions'
+import { clearMedicalRequestId, getOrCreateMedicalRequestId } from '@/lib/medical-request-attempt'
 import { PHARMACY } from '@/shared/branding'
 
 export const Route = createFileRoute('/request')({
@@ -32,12 +33,29 @@ function RequestPage() {
   })
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
 
+  const attempt = useRef<string | null>(null)
+  const inFlight = useRef(false)
+  const [attemptId, setAttemptId] = useState<string | null>(null)
+  const attemptStorage = () => {
+    try { return window.sessionStorage } catch { return null }
+  }
+
   const mut = useMutation({
-    mutationFn: () => submitMedicalRequest({ data: form }),
-    onError: (e: Error) => setErrorMsg(e.message ?? 'حدث خطأ غير متوقع'),
+    mutationFn: (payload: typeof form & { request_id: string }) => submitMedicalRequest({ data: payload }),
+    retry: false,
+    onSuccess: (receipt, variables) => {
+      if (receipt.ok !== true || receipt.id !== variables.request_id) {
+        setErrorMsg('تعذر تأكيد تسجيل الطلب. احتفظ برقم المتابعة وتواصل مع الصيدلية.')
+        return
+      }
+      clearMedicalRequestId(attemptStorage(), receipt.id)
+      attempt.current = null
+    },
+    onError: () => setErrorMsg('تعذر تأكيد تسجيل الطلب. يمكنك إعادة المحاولة بنفس رقم المتابعة أو التواصل مع الصيدلية.'),
+    onSettled: () => { inFlight.current = false },
   })
 
-  const submitted = mut.data?.ok === true
+  const submitted = mut.data?.ok === true && mut.data.id === attemptId
 
   return (
     <div dir="rtl" className="mx-auto max-w-2xl px-4 py-10">
@@ -54,7 +72,7 @@ function RequestPage() {
             <CheckCircle2 className="h-12 w-12 text-primary" />
             <h2 className="text-lg font-bold text-primary">تم تسجيل طلبك</h2>
             <p className="text-sm text-gray-700">
-              رقم التواصل الذي أدخلته: <b>{form.phone}</b>. تسجيل الطلب لا يؤكد توفر الدواء أو موعد الرد.
+              رقم المتابعة: <b dir="ltr" className="break-all">{attemptId}</b>. احتفظ به عند التواصل. تسجيل الطلب لا يؤكد توفر الدواء أو موعد الرد.
             </p>
             <div className="mt-3 flex gap-2">
               <Link
@@ -78,8 +96,18 @@ function RequestPage() {
             className="mt-6 grid gap-4"
             onSubmit={(e) => {
               e.preventDefault()
+              if (inFlight.current) return
               setErrorMsg(null)
-              mut.mutate()
+              try {
+                const id = attempt.current ?? getOrCreateMedicalRequestId(attemptStorage(), () => crypto.randomUUID())
+                attempt.current = id
+                setAttemptId(id)
+                inFlight.current = true
+                mut.mutate({ ...form, request_id: id })
+              } catch {
+                inFlight.current = false
+                setErrorMsg('تعذر تجهيز رقم متابعة آمن. حدّث الصفحة أو تواصل مع الصيدلية.')
+              }
             }}
           >
             <label className="grid gap-1.5 text-sm">
@@ -89,6 +117,8 @@ function RequestPage() {
                 minLength={2}
                 maxLength={120}
                 value={form.full_name}
+                autoComplete="name"
+                disabled={mut.isPending}
                 onChange={(e) => setForm({ ...form, full_name: e.target.value })}
                 className="rounded-xl border border-gray-300 bg-white px-3 py-2.5 focus:border-primary focus:outline-none"
                 placeholder="مثال: محمد أحمد"
@@ -102,6 +132,8 @@ function RequestPage() {
                 minLength={5}
                 maxLength={40}
                 inputMode="tel"
+                autoComplete="tel"
+                disabled={mut.isPending}
                 value={form.phone}
                 onChange={(e) => setForm({ ...form, phone: e.target.value })}
                 className="rounded-xl border border-gray-300 bg-white px-3 py-2.5 focus:border-primary focus:outline-none"
@@ -113,6 +145,7 @@ function RequestPage() {
               <span className="font-semibold text-gray-800">نوع الطلب *</span>
               <select
                 value={form.request_type}
+                disabled={mut.isPending}
                 onChange={(e) =>
                   setForm({ ...form, request_type: e.target.value as typeof form.request_type })
                 }
@@ -132,8 +165,9 @@ function RequestPage() {
               </span>
               <textarea
                 rows={4}
-                maxLength={2000}
+                maxLength={500}
                 value={form.note}
+                disabled={mut.isPending}
                 onChange={(e) => setForm({ ...form, note: e.target.value })}
                 className="rounded-xl border border-gray-300 bg-white px-3 py-2.5 focus:border-primary focus:outline-none"
                 placeholder="الغرض العام من الاستفسار أو المديرية فقط"
@@ -141,8 +175,9 @@ function RequestPage() {
             </label>
 
             {errorMsg && (
-              <div className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">
+              <div role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">
                 {errorMsg}
+                {attemptId && <p className="mt-2">رقم المتابعة: <b dir="ltr" className="break-all">{attemptId}</b></p>}
               </div>
             )}
 
