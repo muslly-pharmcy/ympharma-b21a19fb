@@ -5,17 +5,19 @@ const source = (name: string) =>
   readFileSync(new URL(`../src/routes/${name}.tsx`, import.meta.url), 'utf8')
 
 describe('pharmacy health disclosures', () => {
-  it('does not deny local medication storage on the offline page', () => {
-    expect(source('offline')).toContain('يحفظ مخطط الأدوية أسماء الأدوية والجرعات التي تدخلها في هذا المتصفح')
+  it('discloses legacy medication storage and temporary new planner on the offline page', () => {
+    expect(source('offline')).toContain('قد تبقى بيانات المخطط القديم في المتصفح')
+    expect(source('offline')).toContain('المخطط الجديد مؤقت داخل الصفحة')
     expect(source('offline')).not.toContain('أو المعلومات الصحية على الجهاز')
   })
 
-  it('points users of shared browsers to the existing delete action', () => {
-    const schedule = source('tools.schedule')
-    expect(schedule).toContain('window.localStorage.setItem')
-    expect(schedule).toContain('تجنّب إدخالها على جهاز مشترك')
-    expect(schedule).toContain('استخدم زر الحذف بجواره')
-    expect(schedule).toContain('aria-label={`حذف ${med.name}`}')
+  it('keeps legacy deletion explicit and prevents new persistence of health data', () => {
+    const schedule = readFileSync(new URL('../src/shared/components/tools/SchedulePlanner.tsx', import.meta.url), 'utf8')
+    expect(schedule).not.toContain('window.localStorage.setItem')
+    expect(schedule).toContain("window.localStorage.removeItem('ym_med_schedule_v1')")
+    expect(schedule).toContain('حذف بيانات المخطط القديم')
+    expect(schedule).toContain('مسح كل المواعيد')
+    expect(schedule).toContain('يفقد عند إعادة التحميل')
   })
 
   it('acknowledges a recorded request rather than promising a response time', () => {

@@ -20,4 +20,5 @@ const server = setupServer(
   }),
   http.head('https://ybhrmcdlgyccywpmiucz.supabase.co/rest/v1/:table', () => new HttpResponse(null, {headers:{'content-range':'*/1'}})),
 )
-server.listen({ onUnhandledRequest: 'bypass' })
+// Never forward an unrecognized request to the live backend or provider.
+server.listen({ onUnhandledRequest: 'error' })

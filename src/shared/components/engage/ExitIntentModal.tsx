@@ -106,8 +106,8 @@ export function ExitIntentModal() {
             </span>
             <h2 className="text-lg font-black text-gray-900">قبل أن تغادر…</h2>
             <p className="mx-auto mt-2 max-w-sm text-sm leading-7 text-gray-600">
-              جرّب أدواتنا الطبية المجانية: حاسبة جرعات الأطفال، فاحص التداخلات الدوائية، ومرشد
-              الأعراض — أو اسأل الصيدلي الذكي مباشرة.
+              جرّب أدواتنا الطبية المجانية: إرشاد جرعات الأطفال، الاطلاع على سجلات التداخلات المحدودة، ومرشد
+              الأعراض — أدوات توعوية لا تغني عن المختص.
             </p>
             <div className="mt-5 flex flex-wrap justify-center gap-2">
               <Link
