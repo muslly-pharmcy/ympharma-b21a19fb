@@ -1,5 +1,5 @@
 // Capability Registry — declares what each agent may do.
-// Fallback (no row) = read-only + can_call_tools + can_learn — safe default.
+// Missing explicit policy = denied until scoped capabilities are reviewed.
 import type { CapabilityRow } from './types'
 import { z } from 'zod'
 
@@ -9,17 +9,14 @@ async function admin() {
   return supabaseAdmin
 }
 
-// Default caps: allow execute + tool calls. Safety layer, budget engine, and
-// policy engine still gate every dispatch downstream; requiring an explicit
-// air_capabilities row per (org, agent) was the top cause of "AI Kernel dead"
-// in fresh orgs. Write/approve remain opt-in.
+// No inferred authority. The existing agent registry is not a per-org grant.
 const DEFAULT: Omit<CapabilityRow, 'agent_key'> = {
-  can_read: true,
+  can_read: false,
   can_write: false,
-  can_execute: true,
-  can_call_tools: true,
+  can_execute: false,
+  can_call_tools: false,
   can_approve: false,
-  can_learn: true,
+  can_learn: false,
   allowed_domains: [],
 }
 
