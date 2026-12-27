@@ -53,7 +53,7 @@ describe('both contacts depend on current verified cart product identity',()=>{
     expect(guestCartInquiryNames(list,[product('a',false),product('b',false,'شامبو')])).toEqual(['كريم','شامبو'])
   })
   it('fails closed for RX, unknown prescription, wrong ID, pending, missing or empty name',()=>{
-    for(const invalid of [product('b',true),product('b',null),product('x',false),{...product('b',false),isFetching:true},{...product('b',false),fetchStatus:'paused' as const},{...product('b',false),isSuccess:false},product('b',false,'  ')]) {
+    for(const invalid of [product('b',true),product('b',null),product('x',false),{...product('b',false),isFetching:true},{...product('b',false),fetchStatus:'paused' as const},{...product('b',false),isSuccess:false},{...product('b',false),data:null},product('b',false,'  ')]) {
       expect(guestCartInquiryNames(list,[product('a',false),invalid])).toBeNull()
     }
     expect(guestCartInquiryNames(list,[product('a',false)])).toBeNull()
