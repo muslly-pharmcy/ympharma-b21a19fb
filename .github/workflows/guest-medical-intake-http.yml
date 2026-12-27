@@ -1,0 +1,52 @@
+name: Guest medical intake HTTP contract
+on:
+  pull_request:
+    paths:
+      - 'src/lib/medical-request*'
+      - 'src/routes/request.tsx'
+      - 'tests/medical-request*'
+      - 'tests/fixtures/medical-request-postgrest.sql'
+      - '.github/workflows/guest-medical-intake-http.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  guest-intake:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.3
+      - run: bun install --frozen-lockfile
+      - name: Real PostgREST isolated guest receipt and concurrency
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker network create intake-fixture
+          trap 'docker rm -f intake-api intake-db >/dev/null 2>&1 || true; docker network rm intake-fixture >/dev/null 2>&1 || true' EXIT
+          docker run -d --name intake-db --network intake-fixture -e POSTGRES_HOST_AUTH_METHOD=trust postgres:17
+          for i in $(seq 1 45); do
+            if docker exec intake-db pg_isready -h 127.0.0.1 -U postgres; then break; fi
+            sleep 1
+          done
+          docker exec intake-db pg_isready -h 127.0.0.1 -U postgres
+          docker exec -i intake-db psql -U postgres -v ON_ERROR_STOP=1 < tests/fixtures/medical-request-postgrest.sql
+          docker run -d --name intake-api --network intake-fixture -p 127.0.0.1:3115:3000 \
+            -e PGRST_DB_URI=postgres://postgres@intake-db:5432/postgres \
+            -e PGRST_DB_SCHEMAS=public -e PGRST_DB_ANON_ROLE=fixture_guest postgrest/postgrest:v16.8
+          for i in $(seq 1 45); do
+            if curl -fsS http://127.0.0.1:3115/medical_requests >/dev/null; then break; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:3115/medical_requests >/dev/null
+          MEDICAL_INTAKE_POSTGREST=1 bunx vitest run tests/medical-request-postgrest.test.ts
+          rows="$(docker exec intake-db psql -U postgres -Atc "select count(*) from public.medical_requests")"
+          [ "$rows" = "1" ]
+          echo 'GUEST_INTAKE_HTTP_PASS: exactly one synthetic row after concurrent attempts, no guest read, no production connection'
