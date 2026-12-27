@@ -18,6 +18,12 @@ sudo -- unshare --net -- /bin/bash -euc '
   # No inherited service credentials; only deterministic test environment.
   cd "$workdir"
   printf "OFFLINE_CI_NAMESPACE: loopback only; executing as uid=%s\n" "$uid"
-  exec setpriv --reuid "$uid" --regid "$gid" --init-groups --no-new-privs \
-    /usr/bin/env -i PATH="$path" HOME="$home" PWD="$workdir" CI=true GITHUB_ACTIONS=true LANG=C.UTF-8 "$@"
+  exec setpriv --reuid "$uid" --regid "$gid" --clear-groups --no-new-privs \
+    /usr/bin/env -i PATH="$path" HOME="$home" PWD="$workdir" CI=true GITHUB_ACTIONS=true LANG=C.UTF-8 \
+    /bin/bash -euc '\''
+      for sock in /var/run/docker.sock /run/docker.sock; do
+        if [ -S "$sock" ] && [ -w "$sock" ]; then echo "offline runner can access host Docker socket" >&2; exit 1; fi
+      done
+      exec "$@"
+    '\'' offline-unprivileged "$@"
 ' offline-ci "$runner_uid" "$runner_gid" "$runner_home" "$runner_path" "$runner_workdir" "$@"
