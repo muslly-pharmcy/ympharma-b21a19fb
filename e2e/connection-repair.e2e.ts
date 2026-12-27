@@ -3,6 +3,54 @@ import { expect, test } from '@playwright/test'
 import { PUBLIC_BACKEND } from '../config/public-backend'
 
 test.describe('home hero typography and primary action contrast', () => {
+  // Visual tests must never contact a live backend or follow a remote redirect.
+  // The CI server's upstream mock boundary is a separate, required guard.
+  test.use({ serviceWorkers: 'block' })
+  const blockedByContext = new WeakMap<object, string[]>()
+
+  test.beforeEach(async ({ context, baseURL }) => {
+    if (!baseURL) throw new Error('An isolated loopback browser fixture is required')
+    const local = new URL(baseURL)
+    if (!['localhost', '127.0.0.1', '[::1]'].includes(local.hostname) ||
+        !['http:', 'https:'].includes(local.protocol) || local.username || local.password ||
+        (process.env.CI && process.env.E2E_MOCK_SERVER !== '1')) {
+      throw new Error('Live/non-mocked browser fixture is forbidden for hero regression')
+    }
+    const denied: string[] = []
+    blockedByContext.set(context, denied)
+    await context.route('**/*', async (route) => {
+      const requested = new URL(route.request().url())
+      if (requested.origin !== local.origin || requested.username || requested.password) {
+        denied.push('external HTTP request')
+        await route.abort('blockedbyclient')
+        return
+      }
+      // Playwright's default redirect handling could bypass a route check.
+      // Fetch only the already-approved loopback request, never follow a redirect.
+      const response = await route.fetch({ maxRedirects: 0 })
+      if (response.status() >= 300 && response.status() < 400 && response.headers()['location']) {
+        denied.push('unexpected redirect')
+        await route.abort('blockedbyclient')
+        return
+      }
+      await route.fulfill({ response })
+    })
+    await context.routeWebSocket('**/*', async (socket) => {
+      const requested = new URL(socket.url())
+      const protocol = local.protocol === 'https:' ? 'wss:' : 'ws:'
+      if (requested.host === local.host && requested.protocol === protocol && !requested.username && !requested.password) {
+        socket.connectToServer()
+        return
+      }
+      denied.push('external WebSocket request')
+      await socket.close({ code: 1008, reason: 'External network blocked in visual test' })
+    })
+  })
+
+  test.afterEach(({ context }) => {
+    expect(blockedByContext.get(context) ?? []).toEqual([])
+    blockedByContext.delete(context)
+  })
   for (const mode of ['light', 'dark'] as const) {
     test(`Arabic hero keeps readable spacing and CTA contrast in ${mode} mode`, async ({ page }) => {
       await page.addInitScript((theme) => {
