@@ -4,6 +4,7 @@ import { useMutation } from '@tanstack/react-query'
 import { useServerFn } from '@tanstack/react-start'
 import { Copy, Loader2, Share2, Sparkles } from 'lucide-react'
 import { toast } from 'sonner'
+import { MarketingModule } from '@/modules/marketing/MarketingModule'
 import {
   generateSocialPosts,
   SOCIAL_PLATFORMS,
@@ -76,6 +77,11 @@ function SocialAssistantPage() {
           </p>
         </div>
       </header>
+
+      <details className="rounded-2xl border p-4">
+        <summary className="cursor-pointer font-semibold">مخطط أفكار محلي (10,000 تركيبة دون خدمة ذكاء خارجية)</summary>
+        <div className="mt-3"><MarketingModule /></div>
+      </details>
 
       <section className="rounded-2xl border border-gray-200 bg-white/80 p-4 shadow-sm backdrop-blur">
         <div className="flex flex-wrap gap-2">
