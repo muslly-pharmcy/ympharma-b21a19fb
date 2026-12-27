@@ -4,6 +4,7 @@ on:
     paths:
       - 'src/lib/medical-request*'
       - 'src/routes/request.tsx'
+      - 'src/components/store/MedicalRequestPage.tsx'
       - 'tests/medical-request*'
       - 'tests/fixtures/medical-request-postgrest.sql'
       - '.github/workflows/guest-medical-intake-http.yml'
@@ -46,7 +47,11 @@ jobs:
             sleep 1
           done
           curl -fsS http://127.0.0.1:3115/medical_requests >/dev/null
-          MEDICAL_INTAKE_POSTGREST=1 bunx vitest run tests/medical-request-postgrest.test.ts
+          test_status=0
+          MEDICAL_INTAKE_POSTGREST=1 bunx vitest run tests/medical-request-postgrest.test.ts || test_status=$?
+          docker exec intake-db psql -U postgres -c "select id,count(*) from public.medical_requests group by id order by id"
           rows="$(docker exec intake-db psql -U postgres -Atc "select count(*) from public.medical_requests")"
-          [ "$rows" = "1" ]
-          echo 'GUEST_INTAKE_HTTP_PASS: exactly one synthetic row after concurrent attempts, no guest read, no production connection'
+          handler_rows="$(docker exec intake-db psql -U postgres -Atc "select count(*) from public.medical_requests where id='40d33b09-c987-4909-bad0-fc805f41f0aa'")"
+          raw_rows="$(docker exec intake-db psql -U postgres -Atc "select count(*) from public.medical_requests where id='26f96e4a-506a-4e81-8a54-244bbdce409e'")"
+          [ "$test_status" = "0" ] && [ "$rows" = "2" ] && [ "$handler_rows" = "1" ] && [ "$raw_rows" = "1" ]
+          echo 'GUEST_INTAKE_HTTP_PASS: exactly one synthetic row per key after raw and handler duplicates, no guest read, no production connection' 
