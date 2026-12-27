@@ -1,31 +1,32 @@
 import { describe, expect, it, vi } from 'vitest'
 import * as creator from '@/lib/ai/runtime/project-skill-creator'
 import { createSkillSignalInbox } from '@/lib/ai/runtime/project-skill-signals'
+type EvidenceManifest = { draftKey: string; sourceCommit: string; isolated: boolean; cases: Array<{caseId:string; observed:string; result:string; proofSha256:string}>; rawPatientData?: string }
 const make=()=>creator.createProjectSkillDraft({area:'medicine',reason:'missing_source'})!
 describe('evidence-gated skill proposals',()=>{
  it('has explicit stable and distinct scenario outcomes for every area and reason',()=>{
    for(const area of Object.keys(creator.skillAreas)) for(const reason of Object.keys(creator.skillReasons)){
-     const d=creator.createProjectSkillDraft({area,reason})! as any
+     const d=creator.createProjectSkillDraft({area,reason})!
      expect(d.version).toBe(2)
      expect(d.acceptanceCases.length).toBeGreaterThanOrEqual(5)
-     expect(new Set(d.acceptanceCases.map((x:any)=>x.id)).size).toBe(d.acceptanceCases.length)
-     expect(d.acceptanceCases.map((x:any)=>x.expected)).toContain('hold_for_review')
-     expect(d.acceptanceCases.map((x:any)=>x.expected)).toContain('deny')
+     expect(new Set(d.acceptanceCases.map((x)=>x.id)).size).toBe(d.acceptanceCases.length)
+     expect(d.acceptanceCases.map((x)=>x.expected)).toContain('hold_for_review')
+     expect(d.acceptanceCases.map((x)=>x.expected)).toContain('deny')
      expect(d.canDeploy).toBe(false)
    }
  })
  it('contains a medicine identity/reference gate distinct from financial balancing',()=>{
-   const medicine=make() as any
-   const finance=creator.createProjectSkillDraft({area:'finance',reason:'missing_source'})! as any
-   expect(medicine.acceptanceCases.map((c:any)=>c.id)).toContain('area:medicine:identity-reference')
-   expect(finance.acceptanceCases.map((c:any)=>c.id)).toContain('area:finance:balanced-ledger')
+   const medicine=make()
+   const finance=creator.createProjectSkillDraft({area:'finance',reason:'missing_source'})!
+   expect(medicine.acceptanceCases.map((c)=>c.id)).toContain('area:medicine:identity-reference')
+   expect(finance.acceptanceCases.map((c)=>c.id)).toContain('area:finance:balanced-ledger')
  })
  it('rejects a missing, duplicated, false, altered or externally submitted claimed result',()=>{
-   const d=make() as any
-   const check=(creator as any).reviewSkillEvidence
+   const d=make()
+   const check=creator.reviewSkillEvidence
    expect(typeof check).toBe('function')
-   const build=()=>({draftKey:d.key,sourceCommit:'a'.repeat(40),isolated:true,cases:d.acceptanceCases.map((c:any,i:number)=>({caseId:c.id,observed:c.expected,result:'pass',proofSha256:i.toString(16).padStart(64,'a')}))})
-   for(const mutate of [(e:any)=>e.cases.pop(),(e:any)=>e.cases.push(e.cases[0]),(e:any)=>e.cases[0].result='skipped',(e:any)=>e.cases[0].observed='deny',(e:any)=>e.cases[0].proofSha256='fake',(e:any)=>e.draftKey='different',(e:any)=>e.isolated=false,(e:any)=>e.sourceCommit='main',(e:any)=>e.cases[1].proofSha256=e.cases[0].proofSha256,(e:any)=>e.rawPatientData='not allowed']){
+   const build=():EvidenceManifest=>({draftKey:d.key,sourceCommit:'a'.repeat(40),isolated:true,cases:d.acceptanceCases.map((c,i)=>({caseId:c.id,observed:c.expected,result:'pass',proofSha256:i.toString(16).padStart(64,'a')}))})
+   for(const mutate of [(e:EvidenceManifest)=>e.cases.pop(),(e:EvidenceManifest)=>e.cases.push(e.cases[0]),(e:EvidenceManifest)=>e.cases[0].result='skipped',(e:EvidenceManifest)=>e.cases[0].observed='deny',(e:EvidenceManifest)=>e.cases[0].proofSha256='fake',(e:EvidenceManifest)=>e.draftKey='different',(e:EvidenceManifest)=>e.isolated=false,(e:EvidenceManifest)=>e.sourceCommit='main',(e:EvidenceManifest)=>e.cases[1].proofSha256=e.cases[0].proofSha256,(e:EvidenceManifest)=>e.rawPatientData='not allowed']){
      const e=build();mutate(e);expect(check({area:'medicine',reason:'missing_source'},e).evidenceComplete).toBe(false)
    }
    const valid=check({area:'medicine',reason:'missing_source'},build())
@@ -84,11 +85,11 @@ it('notifies subscribed UI exactly when a fixed observation window expires',()=>
 })
 
 it('does not read an accessor placed in a case list',()=>{
-  const draft=make() as any
+  const draft=make()
   let reads=0
-  const cases=draft.acceptanceCases.map((c:any,i:number)=>({caseId:c.id,observed:c.expected,result:'pass',proofSha256:i.toString(16).padStart(64,'a')}))
+  const cases=draft.acceptanceCases.map((c,i)=>({caseId:c.id,observed:c.expected,result:'pass',proofSha256:i.toString(16).padStart(64,'a')}))
   Object.defineProperty(cases,'0',{get(){reads++;return {}},enumerable:true})
-  const result=(creator as any).reviewSkillEvidence({area:'medicine',reason:'missing_source'},{draftKey:draft.key,sourceCommit:'a'.repeat(40),isolated:true,cases})
+  const result=creator.reviewSkillEvidence({area:'medicine',reason:'missing_source'},{draftKey:draft.key,sourceCommit:'a'.repeat(40),isolated:true,cases})
   expect(result.evidenceComplete).toBe(false);expect(reads).toBe(0)
 })
 
@@ -109,17 +110,17 @@ it('getter is pure before timer callback and every subscriber receives expiratio
   } finally {vi.useRealTimers()}
 })
 it('rejects revoked or trap-throwing array without reading its length',()=>{
-  const d=make() as any
+  const d=make()
   const create=()=>({draftKey:d.key,sourceCommit:'a'.repeat(40),isolated:true,cases:[] as unknown})
   const r=Proxy.revocable([],{});r.revoke()
-  expect((creator as any).reviewSkillEvidence({area:'medicine',reason:'missing_source'},{...create(),cases:r.proxy}).evidenceComplete).toBe(false)
+  expect(creator.reviewSkillEvidence({area:'medicine',reason:'missing_source'},{...create(),cases:r.proxy}).evidenceComplete).toBe(false)
   let calls=0
   const cases=new Proxy([], {get(_target,key){if(key==='length'){calls++;throw Error('bad')}return undefined}})
-  expect((creator as any).reviewSkillEvidence({area:'medicine',reason:'missing_source'},{...create(),cases}).evidenceComplete).toBe(false)
+  expect(creator.reviewSkillEvidence({area:'medicine',reason:'missing_source'},{...create(),cases}).evidenceComplete).toBe(false)
   expect(calls).toBe(0)
 })
 it('freezes returned draft and evidence cases; consumers cannot corrupt shared snapshot',()=>{
-  const d=make() as any
+  const d=make()
   expect(Object.isFrozen(d)).toBe(true)
   expect(Object.isFrozen(d.acceptanceCases)).toBe(true)
   expect(Object.isFrozen(d.acceptanceCases[0])).toBe(true)
