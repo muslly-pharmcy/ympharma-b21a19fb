@@ -1,6 +1,7 @@
 import { motion } from 'framer-motion'
 import { Link } from '@tanstack/react-router'
 import { Search, Sparkles, X } from 'lucide-react'
+import { PHARMACY_HOURS_LABEL_AR } from '@/shared/pharmacy-contact'
 
 export interface HeroCategory {
   id: string
@@ -15,6 +16,7 @@ interface HeroBannerProps {
 }
 
 const TRUST_BADGES = [
+  `🕒 ساعات الصيدلية: ${PHARMACY_HOURS_LABEL_AR}`,
   '⚡ التوصيل حسب المنطقة والتوفر',
   '👨‍⚕️ إرشاد دوائي مساند',
   '🛡️ تحقق صيدلي قبل التسليم',

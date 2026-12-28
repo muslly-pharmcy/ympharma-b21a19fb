@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { publicCatalogSearchTerms } from '../src/lib/public-catalog-search'
 import { ADEN_DELIVERY_DISTRICTS, ADEN_DELIVERY } from '../src/lib/aden-delivery'
+import { PHARMACY_HOURS_LABEL_AR } from '../src/shared/pharmacy-contact'
 import { readFileSync } from 'node:fs'
 
 describe('bounded catalog discovery', () => {
@@ -17,10 +18,12 @@ describe('bounded catalog discovery', () => {
 })
 
 describe('public delivery facts', () => {
-  it('distinguishes the cutoff from closing and preserves the published eight districts', () => {
-    expect(ADEN_DELIVERY.serviceCutoff).toBe('2:00 فجراً')
-    expect(ADEN_DELIVERY.shopCloses).toBe('23:00')
-    expect(new Set(ADEN_DELIVERY_DISTRICTS.map(value => value.name)).size).toBe(8)
+  it('keeps confirmed facility hours separate from unverified delivery cutoff and preserves eight districts', () => {
+    expect(ADEN_DELIVERY.facilityHoursLabelAr).toBe(PHARMACY_HOURS_LABEL_AR)
+    expect(ADEN_DELIVERY.serviceCutoff).toBeNull()
+    expect(ADEN_DELIVERY.requestConfirmationRequired).toBe(true)
+    expect(ADEN_DELIVERY).not.toHaveProperty('shopCloses')
+    expect(ADEN_DELIVERY_DISTRICTS.map(value => value.name)).toEqual(['كريتر', 'المعلا', 'خورمكسر', 'التواهي', 'الشيخ عثمان', 'المنصورة', 'دار سعد', 'البريقة'])
   })
 })
 
