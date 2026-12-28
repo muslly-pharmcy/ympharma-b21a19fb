@@ -53,6 +53,20 @@ export const createProduct = createServerFn({ method: 'POST' })
     })
   })
 
+// Catalog edit values are stored on the product record only. Event/audit
+// readers have a different authorization boundary, so enumerate supplied
+// patch fields without copying arbitrary values or claiming a value changed.
+const CATALOG_PATCH_FIELDS: Record<keyof UpdateProductInput['patch'], true> = {
+  name_ar: true,
+  name_en: true,
+  category_id: true,
+  brand: true,
+  manufacturer: true,
+  dosage_form: true,
+  strength: true,
+  description_ar: true,
+}
+
 export const updateProduct = createServerFn({ method: 'POST' })
   .validator((raw: unknown): UpdateProductInput => updateProductInput.parse(raw))
   .handler(async ({ data }) => {
@@ -84,14 +98,21 @@ export const updateProduct = createServerFn({ method: 'POST' })
         .eq('id', data.id)
       if (error) throw new Error(error.message)
 
+      const patchedFields = Object.keys(CATALOG_PATCH_FIELDS)
+        .filter((field) => Object.prototype.hasOwnProperty.call(patch, field))
+      const updateMetadata = {
+        patched_fields: patchedFields,
+        patch_field_count: patchedFields.length,
+        description_included: patchedFields.includes('description_ar'),
+      }
       await (supabaseAdmin.rpc as unknown as (name: string, args: unknown) => Promise<{ data: unknown; error: { message: string } | null }>)('emit_domain_event', {
         p_event_type: 'ProductUpdated',
         p_source: 'catalog-mutations',
-        p_payload: { product_id: data.id, patch } as unknown as never,
+        p_payload: { product_id: data.id, organization_id: actor.organizationId, ...updateMetadata } as unknown as never,
         p_priority: 'normal',
         p_correlation_id: correlation,
       })
-      await audit(actor, { action: 'catalog.product.update', resourceType: 'catalog_product', resourceId: data.id, payload: { patch } })
+      await audit(actor, { action: 'catalog.product.update', resourceType: 'catalog_product', resourceId: data.id, payload: updateMetadata })
       return { id: data.id, correlationId: correlation }
     })
   })
