@@ -12,6 +12,17 @@ const product = { id, category_id: null, name_ar: 'منتج اختبار اصط�
   created_at: '2026-01-01T00:00:00Z', updated_at: '2026-01-01T00:00:00Z' }
 const inquiryId = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd'
 const inquiryProduct = { ...product, id: inquiryId, name_ar: 'صنف استفسار اصطناعي', requires_prescription: true }
+// Dedicated search/identity fixtures for the neutral review-copy browser gate.
+// These are deliberately invented records, not medicines/classifications from
+// the live catalog. True means the existing conservative review restriction.
+const reviewSearch = 'syntheticreviewfixture'
+const reviewProducts = [
+  ['10000000-0000-4000-8000-000000000001', 'سيناريو Dove اصطناعي', 'Dove'],
+  ['10000000-0000-4000-8000-000000000002', 'سيناريو Sunsilk اصطناعي', 'Sunsilk'],
+  ['10000000-0000-4000-8000-000000000003', 'سيناريو Minoxidil اصطناعي', 'Minoxidil'],
+].map(([id, name_ar, name]) => ({
+  ...product, id, name_ar, name_en: `${reviewSearch} ${name}`, requires_prescription: true,
+}))
 const server = setupServer(
   http.get('https://ybhrmcdlgyccywpmiucz.supabase.co/rest/v1/:table', ({ params, request }) => {
     if (process.env.E2E_DATA_UNAVAILABLE === 'true') return HttpResponse.json({message:'synthetic outage'}, {status:503})
@@ -20,9 +31,11 @@ const server = setupServer(
     // GET maybeSingle() receives an array from PostgREST and the SDK unwraps
     // it. Use the same exact-id filtering for either accepted response shape.
     const rows = params.table !== 'catalog_products' ? [] :
-      requestedId === null ? [product] :
+      requestedId === null ?
+        (url.searchParams.get('or')?.includes(`%${reviewSearch}%`) ? reviewProducts : [product]) :
       requestedId === `eq.${id}` ? [product] :
-      requestedId === `eq.${inquiryId}` ? [inquiryProduct] : []
+      requestedId === `eq.${inquiryId}` ? [inquiryProduct] :
+      reviewProducts.filter((candidate) => requestedId === `eq.${candidate.id}`)
     const single = request.headers.get('accept')?.includes('vnd.pgrst.object')
     return HttpResponse.json(single ? rows[0] ?? null : rows, { headers: { 'content-range': `0-${Math.max(0, rows.length - 1)}/${rows.length}` } })
   }),

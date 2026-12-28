@@ -5,7 +5,8 @@ const view=readFileSync(new URL('../src/components/catalog/GuideReferenceReview.
 const sql=readFileSync(new URL('../scripts/sql/guide-reference-stage.sql',import.meta.url),'utf8')
 describe('read-only guide review isolation',()=>{
  it('uses a caller-scoped authenticated client and server-resolved organization',()=>{
-  expect(source).toContain('.middleware([requireSupabaseAuth])')
+  expect(source).toContain('.middleware([guideReviewNoStore,requireSupabaseAuth])')
+  expect(source).toContain("setResponseHeader('Cache-Control', 'private, no-store')")
   expect(source).toContain("requirePermission(actor, 'catalog.read')")
   expect(source).toContain("['owner','admin','manager']")
   expect(source.match(/\.eq\('organization_id',\s*organizationId\)/g)).toHaveLength(3)
