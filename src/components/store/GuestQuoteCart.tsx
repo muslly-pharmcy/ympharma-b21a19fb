@@ -1,3 +1,4 @@
+import { publicCartProductEligible, cartHydrationReady } from '@/lib/cart-review-policy'
 import { Link } from '@tanstack/react-router'
 import { useQueries } from '@tanstack/react-query'
 import { ShoppingCart, Minus, Plus, Trash2 } from 'lucide-react'
@@ -57,9 +58,9 @@ export function GuestQuoteCart({ signedIn = false }: { signedIn?: boolean }) {
               const state = products[i]
               const product = state.data?.product
               const unavailable =
-                state.isSuccess &&
-                (!product || product.requires_prescription !== false)
-              const name = product?.name_ar ?? 'صنف من الكتالوج'
+                state.isSuccess && !publicCartProductEligible(productId, product)
+              const ready = cartHydrationReady(state) && !unavailable
+              const name = ready ? (product?.name_ar ?? 'صنف من الكتالوج') : 'صنف من الكتالوج'
               return (
                 <li key={productId} className="rounded-xl border p-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
@@ -90,7 +91,7 @@ export function GuestQuoteCart({ signedIn = false }: { signedIn?: boolean }) {
                       تعذّر جلب الصنف؛ أعد المحاولة
                     </button>
                   )}
-                  {!unavailable && (
+                  {ready && (
                     <div className="mt-2 flex items-center gap-2">
                       <button
                         type="button"

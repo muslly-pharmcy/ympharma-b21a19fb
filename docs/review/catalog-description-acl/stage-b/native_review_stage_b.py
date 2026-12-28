@@ -32,6 +32,24 @@ def review_sql(prelude='',assertions=True):
     body=raw.replace('BEGIN;','BEGIN;\n'+prelude,1)
     if assertions:body=body[:-len('ROLLBACK;\n')]+src['native-assertions.sql']+'\nROLLBACK;\n'
     return body
+IDENTITY_SQL="SELECT current_database()||':'||current_user||':'||(inet_server_addr() IS NULL AND inet_client_addr() IS NULL)::text||':'||current_setting('listen_addresses')"
+def wait_for_final_postgres(g,cid,label,image_id,config,prior,args,db,attempts=60,pause=time.sleep):
+    """Do not admit the transient initdb server used by the official entrypoint.
+    Only retry readiness failures, never SQL fixture assertions or wrong identity.
+    """
+    expected=db+':postgres:true:'
+    for _ in range(attempts):
+        g.guarded_inspect(cid,label,image_id,config,prior)
+        pid1=g.docker(['exec',cid,'env','-i','PATH=/usr/local/bin:/usr/bin:/bin','cat','/proc/1/comm'],
+                      config,check=False,timeout=5)
+        if pid1.returncode==0 and pid1.stdout.strip()=='postgres':
+            g.guarded_inspect(cid,label,image_id,config,prior)
+            result=g.docker(args,config,input=IDENTITY_SQL+'\n',check=False,timeout=5)
+            if result.returncode==0:
+                need(result.stdout.strip()==expected,'fixture readiness identity mismatch')
+                return
+        pause(1)
+    raise RuntimeError('fixture final postgres/socket readiness failed; no raw output logged')
 def main():
     need(os.environ.get('CATALOG_ACL_STAGE_B_NATIVE')=='isolated-docker','explicit isolated execution required')
     with tempfile.TemporaryDirectory(prefix='catalog-acl-stage-b-docker-') as config:
@@ -61,17 +79,11 @@ def run_fixture(config):
                 checks+=1;return None
             need(result.returncode==0,'fixture SQL failed; no raw payload logged')
             return result.stdout.strip()
-        for _ in range(60):
-            g.guarded_inspect(cid,label,image_id,config,prior)
-            ready=g.docker(['exec',cid,'env','-i','PATH=/usr/local/bin:/usr/bin:/bin','pg_isready',
-                '-h','/var/run/postgresql','-U','postgres','-d',db],config,check=False,timeout=5)
-            if ready.returncode==0:break
-            time.sleep(1)
-        else:raise RuntimeError('fixture readiness failed')
+        wait_for_final_postgres(g,cid,label,image_id,config,prior,args,db)
         def check(value,expected):
             nonlocal checks
             need(value==expected,'synthetic assertion mismatch');checks+=1
-        check(sql("SELECT current_database()||':'||current_user||':'||(inet_server_addr() IS NULL AND inet_client_addr() IS NULL)::text||':'||current_setting('listen_addresses')"),db+':postgres:true:')
+        check(sql(IDENTITY_SQL),db+':postgres:true:')
         check(sql("SELECT count(*) FROM pg_tables WHERE schemaname='public'"),'0')
         check(sql("SELECT count(*) FROM pg_roles WHERE rolname IN('anon','authenticated','service_role','catalog_acl_inherited','catalog_acl_owner')"),'0')
         need(sql("SELECT current_setting('server_version')").startswith('17.6'),'native version mismatch')

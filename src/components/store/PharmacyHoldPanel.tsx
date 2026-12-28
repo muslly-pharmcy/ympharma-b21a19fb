@@ -25,7 +25,7 @@ import {
 type Row = {
   product_id: string
   quantity: number
-  product?: { name_ar?: string | null; requires_prescription?: boolean | null } | null
+  product?: { id?: string | null; status?: string | null; is_public?: boolean | null; name_ar?: string | null; requires_prescription?: boolean | null } | null
 }
 type Props = { userId: string; rows: readonly Row[]; cartReady: boolean }
 type Phase = 'idle' | 'quoting' | 'reserving' | 'checking' | 'cancelling'

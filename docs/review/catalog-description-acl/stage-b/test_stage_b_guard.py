@@ -1,6 +1,7 @@
 """Pure guard checks. No subprocess/container/DB calls."""
 import copy,unittest
-from unittest.mock import patch
+from unittest.mock import patch, Mock
+from types import SimpleNamespace
 from pathlib import Path
 import native_review_stage_b as b
 class Guard(unittest.TestCase):
@@ -40,4 +41,36 @@ class Guard(unittest.TestCase):
         self.assertNotRegex(statement,r'(?im)^\s*REVOKE\s+SELECT')
         self.assertIn('SECURITY INVOKER',statement)
         self.assertIn("current_user='service_role'",statement)
+    def test_waits_for_final_pid1_before_probing_and_retries_socket_failure(self):
+        g=Mock();pause=Mock()
+        ok=lambda value:SimpleNamespace(returncode=0,stdout=value)
+        bad=SimpleNamespace(returncode=2,stdout='')
+        g.docker.side_effect=[ok('bash\n'),ok('postgres\n'),bad,ok('postgres\n'),ok('lab:postgres:true:\n')]
+        args=['exec','-i','fixture','psql']
+        b.wait_for_final_postgres(g,'fixture','label','image','cfg',set(),args,'lab',attempts=3,pause=pause)
+        self.assertEqual(g.docker.call_count,5)
+        self.assertEqual(g.guarded_inspect.call_count,5)
+        self.assertEqual(pause.call_count,2)
+        self.assertEqual(g.docker.call_args_list[2].args[0],args)
+        self.assertEqual(g.docker.call_args_list[2].kwargs['input'],b.IDENTITY_SQL+'\n')
+        self.assertEqual(g.docker.call_args_list[4].args[0],args)
+    def test_wrong_successful_identity_is_never_retried(self):
+        g=Mock();pause=Mock()
+        g.docker.side_effect=[SimpleNamespace(returncode=0,stdout='postgres\n'),SimpleNamespace(returncode=0,stdout='foreign:postgres:true:\n')]
+        with self.assertRaisesRegex(RuntimeError,'identity mismatch'):
+            b.wait_for_final_postgres(g,'fixture','label','image','cfg',set(),['psql'],'lab',attempts=3,pause=pause)
+        self.assertEqual(g.docker.call_count,2)
+        pause.assert_not_called()
+    def test_final_server_timeout_never_runs_fixture_assertions(self):
+        g=Mock();pause=Mock()
+        g.docker.return_value=SimpleNamespace(returncode=0,stdout='bash\n')
+        with self.assertRaisesRegex(RuntimeError,'final postgres/socket readiness failed'):
+            b.wait_for_final_postgres(g,'fixture','label','image','cfg',set(),['psql'],'lab',attempts=2,pause=pause)
+        self.assertEqual(g.docker.call_count,2)
+        self.assertTrue(all('/proc/1/comm' in call.args[0] for call in g.docker.call_args_list))
+    def test_guard_failure_aborts_before_any_probe(self):
+        g=Mock();g.guarded_inspect.side_effect=RuntimeError('fixture network/binds denied')
+        with self.assertRaisesRegex(RuntimeError,'network/binds denied'):
+            b.wait_for_final_postgres(g,'fixture','label','image','cfg',set(),['psql'],'lab',attempts=2,pause=Mock())
+        g.docker.assert_not_called()
 if __name__=='__main__':unittest.main()

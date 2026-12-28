@@ -2,6 +2,7 @@ import { createFileRoute, Link } from '@tanstack/react-router'
 import { useQuery } from '@tanstack/react-query'
 import { MessageCircle, ShoppingBag } from 'lucide-react'
 import { listCart } from '@/lib/cart.functions'
+import { cartHydrationReady } from '@/lib/cart-review-policy'
 import { buildCheckoutInquiryNames } from '@/lib/checkout-policy'
 import { useAuth } from '@/context/AuthContext'
 import { MAX_INQUIRY_NAMES, guestInquiryUrl } from '@/lib/guest-inquiry'
@@ -19,7 +20,7 @@ export const Route = createFileRoute('/_authenticated/checkout')({
 
 function CheckoutPage() {
   const { user, isLoading: isAuthLoading } = useAuth()
-  const { data: cart = [], isFetching, isLoading, isError } = useQuery({
+  const { data: cart = [], isFetching, isLoading, isError, isSuccess, fetchStatus } = useQuery({
     queryKey: ['cart', 'items', user?.id],
     queryFn: () => listCart(),
     enabled: Boolean(user),
@@ -27,7 +28,7 @@ function CheckoutPage() {
   })
   const products = buildCheckoutInquiryNames(cart, MAX_INQUIRY_NAMES)
   const inquiry = products ? guestInquiryUrl(products) : null
-  const ready = Boolean(user) && !isAuthLoading && !isLoading && !isFetching && !isError
+  const ready = Boolean(user) && !isAuthLoading && !isLoading && cartHydrationReady({ isSuccess, isFetching, isError, fetchStatus })
 
   return (
     <main dir="rtl" className="mx-auto max-w-2xl space-y-4 px-4 py-8">
@@ -58,7 +59,7 @@ function CheckoutPage() {
         )}
         <Link to="/cart" className="inline-flex min-h-11 items-center font-semibold text-primary underline">العودة إلى السلة</Link>
       </div>
-      <p className="text-xs text-muted-foreground">يفتح واتساب مسودة بأسماء الأصناف فقط؛ لا تُرسل الرسالة تلقائيًا.</p>
+      <p className="text-xs text-muted-foreground">يفتح واتساب مسودة بأسماء الأصناف فقط؛ لا تُرسل الرسالة تلقائيًا. لا ترسل وصفات أو بيانات صحية عبر رابط الاستفسار.</p>
       {user && <PharmacyHoldPanel key={user.id} userId={user.id} rows={cart} cartReady={ready} />}
     </main>
   )
