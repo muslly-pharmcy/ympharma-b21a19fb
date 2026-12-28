@@ -1,3 +1,4 @@
+import { productReviewRequired, PRODUCT_REVIEW_NOTICE, PRODUCT_REVIEW_PRIVACY, PRODUCT_REVIEW_CART } from '@/lib/product-review-copy'
 import { createFileRoute, Link, useNavigate, notFound } from '@tanstack/react-router'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useServerFn } from '@tanstack/react-start'
@@ -232,11 +233,13 @@ function ProductDetailPage() {
               <p className="mt-2 text-xs leading-5 text-gray-600">يُؤكَّد سعر البيع الفعلي وتوفر الصنف مع الصيدلية عند مراجعة الطلب.</p>
             </div>
 
-            {product.requires_prescription !== false ? (
+            {productReviewRequired(product.requires_prescription) ? (
               <div className="space-y-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
                 <p>
-                  هذا المنتج يتطلب <b>وصفة طبية</b>. يرجى التواصل مع الصيدلي أو رفع
-                  الوصفة قبل الطلب — لا يمكن إضافته للسلة مباشرة.
+                  {PRODUCT_REVIEW_NOTICE} {PRODUCT_REVIEW_CART}
+                </p>
+                <p className="text-xs leading-5">
+                  {PRODUCT_REVIEW_PRIVACY}
                 </p>
                 <ProductInquiryLink productName={product.name_ar ?? product.name_en ?? 'المنتج'} />
               </div>

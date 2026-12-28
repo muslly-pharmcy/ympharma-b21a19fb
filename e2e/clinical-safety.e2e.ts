@@ -60,7 +60,7 @@ test('a public product card opens only its own guide and does not invent clinica
   await gotoReady(page, '/shop?page=1')
   await page.getByRole('link', { name: 'دليل الصنف: منتج اختبار اصطناعي' }).click()
   await expect(page).toHaveURL(/\/product\/[^#]+#medication-guide$/)
-  const guide = page.getByRole('region', { name: 'دليل الدواء لهذا الصنف' })
+  const guide = page.getByRole('region', { name: 'دليل الصنف المراجع' })
   await expect(guide).toBeVisible()
   await expect(guide.getByText(/لا يوجد دليل دوائي مراجع لهذه البطاقة|بيانات العبوة غير مكتملة/)).toBeVisible()
   await expect(guide.getByRole('button', { name: 'التداخلات الدوائية' })).toHaveCount(0)

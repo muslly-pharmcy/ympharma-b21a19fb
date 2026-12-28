@@ -1,3 +1,4 @@
+import { productReviewRequired, PRODUCT_REVIEW_NOTICE, PRODUCT_REVIEW_PRIVACY } from '@/lib/product-review-copy'
 import { LocalCareStart } from '@/components/store/LocalCareStart'
 import { ProductImage } from '@/components/store/ProductImage'
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
@@ -256,7 +257,7 @@ function SectionChip({
 }
 
 function ProductCard({ product, sectionSlug }: { product: PublicCatalogProduct; sectionSlug: string | null }) {
-  const needsPrescription = product.requires_prescription !== false
+  const reviewOnly = productReviewRequired(product.requires_prescription)
   return (
     <article className="group flex min-w-0 flex-col overflow-hidden rounded-2xl border border-gray-200 bg-white text-gray-900 shadow-sm dark:border-white/10 dark:bg-slate-900 dark:text-slate-100 transition hover:border-primary/40 hover:shadow-md">
       <Link
@@ -284,9 +285,9 @@ function ProductCard({ product, sectionSlug }: { product: PublicCatalogProduct; 
       </Link>
       <div className="space-y-2 px-2 pb-2 sm:px-3 sm:pb-3">
         <ProductGuideLink productId={product.id} name={product.name_ar ?? product.name_en ?? 'الصنف'} />
-        {needsPrescription && (
+        {reviewOnly && (
           <p className="rounded-lg bg-amber-50 px-3 py-2 text-center text-xs font-semibold text-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
-            يحتاج وصفة طبية؛ الاستفسار لا يُنشئ طلبًا
+            {PRODUCT_REVIEW_NOTICE} {PRODUCT_REVIEW_PRIVACY}
           </p>
         )}
         <ProductInquiryLink productName={product.name_ar} />

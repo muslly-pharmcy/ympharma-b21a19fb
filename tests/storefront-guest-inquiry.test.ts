@@ -14,6 +14,9 @@ import {
 import { arrangeShopSections, canManageShopSections, normalizeSectionOrder } from '../src/lib/shop-sections'
 import { publicCatalogSearchTerms } from '../src/lib/public-catalog-search'
 import { PHARMACY } from '../src/shared/branding'
+import {
+  productReviewRequired, PRODUCT_REVIEW_NOTICE, PRODUCT_REVIEW_PRIVACY, PRODUCT_REVIEW_CART,
+} from '../src/lib/product-review-copy'
 
 const read = (path: string) => readFileSync(path, 'utf8')
 
@@ -62,7 +65,8 @@ describe('guest path surfaces', () => {
   })
   it('lets a guest ask about one product from the store without the cart, price or checkout', () => {
     expect(shop).toContain('<ProductInquiryLink')
-    expect(shop).toContain('needsPrescription && (')
+    expect(shop).toContain('const reviewOnly = productReviewRequired(product.requires_prescription)')
+    expect(shop).toContain('reviewOnly && (')
     expect(shop).not.toMatch(/\/checkout|sbdma|unit_price|selling_price/)
   })
   it('asks about price and availability on store cards, which show no numeric price', () => {
@@ -82,7 +86,7 @@ describe('guest path surfaces', () => {
   })
 })
 
-describe('prescription products remain inquiry-only, not inquiry-blocked', () => {
+describe('products requiring pharmacist review remain inquiry-only, not inquiry-blocked', () => {
   it('opens a names-only WhatsApp draft to the published pharmacy contact', () => {
     const html = renderToStaticMarkup(
       createElement(ProductInquiryLink, { productName: 'دواء يحتاج وصفة' }),
@@ -95,7 +99,7 @@ describe('prescription products remain inquiry-only, not inquiry-blocked', () =>
     expect(html).not.toMatch(/\/auth|\/checkout|address|phone|patient/i)
   })
 
-  it('offers the inquiry on store, home/search cards and product detail without removing the prescription warning', () => {
+  it('offers inquiry on store, home/search cards and product detail while preserving review restrictions and privacy', () => {
     const shop = read('src/routes/shop.tsx').slice(
       read('src/routes/shop.tsx').indexOf('function ProductCard('),
       read('src/routes/shop.tsx').indexOf('function Pagination('),
@@ -103,21 +107,37 @@ describe('prescription products remain inquiry-only, not inquiry-blocked', () =>
     const shared = read('src/components/store/ProductCard.tsx')
     const detail = read('src/routes/product.$productId.tsx')
     expect(shop).toContain('<ProductInquiryLink')
-    expect(shop).toContain('يحتاج وصفة طبية')
-    expect(shop).not.toContain('needsPrescription ? (')
+    expect(shop).toContain('productReviewRequired(product.requires_prescription)')
+    expect(shop).toContain('{PRODUCT_REVIEW_NOTICE}')
+    expect(shop).toContain('{PRODUCT_REVIEW_PRIVACY}')
+    expect(shop).not.toContain('reviewOnly ? (')
     expect(shared).toContain('<ProductInquiryLink')
     // Prescription inquiries must remain available regardless of login status.
-    expect(shared).toContain('const reviewOnly = product.requires_prescription !== false')
+    expect(shared).toContain('const reviewOnly = productReviewRequired(product.requires_prescription)')
     expect(shared).toContain('{reviewOnly ? (')
     expect(shared).not.toContain('reviewOnly && !isAuthenticated')
     const inquiryBranch = shared.slice(shared.indexOf('{reviewOnly ? ('), shared.indexOf(') : (', shared.indexOf('{reviewOnly ? (')))
     expect(inquiryBranch).toContain('<ProductInquiryLink productName={name} />')
-    expect(inquiryBranch).toContain('يتطلب مراجعة وصفة طبية')
+    expect(inquiryBranch).toContain('{PRODUCT_REVIEW_NOTICE}')
+    expect(inquiryBranch).toContain('{PRODUCT_REVIEW_PRIVACY}')
     expect(inquiryBranch).not.toMatch(/addGuestLine|addToCart|mutation\.mutate/)
     expect(shared).toContain('disabled={authLoading || mutation.isPending || reviewOnly}')
     expect(detail).toContain('<ProductInquiryLink')
-    expect(detail).toContain('هذا المنتج يتطلب')
-    expect(detail).toContain('لا يمكن إضافته للسلة مباشرة')
+    expect(detail).toContain('productReviewRequired(product.requires_prescription) ? (')
+    const reviewBranch = detail.slice(detail.indexOf('{productReviewRequired(product.requires_prescription) ? ('), detail.indexOf(') :', detail.indexOf('{productReviewRequired(product.requires_prescription) ? (')))
+    expect(reviewBranch).toContain('{PRODUCT_REVIEW_NOTICE}')
+    expect(reviewBranch).toContain('{PRODUCT_REVIEW_CART}')
+    expect(reviewBranch).toContain('{PRODUCT_REVIEW_PRIVACY}')
+    expect(reviewBranch).not.toMatch(/addGuestLine|addToCart|mutation\.mutate|upload|رفع\s*الوصفة/)
+    for (const source of [shop, shared, detail]) {
+      expect(source).not.toMatch(/يحتاج وصفة طبية|يتطلب مراجعة وصفة طبية|يتطلب <b>وصفة طبية/)
+    }
+    expect(PRODUCT_REVIEW_NOTICE).toContain('مراجعة الصيدلي')
+    expect(PRODUCT_REVIEW_PRIVACY).toContain('الاستفسار لا يُنشئ طلبًا')
+    expect(PRODUCT_REVIEW_PRIVACY).toContain('لا ترسل وصفات أو بيانات صحية')
+    expect(PRODUCT_REVIEW_CART).toContain('لا يمكن إضافته إلى السلة مباشرة')
+    expect(productReviewRequired(false)).toBe(false)
+    for (const value of [true, null, undefined, 'false']) expect(productReviewRequired(value)).toBe(true)
   })
 })
 

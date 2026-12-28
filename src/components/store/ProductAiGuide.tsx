@@ -39,16 +39,16 @@ export function ProductAiGuide({ productId, canMatch, showReviewNotice }: Props)
 
   const items = topic === 'overview' ? [] : data?.[topic] ?? []
   const emptyText = topic === 'interactions'
-    ? 'عدم عرض تداخلات هنا لا يعني عدم وجودها. اعرض قائمة أدويتك على الصيدلي.'
+    ? 'عدم عرض تداخلات هنا لا يعني عدم وجودها. ناقش أدويتك مع الصيدلي عبر قناة خاصة؛ لا ترسل بيانات صحية عبر رابط الاستفسار.'
     : 'لا توجد معلومات مراجعة لهذا السؤال في دليل الصنف. اسأل الصيدلي قبل الاستعمال.'
 
   return (
     <section id={PRODUCT_GUIDE_ANCHOR} tabIndex={-1} dir="rtl" aria-labelledby={region + '-heading'} className="scroll-mt-24 space-y-3 rounded-2xl border border-primary/15 bg-primary/5 p-4">
       <header className="space-y-1">
         <h2 id={region + '-heading'} className="flex items-center gap-2 text-base font-bold text-primary">
-          <BookOpen className="h-5 w-5" aria-hidden="true" /> دليل الدواء لهذا الصنف
+          <BookOpen className="h-5 w-5" aria-hidden="true" /> دليل الصنف المراجع
         </h2>
-        <p className="text-xs leading-6 text-muted-foreground">المادة الفعالة والاستخدامات والتداخلات، من نشرة مطابقة راجعها الصيدلي. هذا شرح عام وليس توصية علاجية شخصية.</p>
+        <p className="text-xs leading-6 text-muted-foreground">عند توفر نشرة مطابقة راجعها الصيدلي، نعرض المعلومات الموثّقة المناسبة للصنف. هذا شرح عام وليس توصية علاجية شخصية.</p>
       </header>
       {data && !safetyReview && <div className="flex flex-wrap gap-2" role="group" aria-label="اختر موضوع الشرح">
         {TOPICS.map(({ key, label }) => (
@@ -100,7 +100,7 @@ export function ProductAiGuide({ productId, canMatch, showReviewNotice }: Props)
                   </div>
                   <div>
                     <dt className="font-bold text-foreground">التداخلات الدوائية</dt>
-                    <dd><GuideList items={data.interactions} emptyText="عدم عرض تداخلات هنا لا يعني عدم وجودها. اعرض قائمة أدويتك على الصيدلي." /></dd>
+                    <dd><GuideList items={data.interactions} emptyText="عدم عرض تداخلات هنا لا يعني عدم وجودها. ناقش أدويتك مع الصيدلي عبر قناة خاصة؛ لا ترسل بيانات صحية عبر رابط الاستفسار." /></dd>
                   </div>
                 </dl>
               </>
@@ -125,7 +125,7 @@ export function ProductAiGuide({ productId, canMatch, showReviewNotice }: Props)
           </>
         )}
       </div>
-      {showReviewNotice && !data && !safetyReview && <p className="text-xs leading-6 text-muted-foreground">راجع الصيدلي قبل استعمال هذا الدواء.</p>}
+      {showReviewNotice && !data && !safetyReview && <p className="text-xs leading-6 text-muted-foreground">اسأل الصيدلي عن متطلبات استعمال هذا الصنف.</p>}
       <Link to="/contact" className="inline-flex min-h-11 items-center font-semibold text-primary underline">تواصل مع الصيدلي</Link>
     </section>
   )
