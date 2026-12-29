@@ -194,8 +194,20 @@ test('synthetic restricted details do not offer checkout or public upload; expli
     await expect(main).toContainText(CANNOT_CART)
     await expect(main).not.toContainText(/هذا المنتج يتطلب|رفع الوصفة الطبية|ارفع الوصفة/)
     await expect(main.getByRole('button', { name: /أضف لقائمة تأكيد السعر والتوفر|أضف إلى السلة|تابع لمراجعة الطلب/ })).toHaveCount(0)
-    for (const number of CUSTOMER_WHATSAPP) {
-      await expect(main.locator(`a[href^="https://wa.me/${number}?text="]`)).toBeVisible()
+    // The global assistance widgets also contain WhatsApp links. Verify the
+    // product-specific visible inquiry actions, never click/send the drafts.
+    const actionNames = [
+      `اسأل عن السعر والتوفر: ${fixture.name} عبر واتساب، الرقم الأساسي`,
+      `استفسار عن ${fixture.name} عبر واتساب، الرقم الإضافي`,
+    ] as const
+    for (const [index, number] of CUSTOMER_WHATSAPP.entries()) {
+      const inquiry = main.getByRole('link', { name: actionNames[index], exact: true })
+      await expect(inquiry).toHaveCount(1)
+      await expect(inquiry).toBeVisible()
+      const url = new URL((await inquiry.getAttribute('href'))!)
+      expect(url.origin).toBe('https://wa.me')
+      expect(url.pathname).toBe('/' + number)
+      expect(url.searchParams.get('text')).toBe('مرحبًا، أستفسر عن توفر الأصناف التالية:\n- ' + fixture.name)
     }
   }
 
