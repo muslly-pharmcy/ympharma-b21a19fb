@@ -314,24 +314,26 @@ function Pagination({
 }) {
   if (pages <= 1) return null
   return (
-    <div className="flex items-center justify-center gap-2 pt-2">
+    <nav aria-label="صفحات المتجر" className="flex flex-wrap items-center justify-center gap-2 pt-2">
       <button
+        type="button"
         disabled={page <= 1}
         onClick={() => onChange(page - 1)}
-        className="rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-sm disabled:opacity-40"
+        className="min-h-11 min-w-11 rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm font-semibold text-gray-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-40 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100"
       >
         السابق
       </button>
-      <span className="text-sm text-gray-600">
+      <span role="status" aria-live="polite" aria-atomic="true" className="text-sm text-gray-600 dark:text-slate-300">
         صفحة {page} من {pages}
       </span>
       <button
+        type="button"
         disabled={page >= pages}
         onClick={() => onChange(page + 1)}
-        className="rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-sm disabled:opacity-40"
+        className="min-h-11 min-w-11 rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm font-semibold text-gray-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-40 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100"
       >
         التالي
       </button>
-    </div>
+    </nav>
   )
 }
