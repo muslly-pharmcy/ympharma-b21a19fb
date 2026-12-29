@@ -64,9 +64,15 @@ export function GuestQuoteCart({ signedIn = false }: { signedIn?: boolean }) {
               return (
                 <li key={productId} className="rounded-xl border p-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="font-semibold">
-                      {state.isPending ? 'جارٍ التحقق من الصنف…' : name}
-                    </span>
+                    {state.fetchStatus === 'paused' ? (
+                      <span role="status" aria-label="حالة التحقق من الصنف" className="text-sm font-semibold text-muted-foreground">
+                        ننتظر استعادة الاتصال للتحقق من الصنف.
+                      </span>
+                    ) : (
+                      <span className="font-semibold">
+                        {state.isPending ? 'جارٍ التحقق من الصنف…' : name}
+                      </span>
+                    )}
                     <button
                       type="button"
                       aria-label={'حذف ' + name}
@@ -76,7 +82,7 @@ export function GuestQuoteCart({ signedIn = false }: { signedIn?: boolean }) {
                       <Trash2 aria-hidden="true" className="h-4 w-4" />
                     </button>
                   </div>
-                  {unavailable && (
+                  {unavailable && state.fetchStatus !== 'paused' && (
                     <p className="text-sm text-amber-800">
                       هذا الصنف غير صالح لطلب التأكيد من سلة الزائر. أزله
                       للمتابعة.
