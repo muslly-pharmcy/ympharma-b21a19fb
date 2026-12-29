@@ -17,6 +17,16 @@ function mount(){
 }
 function change(value:boolean){act(()=>{online=value;window.dispatchEvent(new Event(value?'online':'offline'))})}
 describe('offline route reconnect and retry (local router)',()=>{
+ it('offers owner-confirmed landline for manual inquiry even without internet',async()=>{
+  const router=mount()
+  await screen.findByRole('heading',{name:'أنت الآن دون اتصال'})
+  const phone=screen.getByRole('link',{name:/الهاتف الأرضي/})
+  expect(phone.getAttribute('href')).toBe('tel:+9672358921')
+  expect(phone.textContent).toContain('+967 2 358 921')
+  expect(router.state.location.pathname).toBe('/offline')
+  change(true);await screen.findByRole('heading',{name:'جرّب العودة إلى الموقع'})
+  expect(screen.getByRole('link',{name:/الهاتف الأرضي/}).getAttribute('href')).toBe('tel:+9672358921')
+ })
  it('initial offline state honestly explains the limitation',async()=>{
   mount();await screen.findByRole('heading',{name:'أنت الآن دون اتصال'})
   expect(screen.getByRole('status').textContent).toContain('لا يوجد اتصال')

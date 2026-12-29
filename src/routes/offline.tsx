@@ -2,6 +2,7 @@ import { createFileRoute, Link } from '@tanstack/react-router'
 import { WifiOff, Home, RefreshCw } from 'lucide-react'
 import almoslyLogo from '@/assets/almosly-logo-optimized.webp'
 import { useOnlineStatus } from '@/shared/hooks/useOnlineStatus'
+import { PHARMACY_LANDLINE } from '@/shared/pharmacy-contact'
 
 export const Route = createFileRoute('/offline')({
   head: () => ({
@@ -64,6 +65,17 @@ function OfflinePage() {
           <RefreshCw className="h-4 w-4" aria-hidden="true" />
           إعادة المحاولة
         </Link>
+
+        <p className="text-sm text-gray-700">
+          إذا توفر اتصال هاتفي، يمكنك الاستفسار من الصيدلية عبر{' '}
+          <a
+            href={PHARMACY_LANDLINE.telUri}
+            className="inline-flex min-h-11 items-center gap-1 rounded-lg px-2 font-semibold text-primary underline focus-visible:outline-2 focus-visible:outline-primary"
+          >
+            الهاتف الأرضي <bdi dir="ltr">{PHARMACY_LANDLINE.display}</bdi>
+          </a>
+          {' '}دون إرسال بيانات أو طلب تلقائيًا.
+        </p>
 
         <p className="text-xs text-gray-500">
           لا تتيح هذه الصفحة الوصول إلى الحساب أو الطلبات دون اتصال. المخطط الجديد مؤقت داخل الصفحة ولا يحفظ أسماء الأدوية أو تعليماتها على الجهاز. قد تبقى بيانات المخطط القديم في المتصفح حتى تحذفها من صفحة المخطط أو إعدادات المتصفح؛ لا تستخدم أجهزة مشتركة للمعلومات الصحية.
