@@ -108,7 +108,7 @@ function AccountCart({ userId }: { userId: string }) {
         <h1 className="min-w-0 truncate text-xl font-bold text-gray-900 sm:text-2xl">
           سلة التسوق
         </h1>
-        <span className="text-sm text-gray-500">({items.length} صنف)</span>
+        {ready && <span className="text-sm text-gray-500">({items.length} صنف)</span>}
         <Link
           to="/orders"
           className="mr-auto text-sm text-primary hover:underline"
@@ -123,7 +123,11 @@ function AccountCart({ userId }: { userId: string }) {
           isRetrying={isRefetching}
           description="تعذّر تحميل سلة التسوق. تحقّق من الاتصال ثم أعد المحاولة."
         />
-      ) : isLoading ? (
+      ) : fetchStatus === 'paused' && items.length === 0 ? (
+        <p role="status" aria-label="حالة تحميل السلة" className="rounded-xl border border-border bg-card p-4 text-sm text-muted-foreground">
+          ننتظر استعادة الاتصال لتحميل السلة.
+        </p>
+      ) : isLoading || (items.length === 0 && !ready) ? (
         <ListSkeleton rows={3} />
       ) : items.length === 0 ? (
         <EmptyState
