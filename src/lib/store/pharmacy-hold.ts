@@ -81,7 +81,9 @@ export function parseHoldQuote(payload: unknown, items: readonly HoldItem[]): Ho
 }
 
 export function quoteCanBeHeld(quote: HoldQuote): boolean {
-  return quote.lines.every((line) => line.available !== false)
+  // Unknown is not a confirmed quantity. Reserve only a nonempty quote
+  // with an explicit affirmative availability response for every line.
+  return quote.lines.length > 0 && quote.lines.every((line) => line.available === true)
 }
 
 export function buildReserveBody(items: readonly HoldItem[], quote: HoldQuote, requestId: string) {

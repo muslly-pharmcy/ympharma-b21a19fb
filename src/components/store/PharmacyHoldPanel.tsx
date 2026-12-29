@@ -211,7 +211,7 @@ export function PharmacyHoldPanel({ userId, rows, cartReady }: Props) {
               <li key={line.productId} className="flex flex-wrap gap-x-2">
                 <span className="min-w-0 font-medium">{names.get(line.productId)}</span>
                 <span className="text-muted-foreground">×{line.quantity}{line.unit ? ` ${line.unit}` : ''}</span>
-                {line.available !== null && <span>{line.available ? 'متوفر للحجز' : 'غير متوفر للحجز'}</span>}
+                <span>{line.available === true ? 'متوفر للحجز' : line.available === false ? 'غير متوفر للحجز' : 'التوفر غير مؤكّد'}</span>
               </li>
             ))}
           </ul>
@@ -223,7 +223,9 @@ export function PharmacyHoldPanel({ userId, rows, cartReady }: Props) {
               </button>
             </>
           ) : (
-            <p className="text-sm">أحد الأصناف غير متوفر للحجز الآن. لم يُحجز شيء؛ تابع بالاستفسار عبر واتساب.</p>
+            <p className="text-sm">{activeQuote.lines.some((line) => line.available === false)
+              ? 'أحد الأصناف غير متوفر للحجز الآن. لم يُحجز شيء؛ تابع بالاستفسار عبر واتساب.'
+              : 'لم يتأكد توفر جميع الأصناف للحجز. لم يُطلب حجز هذه الكميات؛ تابع بالاستفسار عبر واتساب.'}</p>
           )}
         </div>
       ) : (
