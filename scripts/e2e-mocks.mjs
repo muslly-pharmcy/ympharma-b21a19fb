@@ -23,11 +23,26 @@ const reviewProducts = [
 ].map(([id, name_ar, name]) => ({
   ...product, id, name_ar, name_en: `${reviewSearch} ${name}`, requires_prescription: true,
 }))
+// Dedicated owner-independent synthetic navigation fixture. Only explicit
+// numeric barcode searches for this marker enter this isolated branch.
+const navigationBarcode = '9192939495969'
+const navigationCategory = '10000000-0000-4000-8000-000000000010'
+const navigationProduct = { ...product, id: '10000000-0000-4000-8000-000000000011',
+  category_id: navigationCategory, barcode: navigationBarcode,
+  name_ar: 'صنف تنقل اصطناعي', name_en: 'Synthetic navigation fixture' }
 const server = setupServer(
   http.get('https://ybhrmcdlgyccywpmiucz.supabase.co/rest/v1/:table', ({ params, request }) => {
     if (process.env.E2E_DATA_UNAVAILABLE === 'true') return HttpResponse.json({message:'synthetic outage'}, {status:503})
     const url = new URL(request.url)
     const requestedId = url.searchParams.get('id')
+    if (params.table === 'catalog_products' && requestedId === null &&
+        url.searchParams.get('or')?.includes(`barcode.ilike.%${navigationBarcode}%`)) {
+      const category = url.searchParams.get('category_id')
+      const matches = category === null || category === `eq.${navigationCategory}`
+      const offset = Number(url.searchParams.get('offset') ?? '0')
+      const rows = matches && offset === 0 ? [navigationProduct] : []
+      return HttpResponse.json(rows, { headers: { 'content-range': rows.length ? '0-0/1' : `*/${matches ? 1 : 0}` } })
+    }
     // GET maybeSingle() receives an array from PostgREST and the SDK unwraps
     // it. Use the same exact-id filtering for either accepted response shape.
     const rows = params.table !== 'catalog_products' ? [] :
