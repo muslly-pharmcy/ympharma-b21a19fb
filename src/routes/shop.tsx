@@ -38,7 +38,7 @@ export const Route = createFileRoute('/shop')({
   loaderDeps: ({ search }) => ({ q: search.q, cat: search.cat, page: search.page, invalidFilter: search.invalidFilter }),
   loader: async ({ deps: search }) => {
     const [products, categories] = await Promise.all([
-      search.invalidFilter ? Promise.resolve({ items: [], total: 0, page: search.page ?? 1, pageSize: 24 }) :
+      search.invalidFilter ? Promise.resolve({ items: [], total: 0, page: search.page ?? 1, pageSize: 24, unavailable: false }) :
         listProducts({ data: { search: search.q, categoryId: search.cat, page: search.page, pageSize: 24, publicOnly: true } }),
       listCategories(),
     ])
