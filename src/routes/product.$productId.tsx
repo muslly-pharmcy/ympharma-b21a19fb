@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import { productReviewRequired, PRODUCT_REVIEW_NOTICE, PRODUCT_REVIEW_PRIVACY, PRODUCT_REVIEW_CART } from '@/lib/product-review-copy'
 import { createFileRoute, Link, useNavigate, notFound } from '@tanstack/react-router'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
@@ -143,7 +144,6 @@ function ProductDetailPage() {
   }
 
   const { product } = data
-  const hero = images[0]?.url
 
   return (
     <div className="min-h-screen bg-background" dir="rtl">
@@ -157,33 +157,12 @@ function ProductDetailPage() {
         </Link>
 
         <div className="grid grid-cols-1 gap-8 rounded-3xl border border-gray-200 bg-white p-6 shadow-sm lg:grid-cols-2">
-          <div className="space-y-3">
-            <ProductImage
-              product={{ id: product.id, primary_image_url: hero ?? null }}
-              alt={images[0]?.alt ?? product.name_ar}
-              rounded="rounded-2xl"
-              className="aspect-square w-full"
-              sizes="(max-width: 1024px) 90vw, 520px"
-              priority
-              approvedOnly
-            />
-            {images.length > 1 && (
-              <div className="grid grid-cols-4 gap-2">
-                {images.slice(0, 8).map((img, i) => (
-                  <div
-                    key={i}
-                    className="flex aspect-square items-center justify-center rounded-xl bg-gray-50"
-                  >
-                    <img
-                      src={img.url}
-                      alt={img.alt ?? ''}
-                      className="h-full w-full rounded-xl object-contain"
-                    />
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
+          <ProductGallery
+            key={productId}
+            productId={productId}
+            productName={product.name_ar || product.name_en || 'المنتج'}
+            images={images}
+          />
 
           <div className="space-y-4">
             <div>
@@ -296,6 +275,73 @@ function ProductDetailPage() {
           </div>
         </div>
       </div>
+    </div>
+  )
+}
+
+function ProductGallery({
+  productId,
+  productName,
+  images,
+}: {
+  productId: string
+  productName: string
+  images: { url: string; alt: string | null; kind: string }[]
+}) {
+  const [selectedUrl, setSelectedUrl] = useState<string | null>(null)
+  const seenUrls = new Set<string>()
+  const gallery: typeof images = []
+  for (const image of images) {
+    if (seenUrls.has(image.url)) continue
+    seenUrls.add(image.url)
+    gallery.push(image)
+    if (gallery.length === 8) break
+  }
+  const selected = gallery.find((image) => image.url === selectedUrl) ?? gallery[0]
+  // Signed URLs can rotate or photos can be removed. Only the current approved
+  // list is displayed, and a removed URL must not become selected again later.
+  useEffect(() => {
+    if (selectedUrl !== null && selected?.url !== selectedUrl) {
+      setSelectedUrl(null)
+    }
+  }, [selected?.url, selectedUrl])
+
+  return (
+    <div className="space-y-3">
+      <ProductImage
+        product={{ id: productId, primary_image_url: selected?.url ?? null }}
+        alt={selected?.alt || productName}
+        rounded="rounded-2xl"
+        className="aspect-square w-full"
+        sizes="(max-width: 1024px) 90vw, 520px"
+        priority
+        approvedOnly
+      />
+      {gallery.length > 1 && (
+        <div role="group" aria-label="صور المنتج" className="grid grid-cols-4 gap-2">
+          {gallery.map((image, index) => {
+            const active = image.url === selected?.url
+            return (
+              <button
+                key={image.url}
+                type="button"
+                aria-label={`عرض الصورة ${index + 1}${image.alt ? ' — ' + image.alt : ''}`}
+                aria-pressed={active}
+                onClick={() => setSelectedUrl(image.url)}
+                className={`relative flex aspect-square min-h-11 min-w-11 items-center justify-center rounded-xl border-2 bg-gray-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${active ? 'border-primary ring-1 ring-primary' : 'border-transparent'}`}
+              >
+                <img
+                  src={image.url}
+                  alt=""
+                  loading="lazy"
+                  decoding="async"
+                  className="h-full w-full rounded-lg object-contain"
+                />
+              </button>
+            )
+          })}
+        </div>
+      )}
     </div>
   )
 }
