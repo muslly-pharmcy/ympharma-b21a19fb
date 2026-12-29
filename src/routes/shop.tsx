@@ -98,10 +98,18 @@ function ShopPage() {
       <div className="mx-auto max-w-7xl space-y-6 px-4 py-8 pt-24 sm:px-6 lg:px-8">
         <header className="flex flex-col gap-2">
           <h1 className="text-3xl font-bold text-gray-900 dark:text-slate-50">متجر صيدلية المصلي</h1>
-          <p className="text-sm text-gray-600 dark:text-slate-300">
-            {total > 0
-              ? `${total.toLocaleString('ar-EG')} منتج في الكتالوج`
-              : 'اكتشف منتجات موثوقة قابلة للتوصيل'}
+          <p role="status" aria-label="ملخص نتائج المتجر" aria-live="polite" aria-atomic="true" className="text-sm text-gray-600 dark:text-slate-300">
+            {search.invalidFilter
+              ? 'تعذّر عرض نتائج هذا الرابط'
+              : isError || data?.unavailable
+                ? 'تعذّر تحميل نتائج المتجر'
+                : isFetching && products.length === 0
+                  ? 'جارٍ تحميل نتائج المتجر…'
+                  : total > 0
+                    ? `${total.toLocaleString('ar-EG')} ${search.q || search.cat ? 'نتيجة مطابقة' : 'منتج في الكتالوج'}`
+                    : search.q || search.cat
+                      ? 'لا توجد نتائج لهذا البحث أو القسم'
+                      : 'الكتالوج فارغ حالياً'}
           </p>
         </header>
 
