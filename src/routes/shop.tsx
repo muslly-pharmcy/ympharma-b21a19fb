@@ -1,30 +1,25 @@
+import { productReviewRequired, PRODUCT_REVIEW_NOTICE, PRODUCT_REVIEW_PRIVACY } from '@/lib/product-review-copy'
 import { LocalCareStart } from '@/components/store/LocalCareStart'
 import { ProductImage } from '@/components/store/ProductImage'
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
 import { useEffect, useState, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Search, PackageSearch, X, BookOpen, MessageCircle } from 'lucide-react'
-import { z } from 'zod'
+import { parseShopSearch, shopPageCount, type ShopSearch } from '@/lib/shop-navigation'
 import { listProducts, listCategories } from '@/lib/catalog.functions'
 import { PRODUCT_IMAGE_REFRESH_MS } from '@/lib/public-query-cache'
 import { ProductInquiryLink } from '@/components/store/ProductInquiryLink'
 import { ProductGuideLink } from '@/components/store/ProductGuideLink'
 import { arrangeShopSections } from '@/lib/shop-sections'
-import type { CatalogProduct } from '@/domain/catalog/schemas'
+import type { PublicCatalogProduct } from '@/domain/catalog/schemas'
 import {
   EmptyState as SharedEmptyState,
   ErrorState,
   ProductGridSkeleton,
 } from '@/shared/components/StateViews'
 
-const searchSchema = z.object({
-  q: z.string().optional(),
-  cat: z.string().uuid().optional(),
-  page: z.coerce.number().int().min(1).optional(),
-})
-
 export const Route = createFileRoute('/shop')({
-  validateSearch: (raw) => searchSchema.parse(raw),
+  validateSearch: (raw) => parseShopSearch(raw),
   head: () => ({
     meta: [
       { title: 'متجر صيدلية المصلي — منتجات صحية' },
@@ -40,10 +35,11 @@ export const Route = createFileRoute('/shop')({
     ],
     links: [{ rel: 'canonical', href: 'https://muslly.com/shop' }],
   }),
-  loaderDeps: ({ search }) => ({ q: search.q, cat: search.cat, page: search.page }),
+  loaderDeps: ({ search }) => ({ q: search.q, cat: search.cat, page: search.page, invalidFilter: search.invalidFilter }),
   loader: async ({ deps: search }) => {
     const [products, categories] = await Promise.all([
-      listProducts({ data: { search: search.q, categoryId: search.cat, page: search.page, pageSize: 24, publicOnly: true } }),
+      search.invalidFilter ? Promise.resolve({ items: [], total: 0, page: search.page ?? 1, pageSize: 24, unavailable: false }) :
+        listProducts({ data: { search: search.q, categoryId: search.cat, page: search.page, pageSize: 24, publicOnly: true } }),
       listCategories(),
     ])
     return { products, categories }
@@ -72,6 +68,7 @@ function ShopPage() {
           publicOnly: true,
         },
       }),
+    enabled: !search.invalidFilter,
     staleTime: 30_000,
     refetchInterval: PRODUCT_IMAGE_REFRESH_MS,
     initialData: initial.products,
@@ -88,10 +85,12 @@ function ShopPage() {
   const sectionSlugs = new Map(categories.map((c) => [c.id, c.slug]))
   const products = data?.items ?? []
   const total = data?.total ?? 0
-  const pages = Math.max(1, Math.ceil(total / PAGE_SIZE))
+  const pages = shopPageCount(total)
+  const page = search.page ?? 1
+  const firstPage: ShopSearch = { q: search.q, cat: search.cat }
 
-  const setSearch = (patch: Partial<z.infer<typeof searchSchema>>) => {
-    void navigate({ to: '/shop', search: { ...search, ...patch } })
+  const setSearch = (patch: Partial<ShopSearch>) => {
+    void navigate({ to: '/shop', search: { q: search.q, cat: search.cat, page: search.page, ...patch } })
   }
 
   return (
@@ -99,10 +98,18 @@ function ShopPage() {
       <div className="mx-auto max-w-7xl space-y-6 px-4 py-8 pt-24 sm:px-6 lg:px-8">
         <header className="flex flex-col gap-2">
           <h1 className="text-3xl font-bold text-gray-900 dark:text-slate-50">متجر صيدلية المصلي</h1>
-          <p className="text-sm text-gray-600 dark:text-slate-300">
-            {total > 0
-              ? `${total.toLocaleString('ar-EG')} منتج في الكتالوج`
-              : 'اكتشف منتجات موثوقة قابلة للتوصيل'}
+          <p role="status" aria-label="ملخص نتائج المتجر" aria-live="polite" aria-atomic="true" className="text-sm text-gray-600 dark:text-slate-300">
+            {search.invalidFilter
+              ? 'تعذّر عرض نتائج هذا الرابط'
+              : isError || data?.unavailable
+                ? 'تعذّر تحميل نتائج المتجر'
+                : isFetching && products.length === 0
+                  ? 'جارٍ تحميل نتائج المتجر…'
+                  : total > 0
+                    ? `${total.toLocaleString('ar-EG')} ${search.q || search.cat ? 'نتيجة مطابقة' : 'منتج في الكتالوج'}`
+                    : search.q || search.cat
+                      ? 'لا توجد نتائج لهذا البحث أو القسم'
+                      : 'الكتالوج فارغ حالياً'}
           </p>
         </header>
 
@@ -121,6 +128,7 @@ function ShopPage() {
               value={q}
               onChange={(e) => setQ(e.target.value)}
               type="search"
+              maxLength={200}
               aria-label="ابحث في الكتالوج بالعربية أو الإنجليزية"
               placeholder="ابحث بالعربية أو English: الاسم، الماركة، أو الباركود…"
               className="w-full rounded-xl border border-gray-200 bg-gray-50 min-h-11 py-2 pr-9 pl-11 text-sm text-gray-900 outline-none placeholder:text-gray-500 focus:border-primary focus:bg-white dark:border-slate-600 dark:bg-slate-950 dark:text-slate-100 dark:placeholder:text-slate-400 dark:focus:bg-slate-950"
@@ -178,14 +186,22 @@ function ShopPage() {
           </div>
         </nav>
 
-        {isError || data?.unavailable ? (
-          <ErrorState
+        {search.invalidFilter ? (
+          <SharedEmptyState title="رابط البحث غير صالح" description="أدخل اسم الصنف أو اختر القسم من جديد."
+            action={<Link to="/shop" search={{}} className="inline-flex min-h-11 items-center rounded-xl bg-primary px-4 text-white">مسح الفلاتر</Link>} />
+        ) : isError || data?.unavailable ? (
+          <div className="space-y-3"><ErrorState
             onRetry={() => void refetch()}
             isRetrying={isRefetching}
             description="تعذّر جلب قائمة المنتجات. تحقّق من الاتصال ثم أعد المحاولة."
           />
+          {page > 1 && <Link to="/shop" search={firstPage} className="inline-flex min-h-11 items-center rounded-lg border px-4 text-primary">العودة إلى أول صفحة</Link>}
+          </div>
         ) : isFetching && products.length === 0 ? (
           <ProductGridSkeleton count={8} />
+        ) : page > pages ? (
+          <SharedEmptyState title="هذه الصفحة غير متاحة" description="انتقل إلى أول صفحة ضمن نفس البحث أو القسم."
+            action={<Link to="/shop" search={firstPage} className="inline-flex min-h-11 items-center rounded-xl bg-primary px-4 text-white">العودة إلى أول صفحة</Link>} />
         ) : products.length === 0 ? (
           <SharedEmptyState
             icon={<PackageSearch className="h-8 w-8 text-gray-400 sm:h-10 sm:w-10" />}
@@ -255,8 +271,8 @@ function SectionChip({
   )
 }
 
-function ProductCard({ product, sectionSlug }: { product: CatalogProduct; sectionSlug: string | null }) {
-  const needsPrescription = product.requires_prescription !== false
+function ProductCard({ product, sectionSlug }: { product: PublicCatalogProduct; sectionSlug: string | null }) {
+  const reviewOnly = productReviewRequired(product.requires_prescription)
   return (
     <article className="group flex min-w-0 flex-col overflow-hidden rounded-2xl border border-gray-200 bg-white text-gray-900 shadow-sm dark:border-white/10 dark:bg-slate-900 dark:text-slate-100 transition hover:border-primary/40 hover:shadow-md">
       <Link
@@ -284,9 +300,9 @@ function ProductCard({ product, sectionSlug }: { product: CatalogProduct; sectio
       </Link>
       <div className="space-y-2 px-2 pb-2 sm:px-3 sm:pb-3">
         <ProductGuideLink productId={product.id} name={product.name_ar ?? product.name_en ?? 'الصنف'} />
-        {needsPrescription && (
+        {reviewOnly && (
           <p className="rounded-lg bg-amber-50 px-3 py-2 text-center text-xs font-semibold text-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
-            يحتاج وصفة طبية؛ الاستفسار لا يُنشئ طلبًا
+            {PRODUCT_REVIEW_NOTICE} {PRODUCT_REVIEW_PRIVACY}
           </p>
         )}
         <ProductInquiryLink productName={product.name_ar} />
@@ -306,24 +322,26 @@ function Pagination({
 }) {
   if (pages <= 1) return null
   return (
-    <div className="flex items-center justify-center gap-2 pt-2">
+    <nav aria-label="صفحات المتجر" className="flex flex-wrap items-center justify-center gap-2 pt-2">
       <button
+        type="button"
         disabled={page <= 1}
         onClick={() => onChange(page - 1)}
-        className="rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-sm disabled:opacity-40"
+        className="min-h-11 min-w-11 rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm font-semibold text-gray-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-40 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100"
       >
         السابق
       </button>
-      <span className="text-sm text-gray-600">
+      <span role="status" aria-live="polite" aria-atomic="true" className="text-sm text-gray-600 dark:text-slate-300">
         صفحة {page} من {pages}
       </span>
       <button
+        type="button"
         disabled={page >= pages}
         onClick={() => onChange(page + 1)}
-        className="rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-sm disabled:opacity-40"
+        className="min-h-11 min-w-11 rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm font-semibold text-gray-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-40 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100"
       >
         التالي
       </button>
-    </div>
+    </nav>
   )
 }

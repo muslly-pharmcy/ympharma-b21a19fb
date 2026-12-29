@@ -48,13 +48,13 @@ export const Route = createRootRoute({
       {
         name: 'description',
         content:
-          'صيدلية المصلي في عدن — مراجعة الوصفات، طلب توصيل الأدوية، دليل طبي، ومساعد معلومات دوائية.',
+          `صيدلية المصلي في عدن — مراجعة الوصفات، طلب توصيل الأدوية، دليل طبي، ومساعد معلومات دوائية. ساعات عمل الصيدلية: ${PHARMACY.hoursLabelAr}.`,
       },
       { property: 'og:title', content: 'صيدلية المصلي — Almosly Pharmacy' },
       {
         property: 'og:description',
         content:
-          'رعاية دوائية موثوقة في عدن مع مساعد ذكاء صناعي، صرف الوصفات، وتوصيل الأدوية.',
+          `رعاية دوائية موثوقة في عدن مع مساعد ذكاء صناعي، صرف الوصفات، وتوصيل الأدوية. ساعات عمل الصيدلية: ${PHARMACY.hoursLabelAr}.`,
       },
       { property: 'og:site_name', content: 'صيدلية المصلي' },
       { property: 'og:locale', content: 'ar_YE' },
@@ -67,7 +67,7 @@ export const Route = createRootRoute({
       { name: 'twitter:image', content: 'https://muslly.com/icon-512.png' },
       { name: 'twitter:image:alt', content: 'شعار صيدلية المصلي في عدن' },
       { name: 'twitter:title', content: 'صيدلية المصلي — Almosly Pharmacy' },
-      { name: 'twitter:description', content: 'رعاية دوائية ذكية في عدن.' },
+      { name: 'twitter:description', content: `رعاية دوائية ذكية في عدن. ساعات عمل الصيدلية: ${PHARMACY.hoursLabelAr}.` },
 
     ],
     links: [
@@ -91,6 +91,8 @@ export const Route = createRootRoute({
               alternateName: [PHARMACY.nameEn, 'AL-MOSALI Pharmacy', 'Al Musali Pharmacy'],
               url: 'https://muslly.com/',
               telephone: PHARMACY.phone,
+              contactPoint: PHARMACY.landlineSchema,
+              openingHoursSpecification: PHARMACY.openingHoursSpecification,
               email: PHARMACY.email,
               address: PHARMACY_ADDRESS_SCHEMA,
               geo: PHARMACY_GEO_SCHEMA,

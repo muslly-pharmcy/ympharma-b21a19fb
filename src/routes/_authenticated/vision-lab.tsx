@@ -5,12 +5,8 @@ import { useServerFn } from '@tanstack/react-start'
 import { Camera, FileText, Loader2, Sparkles, Package, AlertTriangle, CheckCircle2, Link as LinkIcon } from 'lucide-react'
 import { Link } from '@tanstack/react-router'
 import {
-  createVisionUploadUrl,
-  analyzePrescriptionImage,
-  analyzeInvoiceImage,
   uploadProductImageByBarcode,
 } from '@/lib/vision.functions'
-import { supabase } from '@/integrations/supabase/client'
 
 export const Route = createFileRoute('/_authenticated/vision-lab')({
   head: () => ({
@@ -39,7 +35,7 @@ function VisionLab() {
           <div>
             <h1 className="text-2xl font-bold">مختبر الرؤية الذكي</h1>
             <p className="text-sm text-slate-400">
-              تحليل الصور بالذكاء الاصطناعي: روشتات، فواتير، وصور منتجات.
+              مراجعة المستندات وربط صور المنتجات. التحليل الخارجي بالذكاء الاصطناعي غير متاح حاليًا.
             </p>
           </div>
         </header>
@@ -77,176 +73,23 @@ function VisionLab() {
   )
 }
 
-// ─── shared upload helper ─────────────────────────────────────────────────
-
-function useUploader(bucket: 'prescriptions' | 'invoice-uploads') {
-  const createUrl = useServerFn(createVisionUploadUrl)
-  return async (file: File): Promise<string> => {
-    const { path, token } = await createUrl({ data: { bucket, filename: file.name } })
-    const { error } = await supabase.storage.from(bucket).uploadToSignedUrl(path, token, file, {
-      contentType: file.type,
-    })
-    if (error) throw new Error(`فشل الرفع: ${error.message}`)
-    return path
-  }
-}
-
-// ─── S2: PRESCRIPTION PANEL ──────────────────────────────────────────────
-
+// Do not collect sensitive images for a known-unavailable external OCR.
 function PrescriptionPanel() {
-  const upload = useUploader('prescriptions')
-  const analyze = useServerFn(analyzePrescriptionImage)
-  const [file, setFile] = useState<File | null>(null)
-
-  const mut = useMutation({
-    mutationFn: async (f: File) => {
-      const path = await upload(f)
-      return analyze({ data: { storagePath: path } })
-    },
-  })
-
   return (
-    <div className="space-y-4">
-      <p className="text-sm text-slate-400">
-        ارفع صورة الروشتة — سيتم استخراج الأدوية ومطابقتها بالكاتالوج.
-      </p>
-      <div className="flex items-center gap-3">
-        <input
-          type="file"
-          accept="image/*"
-          onChange={(e) => setFile(e.target.files?.[0] ?? null)}
-          className="text-sm text-slate-300"
-        />
-        <button
-          disabled={!file || mut.isPending}
-          onClick={() => file && mut.mutate(file)}
-          className="bg-teal-600 hover:bg-teal-500 text-white px-5 py-2 rounded-xl font-bold flex items-center gap-2 disabled:opacity-50"
-        >
-          {mut.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
-          تحليل
-        </button>
-      </div>
-
-      {mut.error && (
-        <div className="p-3 rounded-lg bg-red-950/50 text-red-300 text-sm flex items-center gap-2">
-          <AlertTriangle className="w-4 h-4" /> {(mut.error as Error).message}
-        </div>
-      )}
-
-      {mut.data && mut.data.ok && (
-        <div className="space-y-3">
-          <div className="p-3 rounded-lg bg-slate-800/60 text-sm">
-            <div>الطبيب: {mut.data.extraction.doctor_name ?? '—'}</div>
-            <div>التاريخ: {mut.data.extraction.prescription_date ?? '—'}</div>
-            <div>
-              الثقة: {Math.round(mut.data.extraction.confidence * 100)}% ({mut.data.model}
-              {mut.data.usedFallback ? ' — fallback' : ''})
-            </div>
-          </div>
-          <div>
-            <h3 className="font-bold mb-2">الأدوية والمطابقات:</h3>
-            <ul className="space-y-2">
-              {mut.data.matches.map((m, i) => (
-                <li key={i} className="rounded-lg border border-slate-800 p-3">
-                  <div className="font-semibold text-teal-300">{m.query}</div>
-                  {m.products.length === 0 ? (
-                    <div className="text-xs text-slate-500 mt-1">لا يوجد تطابق في الكاتالوج</div>
-                  ) : (
-                    <ul className="mt-2 space-y-1 text-sm">
-                      {m.products.map((p) => (
-                        <li key={p.id} className="flex items-center justify-between">
-                          <span>
-                            {p.name_ar}
-                            {p.brand ? ` — ${p.brand}` : ''}
-                          </span>
-                          {p.requires_prescription && (
-                            <span className="text-xs text-amber-400">يستلزم روشتة</span>
-                          )}
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </li>
-              ))}
-            </ul>
-          </div>
-        </div>
-      )}
-
-      {mut.data && !mut.data.ok && (
-        <div className="p-3 rounded-lg bg-amber-950/40 text-amber-200 text-sm">{mut.data.error}</div>
-      )}
+    <div role="status" className="rounded-lg bg-amber-950/40 p-4 text-amber-200 text-sm space-y-3">
+      <p>القراءة الآلية للروشتات غير متاحة حاليًا. لم تُرسل أي صورة أو بيانات إلى مزوّد خارجي.</p>
+      <p>يرجى مراجعة الروشتة مع الصيدلي المخوّل في المسار السريري الآمن.</p>
+      <Link to="/prescriptions" className="text-teal-300 underline">مسار الوصفات الطبية</Link>
     </div>
   )
 }
 
-// ─── S3: INVOICE PANEL ───────────────────────────────────────────────────
-
 function InvoicePanel() {
-  const upload = useUploader('invoice-uploads')
-  const analyze = useServerFn(analyzeInvoiceImage)
-  const [file, setFile] = useState<File | null>(null)
-
-  const mut = useMutation({
-    mutationFn: async (f: File) => {
-      const path = await upload(f)
-      return analyze({ data: { storagePath: path } })
-    },
-  })
-
   return (
-    <div className="space-y-4">
-      <p className="text-sm text-slate-400">
-        صور فاتورة المورد — سيتم استخراج الأصناف وإنشاء وظيفة استيراد للمراجعة في{' '}
-        <Link to="/sbdma-import" className="text-teal-400 underline">
-          صفحة الاستيراد
-        </Link>
-        .
-      </p>
-      <div className="flex items-center gap-3">
-        <input
-          type="file"
-          accept="image/*"
-          onChange={(e) => setFile(e.target.files?.[0] ?? null)}
-          className="text-sm text-slate-300"
-        />
-        <button
-          disabled={!file || mut.isPending}
-          onClick={() => file && mut.mutate(file)}
-          className="bg-teal-600 hover:bg-teal-500 text-white px-5 py-2 rounded-xl font-bold flex items-center gap-2 disabled:opacity-50"
-        >
-          {mut.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Camera className="w-4 h-4" />}
-          تحليل الفاتورة
-        </button>
-      </div>
-
-      {mut.error && (
-        <div className="p-3 rounded-lg bg-red-950/50 text-red-300 text-sm flex items-center gap-2">
-          <AlertTriangle className="w-4 h-4" /> {(mut.error as Error).message}
-        </div>
-      )}
-
-      {mut.data && mut.data.ok && (
-        <div className="space-y-3">
-          <div className="flex items-center gap-2 text-emerald-300">
-            <CheckCircle2 className="w-5 h-5" />
-            تم إنشاء وظيفة الاستيراد
-          </div>
-          <div className="p-3 rounded-lg bg-slate-800/60 text-sm space-y-1">
-            <div>المورد: {mut.data.supplier_name ?? '—'}</div>
-            <div>مطابق: {mut.data.counts.matched}</div>
-            <div>جديد: {mut.data.counts.new}</div>
-            <div>غامض: {mut.data.counts.ambiguous}</div>
-            <div>غير صالح: {mut.data.counts.invalid}</div>
-          </div>
-          <Link
-            to="/sbdma-import"
-            className="inline-block bg-teal-600 hover:bg-teal-500 text-white px-4 py-2 rounded-lg"
-          >
-            مراجعة الوظيفة →
-          </Link>
-        </div>
-      )}
+    <div role="status" className="rounded-lg bg-amber-950/40 p-4 text-amber-200 text-sm space-y-3">
+      <p>التحليل الخارجي للفواتير غير متاح حاليًا؛ لن تُنشأ وظيفة استيراد أو مسودة شراء تلقائيًا.</p>
+      <Link to="/purchasing/scan-invoice" className="block text-teal-300 underline">الرفع الخاص وخيار المراجعة المحلية</Link>
+      <Link to="/sbdma-import" className="block text-teal-300 underline">مراجعة الاستيرادات الموجودة</Link>
     </div>
   )
 }

@@ -101,7 +101,7 @@ jobs:
         run: bunx playwright install --with-deps chromium
 
       - name: Connection and offline browser regression tests
-        run: bash scripts/run-offline-ci.sh env E2E_MOCK_SERVER=1 bunx playwright test e2e/connection-repair.e2e.ts e2e/clinical-safety.e2e.ts --fail-on-flaky-tests
+        run: bash scripts/run-offline-ci.sh env E2E_MOCK_SERVER=1 bunx playwright test e2e/connection-repair.e2e.ts e2e/clinical-safety.e2e.ts e2e/pharmacy-owner-facts.e2e.ts e2e/shop-navigation.e2e.ts --fail-on-flaky-tests
 
       - name: Build independent Cloudflare Worker bundle
         run: WORKERS_CI=1 bun run build

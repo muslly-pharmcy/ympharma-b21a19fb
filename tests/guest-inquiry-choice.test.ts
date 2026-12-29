@@ -47,16 +47,17 @@ describe('two confirmed guest inquiry contacts',()=>{
 })
 
 describe('both contacts depend on current verified cart product identity',()=>{
-  const list=[{productId:'a'},{productId:'b'}]
-  const product=(id:string,requires_prescription:boolean|null,name_ar:string|null='كريم')=>({isSuccess:true,isFetching:false,data:{product:{id,requires_prescription,name_ar}}})
+  const a='11111111-1111-4111-8111-111111111111', b='22222222-2222-4222-8222-222222222222', x='33333333-3333-4333-8333-333333333333'
+  const list=[{productId:a},{productId:b}]
+  const product=(id:string,requires_prescription:boolean|null,name_ar:string|null='كريم')=>({isSuccess:true,isFetching:false,isError:false,fetchStatus:'idle' as const,data:{product:{id,requires_prescription,name_ar,status:'approved',is_public:true}}})
   it('returns only product names, not cart IDs or quantities',()=>{
-    expect(guestCartInquiryNames(list,[product('a',false),product('b',false,'شامبو')])).toEqual(['كريم','شامبو'])
+    expect(guestCartInquiryNames(list,[product(a,false),product(b,false,'شامبو')])).toEqual(['كريم','شامبو'])
   })
   it('fails closed for RX, unknown prescription, wrong ID, pending, missing or empty name',()=>{
-    for(const invalid of [product('b',true),product('b',null),product('x',false),{...product('b',false),isFetching:true},{...product('b',false),fetchStatus:'paused' as const},{...product('b',false),isSuccess:false},{...product('b',false),data:null},product('b',false,'  ')]) {
-      expect(guestCartInquiryNames(list,[product('a',false),invalid])).toBeNull()
+    for(const invalid of [product(b,true),product(b,null),product(x,false),{...product(b,false),isFetching:true},{...product(b,false),fetchStatus:'paused' as const},{...product(b,false),isSuccess:false},{...product(b,false),data:null},product(b,false,'  ')]) {
+      expect(guestCartInquiryNames(list,[product(a,false),invalid])).toBeNull()
     }
-    expect(guestCartInquiryNames(list,[product('a',false)])).toBeNull()
+    expect(guestCartInquiryNames(list,[product(a,false)])).toBeNull()
     expect(guestCartInquiryNames([],[])).toBeNull()
   })
   it('renders both cart anchors only behind the same verification gate',()=>{

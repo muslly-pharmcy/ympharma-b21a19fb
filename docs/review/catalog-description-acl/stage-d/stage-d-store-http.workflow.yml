@@ -1,0 +1,37 @@
+name: Catalog Store view compatibility synthetic HTTP (Stage D)
+on:
+  pull_request:
+    branches: [qa/agent-activation-hold-20261227]
+    types: [opened,synchronize,reopened]
+    paths:
+      - 'docs/review/catalog-description-acl/stage-d/**'
+      - '.github/workflows/catalog-description-acl-stage-d-store-http-review.yml'
+permissions:
+  contents: read
+jobs:
+  isolated-store-http:
+    if: >-
+      github.repository == 'muslly-pharmcy/ympharma-b21a19fb' &&
+      github.event.pull_request.base.repo.full_name == github.repository &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.base.ref == 'qa/agent-activation-hold-20261227' &&
+      github.event.pull_request.head.ref == 'qa/agent-controls-regression-20261227'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - name: Verify fixture content and syntax
+        working-directory: docs/review/catalog-description-acl/stage-d
+        run: |
+          sha256sum -c SHA256SUMS.txt
+          bash -n run-isolated-store-http.sh
+          python3 -m py_compile store-http-proof.py
+      - name: Run disposable store/embedded synthetic HTTP review
+        working-directory: docs/review/catalog-description-acl/stage-d
+        env:
+          CATALOG_STAGE_D_HTTP: isolated-docker
+          CATALOG_STAGE_D_PR_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: bash run-isolated-store-http.sh

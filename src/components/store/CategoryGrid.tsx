@@ -1,3 +1,4 @@
+import { useId } from 'react'
 import { motion } from 'framer-motion'
 import {
   Layers,
@@ -54,18 +55,19 @@ function themeFor(label: string, index: number) {
 }
 
 export function CategoryGrid({ categories, activeCategoryId, onSelect }: CategoryGridProps) {
+  const headingId = useId()
   if (categories.length === 0) return null
 
   return (
-    <section dir="rtl" className="px-4 pb-2 sm:px-6 lg:px-8">
+    <section dir="rtl" aria-labelledby={headingId} className="px-4 pb-2 sm:px-6 lg:px-8">
       <div className="mx-auto max-w-6xl">
         <div className="mb-2 flex items-center gap-2">
           <Layers className="h-4 w-4 text-primary" />
-          <h2 className="text-base font-black text-foreground sm:text-lg">تصفّح الأقسام</h2>
+          <h2 id={headingId} className="text-base font-black text-foreground sm:text-lg">تصفّح الأقسام</h2>
         </div>
 
         {/* single-line horizontal rail — compact pills, no wrapping */}
-        <div className="-mx-1 flex snap-x snap-mandatory flex-nowrap gap-2 overflow-x-auto overscroll-x-contain px-1 pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <div className="-mx-1 flex snap-x snap-mandatory flex-nowrap gap-2 overflow-x-auto overscroll-x-contain px-1 pb-2 [scrollbar-width:thin]">
           <CategoryPill
             Icon={Sparkles}
             glow="from-teal-400/40 via-emerald-400/25 to-cyan-400/30"
@@ -116,7 +118,7 @@ function CategoryPill({
       whileTap={{ scale: 0.95 }}
       transition={{ type: 'spring', stiffness: 380, damping: 22 }}
       aria-pressed={active}
-      className={`relative isolate flex h-10 shrink-0 snap-start items-center gap-2 overflow-hidden whitespace-nowrap rounded-full border px-3 text-xs font-bold shadow-sm backdrop-blur-xl transition ${
+      className={`relative isolate flex h-10 shrink-0 snap-start items-center gap-2 overflow-hidden whitespace-nowrap rounded-full border px-3 text-xs font-bold shadow-sm backdrop-blur-xl transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-foreground ${
         active
           ? 'border-primary/50 bg-primary/10 text-primary'
           : 'border-white/40 bg-white/80 text-foreground dark:border-white/10 dark:bg-slate-900/70'

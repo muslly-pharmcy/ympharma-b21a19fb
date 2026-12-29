@@ -1,3 +1,4 @@
+import { productReviewRequired, PRODUCT_REVIEW_NOTICE, PRODUCT_REVIEW_PRIVACY } from '@/lib/product-review-copy'
 import { useState } from 'react'
 import { Link } from '@tanstack/react-router'
 import { motion } from 'framer-motion'
@@ -49,7 +50,7 @@ function catalogForm(p: StoreProduct): string {
 export function ProductCard({ product, index = 0, featured = false }: ProductCardProps) {
   const [ripple, setRipple] = useState(0)
   const { isAuthenticated, isLoading: authLoading } = useAuth()
-  const reviewOnly = product.requires_prescription !== false
+  const reviewOnly = productReviewRequired(product.requires_prescription)
   const addFn = useServerFn(addToCart)
   const queryClient = useQueryClient()
   const name = product.name_ar ?? product.name_en ?? 'منتج'
@@ -110,7 +111,7 @@ export function ProductCard({ product, index = 0, featured = false }: ProductCar
 
         {reviewOnly ? (
           <div className="mt-auto space-y-2 pt-2">
-            <p className="rounded-lg bg-amber-50 px-2 py-2 text-xs font-semibold text-amber-800 dark:bg-amber-950/40 dark:text-amber-200">يتطلب مراجعة وصفة طبية</p>
+            <p className="rounded-lg bg-amber-50 px-2 py-2 text-xs font-semibold text-amber-800 dark:bg-amber-950/40 dark:text-amber-200">{PRODUCT_REVIEW_NOTICE} {PRODUCT_REVIEW_PRIVACY}</p>
             <ProductInquiryLink productName={name} />
           </div>
         ) : (

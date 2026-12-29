@@ -1,11 +1,10 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useServerFn } from '@tanstack/react-start'
 import { useRef, useState } from 'react'
 import { Image as ImageIcon, Loader2, Search, Sparkles, StopCircle } from 'lucide-react'
 import { toast } from 'sonner'
 import { getImageQueueStats } from '@/lib/excel-import.functions'
-import { generateProductImages } from '@/lib/ai/product-imagery.functions'
 import {
   fetchProductImagesFromGoogle,
   getGoogleImageProgress,
@@ -28,7 +27,6 @@ const MAX_BATCHES = 40
 
 function AdminImageQueue() {
   const qc = useQueryClient()
-  const genFn = useServerFn(generateProductImages)
   const googleFn = useServerFn(fetchProductImagesFromGoogle)
   const progressFn = useServerFn(getGoogleImageProgress)
 
@@ -111,15 +109,6 @@ function AdminImageQueue() {
     }
   }
 
-
-  const gen = useMutation({
-    mutationFn: () => genFn({ data: { limit: 3 } }),
-    onSuccess: (r) => {
-      toast.success(`تم توليد ${r.generated} صورة (تم تخطي ${r.skipped})`)
-      void qc.invalidateQueries({ queryKey: ['admin', 'image-queue'] })
-    },
-    onError: (e: Error) => toast.error(e.message),
-  })
 
   const q = useQuery({
     queryKey: ['admin', 'image-queue'],
@@ -240,13 +229,14 @@ function AdminImageQueue() {
       </section>
 
       <button
-        onClick={() => gen.mutate()}
-        disabled={gen.isPending}
-        className="inline-flex items-center gap-2 rounded-2xl border border-gray-300 px-5 py-3 text-sm font-bold text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+        type="button"
+        disabled
+        className="inline-flex items-center gap-2 rounded-2xl border border-gray-300 px-5 py-3 text-sm font-bold text-gray-700 disabled:opacity-50"
       >
-        {gen.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
-        توليد صور احترافية بالذكاء الاصطناعي (3 منتجات)
+        <Sparkles className="h-4 w-4" />
+        توليد صور الذكاء الاصطناعي متوقف مؤقتًا
       </button>
+      <p className="text-xs text-gray-600">لم تُفعّل عملية التوليد المدفوعة؛ رفع الصور ومراجعتها يدويًا يتمان عبر أدوات الكتالوج المعتادة.</p>
 
 
       {q.isLoading ? (

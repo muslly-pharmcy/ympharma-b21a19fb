@@ -5,7 +5,12 @@
 // secrets, no network, no server-only imports, so raw-fetch call sites and the
 // canonical provider can both use it.
 
+import { BudgetReservationUnconfirmed, ProviderAdmissionRequired, ProviderSettlementReviewRequired } from './runtime/provider-admission-hold'
+
 export type AiErrorClass =
+  | 'provider_admission_required'
+  | 'budget_reservation_unconfirmed'
+  | 'provider_settlement_review_required'
   | 'missing_key'
   | 'unauthorized'
   | 'forbidden'
@@ -20,13 +25,19 @@ export type AiErrorClass =
 /** Arabic-first, user-safe message. Never contains provider internals. */
 export function aiUserMessage(klass: AiErrorClass): string {
   switch (klass) {
+    case 'provider_admission_required':
+      return 'تشغيل الذكاء الخارجي متوقف حتى اعتماد مزوّد الخدمة وحجز الميزانية. لم يُنفّذ الطلب.'
+    case 'budget_reservation_unconfirmed':
+      return 'لم يتأكد حجز الميزانية. توقف الطلب قبل استدعاء المزود؛ يلزم مراجعة الحجز قبل الإعادة.'
+    case 'provider_settlement_review_required':
+      return 'لم تتأكد تسوية استخدام المزود. قد يكون الطلب محسوباً؛ يلزم مراجعة الحجز والتسوية قبل إعادة المحاولة.'
     case 'rate_limited':
       return 'الخدمة مزدحمة حالياً. أعد المحاولة بعد لحظات.'
     case 'missing_key':
     case 'unauthorized':
     case 'forbidden':
     case 'no_credit':
-      return 'خدمة الذكاء غير متاحة مؤقتاً. تم إبلاغ الفريق التقني.'
+      return 'خدمة الذكاء غير متاحة مؤقتاً. راجع الفريق التقني.'
     case 'aborted':
       return 'تم إيقاف الطلب.'
     default:
@@ -49,6 +60,8 @@ export function classifyAiFailure(status: number, detail = ''): AiErrorClass {
 
 /** Map a thrown value (SDK error, fetch failure, abort) to a class. */
 export function classifyThrownAi(err: unknown): AiErrorClass {
+  // Only the actual local typed hold is recognized, never a provider-supplied name or code.
+  if (err instanceof ProviderAdmissionRequired || err instanceof BudgetReservationUnconfirmed || err instanceof ProviderSettlementReviewRequired) return err.code
   if (err instanceof AiError) return err.klass
   const e = err as { name?: string; status?: number; statusCode?: number; message?: string }
   if (e?.name === 'AbortError') return 'aborted'

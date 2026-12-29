@@ -1,3 +1,4 @@
+import { cartHydrationReady, publicCartProductEligible } from './cart-review-policy'
 import { PHARMACY_WHATSAPP_NUMBER, PHARMACY_WHATSAPP_NUMBERS } from './whatsapp/order-message'
 
 // Guest inquiry draft: product names only. Never quantities-as-orders, prices,
@@ -79,8 +80,9 @@ export function guestInquiryUrl(
 type CartProductResult = {
   isSuccess: boolean
   isFetching: boolean
+  isError?: boolean
   fetchStatus?: 'fetching' | 'paused' | 'idle'
-  data?: { product?: { id: string; requires_prescription?: boolean | null; name_ar?: string | null } | null } | null
+  data?: { product?: { id: string; requires_prescription?: boolean | null; name_ar?: string | null; status?: string | null; is_public?: boolean | null } | null } | null
 }
 
 // Both draft links remain unavailable until every cart row is currently
@@ -94,8 +96,7 @@ export function guestCartInquiryNames(
   for (let i = 0; i < lines.length; i++) {
     const state = results[i]
     const product = state?.data?.product
-    if (!state?.isSuccess || state.isFetching || state.fetchStatus === 'paused' ||
-        !product || product.id !== lines[i].productId || product.requires_prescription !== false) return null
+    if (!cartHydrationReady(state) || !product || !publicCartProductEligible(lines[i].productId, product)) return null
     const name = cleanInquiryName(product.name_ar)
     if (!name) return null
     names.push(name)

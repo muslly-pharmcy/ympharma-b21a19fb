@@ -1,9 +1,20 @@
-// Public-facing store reads from the `store_products` view (catalog + stock).
-// Authenticated + org-scoped; uses the authenticated Supabase client so RLS on
-// the underlying catalog_products applies.
+// Legacy authenticated store is an identity-only compatibility boundary.
+// Never infer sellable availability, prices or private suppliers from store_products.
 import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware'
+import { publicCatalogProductSchema } from '@/domain/catalog/schemas'
+import { publicCatalogSearchTerms } from '@/lib/public-catalog-search'
+
+const identitySchema = publicCatalogProductSchema.pick({
+  id:true, name_ar:true, name_en:true, store_code:true, barcode:true, brand:true,
+  pack_unit:true, strength:true, dosage_form:true, image_url:true, requires_prescription:true,
+  status:true, is_public:true,
+})
+type Identity = z.infer<typeof identitySchema>
+const IDENTITY_FIELDS='id,name_ar,name_en,store_code,barcode,brand,pack_unit,strength,dosage_form,image_url,requires_prescription,status,is_public'
+const HOLD='السعر والتوفر والمورد بحاجة إلى تأكيد من الصيدلية'
+const UNAVAILABLE='تعذّر التحقق من بيانات الصنف'
 
 export interface StoreProductRow {
   id: string | null
@@ -13,100 +24,76 @@ export interface StoreProductRow {
   name_ar: string | null
   name_en: string | null
   brand: string | null
-  supplier_name_text: string | null
+  supplier_name_text: null
   pack_unit: string | null
   strength: string | null
   dosage_form: string | null
-  price: number | null
-  stock_balance: number | null
+  price: null
+  stock_balance: null
   image_url: string | null
   requires_prescription: boolean | null
 }
-
-const searchInput = z.object({
-  query: z.string().trim().max(120).optional(),
-  supplier: z.string().trim().max(120).optional(),
-  sort: z
-    .enum(['name_asc', 'name_desc', 'price_asc', 'price_desc', 'stock_desc'])
-    .default('name_asc'),
-  page: z.number().int().min(1).default(1),
-  limit: z.number().int().min(1).max(60).default(20),
+function project(row:Identity):StoreProductRow {
+  return {id:row.id,store_code:row.store_code,barcode:row.barcode,
+    name:row.name_ar,name_ar:row.name_ar,name_en:row.name_en,brand:row.brand,
+    supplier_name_text:null,pack_unit:row.pack_unit,strength:row.strength,dosage_form:row.dosage_form,
+    price:null,stock_balance:null,image_url:row.image_url,requires_prescription:row.requires_prescription}
+}
+async function privateNoStore() {
+  const {setResponseHeader}=await import('@tanstack/react-start/server')
+  setResponseHeader('Cache-Control','private, no-store')
+}
+const searchInput=z.object({
+  query:z.string().trim().max(120).optional(),
+  supplier:z.string().trim().max(120).optional(),
+  sort:z.enum(['name_asc','name_desc','price_asc','price_desc','stock_desc']).default('name_asc'),
+  page:z.number().int().min(1).max(100_000).default(1),
+  limit:z.number().int().min(1).max(60).default(20),
 })
-
-export const searchStoreProducts = createServerFn({ method: 'GET' })
+export const searchStoreProducts=createServerFn({method:'GET'})
   .middleware([requireSupabaseAuth])
-  .validator((raw: unknown) => searchInput.parse(raw ?? {}))
-  .handler(async ({ data, context }) => {
-    const { supabase } = context
-    const from = (data.page - 1) * data.limit
-    const to = from + data.limit - 1
-
-    let q = supabase
-      .from('store_products')
-      .select(
-        'id, store_code, barcode, name, name_ar, name_en, brand, supplier_name_text, pack_unit, strength, dosage_form, price, stock_balance, image_url, requires_prescription',
-        { count: 'exact' },
-      )
-
-    if (data.query) {
-      const term = `%${data.query.replace(/[,()*"']/g, ' ')}%`
-      q = q.or(
-        `name_ar.ilike.${term},name_en.ilike.${term},brand.ilike.${term},store_code.ilike.${term},barcode.ilike.${term}`,
-      )
+  .validator((raw:unknown)=>searchInput.parse(raw??{}))
+  .handler(async ({data})=>{
+    await privateNoStore()
+    if(data.supplier||!['name_asc','name_desc'].includes(data.sort))throw new Error(HOLD)
+    const from=(data.page-1)*data.limit,to=from+data.limit-1
+    const terms=data.query?publicCatalogSearchTerms(data.query):[]
+    if(data.query&&!terms.length)return {items:[],total:0,page:data.page,limit:data.limit,hasMore:false,nextPage:null}
+    const {getPublicSupabase}=await import('./supabase-public.server')
+    const sb=getPublicSupabase()
+    let q=sb.from('catalog_products').select(IDENTITY_FIELDS,{count:'exact'})
+      .eq('is_public',true).eq('status','approved')
+      .order('name_ar',{ascending:data.sort==='name_asc'}).order('id',{ascending:true}).range(from,to)
+    if(terms.length)q=q.or(terms.flatMap(term=>['name_ar','name_en','brand','barcode','store_code'].map(field=>field+'.ilike.%'+term+'%')).join(','))
+    const {data:rows,count,error}=await q
+    if(error||!Array.isArray(rows)||typeof count!=='number'||!Number.isSafeInteger(count)||count<0||
+      rows.length!==Math.min(data.limit,Math.max(0,count-from)))throw new Error(UNAVAILABLE)
+    const items:StoreProductRow[]=[];const seen=new Set<string>()
+    for(const row of rows){
+      const parsed=identitySchema.safeParse(row)
+      if(!parsed.success||seen.has(parsed.data.id))throw new Error(UNAVAILABLE)
+      seen.add(parsed.data.id);items.push(project(parsed.data))
     }
-    if (data.supplier) q = q.ilike('supplier_name_text', `%${data.supplier}%`)
-
-    switch (data.sort) {
-      case 'name_desc': q = q.order('name_ar', { ascending: false }); break
-      case 'price_asc': q = q.order('price', { ascending: true, nullsFirst: false }); break
-      case 'price_desc': q = q.order('price', { ascending: false, nullsFirst: false }); break
-      case 'stock_desc': q = q.order('stock_balance', { ascending: false, nullsFirst: false }); break
-      default: q = q.order('name_ar', { ascending: true })
-    }
-
-    q = q.range(from, to)
-    const { data: rows, count, error } = await q
-    if (error) throw new Error(error.message)
-    const items = (rows ?? []) as unknown as StoreProductRow[]
-    const total = count ?? 0
-    return {
-      items,
-      total,
-      page: data.page,
-      limit: data.limit,
-      hasMore: from + items.length < total,
-      nextPage: from + items.length < total ? data.page + 1 : null,
-    }
+    const more=from+items.length<count
+    return {items,total:count,page:data.page,limit:data.limit,hasMore:more,nextPage:more?data.page+1:null}
   })
-
-export const getStoreProductByCode = createServerFn({ method: 'GET' })
+export const getStoreProductByCode=createServerFn({method:'GET'})
   .middleware([requireSupabaseAuth])
-  .validator((raw: unknown) => z.object({ code: z.string().min(1).max(80) }).parse(raw))
-  .handler(async ({ data, context }): Promise<StoreProductRow | null> => {
-    const { data: row, error } = await context.supabase
-      .from('store_products')
-      .select(
-        'id, store_code, barcode, name, name_ar, name_en, brand, supplier_name_text, pack_unit, strength, dosage_form, price, stock_balance, image_url, requires_prescription',
-      )
-      .eq('store_code', data.code)
-      .maybeSingle()
-    if (error && error.code !== 'PGRST116') throw new Error(error.message)
-    return (row ?? null) as unknown as StoreProductRow | null
+  .validator((raw:unknown)=>z.object({code:z.string().min(1).max(80)}).parse(raw))
+  .handler(async ({data}):Promise<StoreProductRow|null>=>{
+    await privateNoStore()
+    const {getPublicSupabase}=await import('./supabase-public.server')
+    const {data:rows,error}=await getPublicSupabase().from('catalog_products').select(IDENTITY_FIELDS)
+      .eq('is_public',true).eq('status','approved').eq('store_code',data.code).limit(2)
+    if(error||!Array.isArray(rows)||rows.length>1)throw new Error(UNAVAILABLE)
+    if(rows.length===0)return null
+    const parsed=identitySchema.safeParse(rows[0])
+    if(!parsed.success||parsed.data.store_code!==data.code)throw new Error(UNAVAILABLE)
+    return project(parsed.data)
   })
-
-export const getUniqueSuppliers = createServerFn({ method: 'GET' })
+export const getUniqueSuppliers=createServerFn({method:'GET'})
   .middleware([requireSupabaseAuth])
-  .handler(async ({ context }): Promise<string[]> => {
-    const { data, error } = await context.supabase
-      .from('store_products')
-      .select('supplier_name_text')
-      .not('supplier_name_text', 'is', null)
-      .limit(2000)
-    if (error) throw new Error(error.message)
-    const set = new Set<string>()
-    for (const r of (data ?? []) as Array<{ supplier_name_text: string | null }>) {
-      const v = (r.supplier_name_text ?? '').trim()
-      if (v) set.add(v)
-    }
-    return Array.from(set).sort((a, b) => a.localeCompare(b, 'ar'))
+  .handler(async ():Promise<string[]>=>{
+    await privateNoStore()
+    throw new Error(HOLD)
   })

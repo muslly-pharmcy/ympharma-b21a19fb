@@ -33,8 +33,30 @@ interface ProductImageProps {
  * photography (WebP + responsive srcset for weak connections), and a rendered
  * gradient packaging card instead of a broken-image icon when the network fails.
  */
-export function ProductImage({
+export function ProductImage(props: ProductImageProps) {
+  const { product, approvedOnly = false } = props
+  const approved = useMemo(() => approvedProductImage(product), [product])
+  const resolved = useMemo(
+    () => (approvedOnly ? (approved ?? '') : resolveProductImage(product)),
+    [approvedOnly, approved, product],
+  )
+  // A refreshed signed URL is a new image attempt. Keep the fallback for an
+  // unchanged failed source, but never carry a prior attempt's load/error
+  // state (or late image events) into a different source.
+  return (
+    <ProductImageAttempt
+      key={JSON.stringify([approvedOnly, resolved])}
+      {...props}
+      approved={approved}
+      resolved={resolved}
+    />
+  )
+}
+
+function ProductImageAttempt({
   product,
+  approved,
+  resolved,
   alt,
   className = '',
   rounded = 'rounded-3xl',
@@ -42,12 +64,7 @@ export function ProductImage({
   sizes = '(max-width: 640px) 45vw, (max-width: 1024px) 30vw, 240px',
   approvedOnly = false,
   sectionSlug,
-}: ProductImageProps) {
-  const approved = useMemo(() => approvedProductImage(product), [product])
-  const resolved = useMemo(
-    () => (approvedOnly ? (approved ?? '') : resolveProductImage(product)),
-    [approvedOnly, approved, product],
-  )
+}: ProductImageProps & { approved: string | null; resolved: string }) {
   const src = useMemo(() => lowBandwidthSrc(resolved), [resolved])
   const srcSet = useMemo(() => buildSrcSet(resolved), [resolved])
   const bucket = useMemo(() => resolveBucket(product), [product])

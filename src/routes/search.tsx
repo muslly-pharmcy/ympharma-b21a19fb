@@ -46,7 +46,7 @@ function SearchPage() {
   const navigate = useNavigate()
   const query = (initial ?? '').trim()
 
-  const { data, isFetching, isError, refetch } = useQuery({
+  const { data, isFetching, isPending, fetchStatus, isError, refetch } = useQuery({
     queryKey: ['search-products', query, page],
     queryFn: () =>
       listProducts({
@@ -136,8 +136,10 @@ function SearchPage() {
         </h2>
         {query.length < 2 ? (
           <p className="text-sm text-gray-500">اكتب اسم دواء لعرض النتائج.</p>
-        ) : isFetching && !data ? (
-          <p className="text-sm text-gray-500">جاري البحث...</p>
+        ) : !data && (isFetching || isPending) ? (
+          <p role="status" className="text-sm text-gray-500">
+            {fetchStatus === 'paused' ? 'البحث متوقف مؤقتًا. تحقق من الاتصال بالإنترنت.' : 'جاري البحث...'}
+          </p>
         ) : isError || data?.unavailable ? (
           <div role="status" className="rounded-2xl bg-white/70 p-6 text-center text-sm">
             تعذّر البحث الآن. <button type="button" className="text-primary underline" onClick={() => void refetch()}>أعد المحاولة</button>

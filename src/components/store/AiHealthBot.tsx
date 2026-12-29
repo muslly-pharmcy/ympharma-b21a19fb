@@ -1,65 +1,9 @@
-import { useEffect, useRef, useState } from 'react'
 import { motion } from 'framer-motion'
-import { Send, X, Loader2, Stethoscope } from 'lucide-react'
-import { useServerFn } from '@tanstack/react-start'
+import { X, Stethoscope } from 'lucide-react'
 import { PHARMACY } from '@/shared/branding'
-import { logWidgetEvent } from '@/lib/store-requests.functions'
 
-type Msg = { role: 'user' | 'assistant'; content: string }
-
-const GREETING = `أهلاً بك في ${PHARMACY.nameAr} 🌿
-اسألني عن دواعي استعمال دواء، الجرعات العامة، أو التداخلات الدوائية — وسأرشدك بأمان.`
-
-/**
- * Storefront AI health assistant — glassmorphic RTL panel.
- * Clinical-safety prompt is enforced server-side in /api/chat-widget.
- */
+/** Guest-facing held health assistant: no health data input, provider call or telemetry. */
 export function AiHealthBot({ onClose }: { onClose: () => void }) {
-  const [messages, setMessages] = useState<Msg[]>([{ role: 'assistant', content: GREETING }])
-  const [input, setInput] = useState('')
-  const [busy, setBusy] = useState(false)
-  const scrollRef = useRef<HTMLDivElement>(null)
-  const logEvent = useServerFn(logWidgetEvent)
-
-  useEffect(() => {
-    void logEvent({ data: { kind: 'assistant_open' } }).catch(() => {})
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
-
-  useEffect(() => {
-    scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' })
-  }, [messages, busy])
-
-  const send = async () => {
-    const text = input.trim()
-    if (!text || busy) return
-    setInput('')
-    const next: Msg[] = [...messages, { role: 'user', content: text }]
-    setMessages(next)
-    setBusy(true)
-    void logEvent({ data: { kind: 'assistant_message' } }).catch(() => {})
-    try {
-      const res = await fetch('/api/chat-widget', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ messages: next }),
-      })
-      if (!res.ok) throw new Error(await res.text())
-      const data = (await res.json()) as { reply?: string }
-      setMessages([...next, { role: 'assistant', content: data.reply ?? '—' }])
-    } catch {
-      setMessages([
-        ...next,
-        {
-          role: 'assistant',
-          content: `تعذّر الرد الآن. تواصل معنا مباشرة عبر واتساب: ${PHARMACY.phone}`,
-        },
-      ])
-    } finally {
-      setBusy(false)
-    }
-  }
-
   return (
     <motion.div
       dir="rtl"
@@ -73,64 +17,31 @@ export function AiHealthBot({ onClose }: { onClose: () => void }) {
       <header className="flex items-center justify-between gap-2 border-b border-white/30 bg-primary/10 px-4 py-3 backdrop-blur">
         <div className="flex items-center gap-2">
           <span className="flex h-9 w-9 items-center justify-center rounded-2xl bg-primary/15 text-primary">
-            <Stethoscope className="h-5 w-5" />
+            <Stethoscope className="h-5 w-5" aria-hidden="true" />
           </span>
           <div>
             <p className="text-sm font-bold text-foreground">المساعد الصحي الذكي</p>
-            <p className="text-[11px] text-muted-foreground">إرشاد دوائي — لا يغني عن الطبيب</p>
+            <p className="text-[11px] text-muted-foreground">متوقف مؤقتًا</p>
           </div>
         </div>
-        <button onClick={onClose} aria-label="إغلاق" className="rounded-xl p-1.5 text-muted-foreground hover:bg-black/5">
-          <X className="h-4 w-4" />
+        <button type="button" onClick={onClose} aria-label="إغلاق" className="rounded-xl p-1.5 text-muted-foreground hover:bg-black/5">
+          <X className="h-4 w-4" aria-hidden="true" />
         </button>
       </header>
-
-      <div ref={scrollRef} className="flex-1 space-y-3 overflow-y-auto px-3 py-3">
-        {messages.map((m, i) => (
-          <div key={i} className={m.role === 'user' ? 'flex justify-start' : 'flex justify-end'}>
-            <p
-              className={`max-w-[85%] whitespace-pre-wrap rounded-2xl px-3 py-2 text-[13px] leading-6 ${
-                m.role === 'user'
-                  ? 'bg-primary text-primary-foreground'
-                  : 'bg-white/70 text-foreground'
-              }`}
-            >
-              {m.content}
-            </p>
-          </div>
-        ))}
-        {busy && (
-          <div className="flex justify-end">
-            <span className="flex items-center gap-2 rounded-2xl bg-white/70 px-3 py-2 text-xs text-muted-foreground">
-              <Loader2 className="h-3.5 w-3.5 animate-spin" /> جارٍ التفكير…
-            </span>
-          </div>
-        )}
+      <div className="flex-1 space-y-3 overflow-y-auto px-4 py-4" role="status">
+        <p className="rounded-2xl bg-white/70 p-3 text-sm leading-6 text-foreground">
+          أهلًا بك في {PHARMACY.nameAr}. خدمة الرد الآلي متوقفة مؤقتًا.
+          للاستفسار الدوائي تواصل مع فريق الصيدلية مباشرة.
+        </p>
+        <p className="rounded-2xl border border-amber-200 bg-amber-50 p-3 text-sm leading-6 text-amber-950">
+          هذه ليست خدمة طوارئ. في الحالات الطارئة اطلب المساعدة الطبية العاجلة ولا تنتظر رد الصيدلية.
+        </p>
+        <p className="text-sm text-muted-foreground">لا تشارك بياناتك الصحية الخاصة عبر رابط التواصل قبل معرفة كيفية التعامل معها.</p>
+        <a href={PHARMACY.whatsappUrl} target="_blank" rel="noopener noreferrer" className="block rounded-xl bg-primary px-4 py-3 text-center text-sm font-semibold text-white">
+          فتح واتساب الصيدلية
+        </a>
+        <p className="text-center text-xs text-muted-foreground" dir="ltr">{PHARMACY.phone}</p>
       </div>
-
-      <form
-        onSubmit={(e) => {
-          e.preventDefault()
-          void send()
-        }}
-        className="flex items-center gap-2 border-t border-white/30 bg-white/40 p-2 backdrop-blur"
-      >
-        <input
-          value={input}
-          onChange={(e) => setInput(e.target.value)}
-          placeholder="اكتب سؤالك الصحي…"
-          aria-label="سؤالك"
-          className="flex-1 rounded-2xl border border-border/60 bg-background/80 px-3 py-2.5 text-sm outline-none focus:border-primary"
-        />
-        <button
-          type="submit"
-          disabled={busy || !input.trim()}
-          aria-label="إرسال"
-          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-primary text-primary-foreground disabled:opacity-50"
-        >
-          <Send className="h-4 w-4" />
-        </button>
-      </form>
     </motion.div>
   )
 }

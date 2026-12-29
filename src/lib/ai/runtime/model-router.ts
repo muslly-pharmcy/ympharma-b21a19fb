@@ -14,7 +14,7 @@ interface RoutingCandidate {
 }
 
 // Curated allowlist (must match ai-models-chat catalog).
-const CATALOG: RoutingCandidate[] = [
+const CATALOG: readonly RoutingCandidate[] = Object.freeze(([
   { model: 'google/gemini-3-flash-preview',  tier: 'fast',     costPerMTokenCents: 15,  avgLatencyMs: 900,  supportsVision: true  },
   { model: 'google/gemini-3.1-flash-lite',   tier: 'fast',     costPerMTokenCents: 8,   avgLatencyMs: 700,  supportsVision: true  },
   { model: 'google/gemini-3.5-flash',        tier: 'balanced', costPerMTokenCents: 25,  avgLatencyMs: 1400, supportsVision: true  },
@@ -26,15 +26,14 @@ const CATALOG: RoutingCandidate[] = [
   // Vision tier — multimodal perception (prescriptions, lab results, scans).
   { model: 'google/gemini-3.5-flash',        tier: 'vision',   costPerMTokenCents: 25,  avgLatencyMs: 1600, supportsVision: true  },
   { model: 'google/gemini-2.5-pro',          tier: 'vision',   costPerMTokenCents: 120, avgLatencyMs: 3400, supportsVision: true  },
-]
-
+] satisfies RoutingCandidate[]).map((candidate) => Object.freeze(candidate)))
 
 export interface RouteRequest {
   tier: ModelTier
   needsVision?: boolean
   maxLatencyMs?: number
   maxCostPerMTokenCents?: number
-  prefer?: string                     // exact model pin (overrides router)
+  prefer?: string                     // exact pin within all requested constraints
 }
 
 export interface RouteResult {
@@ -44,21 +43,39 @@ export interface RouteResult {
   reason: string
 }
 
-export function routeModel(req: RouteRequest): RouteResult {
-  if (req.prefer) {
-    const pinned = CATALOG.find((c) => c.model === req.prefer)
-    if (pinned) return { model: pinned.model, estimatedLatencyMs: pinned.avgLatencyMs, estimatedCostPerMTokenCents: pinned.costPerMTokenCents, reason: 'pinned' }
-    // Pinned but unknown to router — still allow, with unknown estimates.
-    return { model: req.prefer, estimatedLatencyMs: 0, estimatedCostPerMTokenCents: 0, reason: 'pinned-unknown' }
+export class ModelRoutingError extends Error {
+  constructor() {
+    super('No reviewed model matches the requested routing constraints')
+    this.name = 'ModelRoutingError'
   }
-  const filtered = CATALOG
+}
+
+const validLimit = (value: unknown): boolean => value === undefined ||
+  (typeof value === 'number' && Number.isFinite(value) && value >= 0)
+
+// Catalog costs/latencies are estimates, not an enforceable reservation.
+// Unknown pins and infeasible limits must not silently widen model selection.
+export function routeModel(req: RouteRequest): RouteResult {
+  if (!req || !['fast', 'balanced', 'deep', 'vision'].includes(req.tier) ||
+      (req.needsVision !== undefined && typeof req.needsVision !== 'boolean') ||
+      !validLimit(req.maxLatencyMs) || !validLimit(req.maxCostPerMTokenCents) ||
+      (req.prefer !== undefined && (typeof req.prefer !== 'string' || !req.prefer.trim() || req.prefer !== req.prefer.trim())))
+    throw new ModelRoutingError()
+  const eligible = CATALOG
     .filter((c) => c.tier === req.tier)
-    .filter((c) => (req.needsVision ? c.supportsVision : true))
-    .filter((c) => (req.maxLatencyMs ? c.avgLatencyMs <= req.maxLatencyMs : true))
-    .filter((c) => (req.maxCostPerMTokenCents ? c.costPerMTokenCents <= req.maxCostPerMTokenCents : true))
-  const pick = filtered.sort((a, b) => a.costPerMTokenCents - b.costPerMTokenCents)[0]
-    ?? CATALOG.find((c) => c.tier === req.tier)!
-  return { model: pick.model, estimatedLatencyMs: pick.avgLatencyMs, estimatedCostPerMTokenCents: pick.costPerMTokenCents, reason: 'policy' }
+    .filter((c) => !(req.needsVision || req.tier === 'vision') || c.supportsVision)
+    .filter((c) => req.maxLatencyMs === undefined || c.avgLatencyMs <= req.maxLatencyMs)
+    .filter((c) => req.maxCostPerMTokenCents === undefined || c.costPerMTokenCents <= req.maxCostPerMTokenCents)
+    .filter((c) => req.prefer === undefined || c.model === req.prefer)
+  const pick = eligible.sort((a, b) =>
+    a.costPerMTokenCents - b.costPerMTokenCents || a.avgLatencyMs - b.avgLatencyMs || a.model.localeCompare(b.model))[0]
+  if (!pick) throw new ModelRoutingError()
+  return {
+    model: pick.model,
+    estimatedLatencyMs: pick.avgLatencyMs,
+    estimatedCostPerMTokenCents: pick.costPerMTokenCents,
+    reason: req.prefer ? 'pinned' : 'policy',
+  }
 }
 
 export const MODEL_CATALOG = CATALOG

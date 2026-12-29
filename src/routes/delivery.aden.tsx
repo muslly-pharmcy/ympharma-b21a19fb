@@ -63,6 +63,8 @@ export const Route = createFileRoute('/delivery/aden')({
           alternateName: [PHARMACY.nameEn, 'AL-MOSALI Pharmacy', 'Al Musali Pharmacy'],
           url: 'https://muslly.com/',
           telephone: PHARMACY.phone,
+          contactPoint: PHARMACY.landlineSchema,
+          openingHoursSpecification: PHARMACY.openingHoursSpecification,
           email: PHARMACY.email,
           address: PHARMACY_ADDRESS_SCHEMA,
           geo: PHARMACY_GEO_SCHEMA,
@@ -201,11 +203,19 @@ function AdenDeliveryPage() {
               </a>
             </li>
             <li className="flex items-center gap-2">
-              <MessageCircle className="h-4 w-4 text-green-600" aria-hidden />
-              <a href={PHARMACY.whatsappUrl} target="_blank" rel="noreferrer">
-                واتساب
+              <Phone className="h-4 w-4 text-primary" aria-hidden />
+              <a href={PHARMACY.landline.telUri} className="inline-flex flex-wrap gap-2">
+                <span>الهاتف الأرضي</span><span dir="ltr">{PHARMACY.landline.display}</span>
               </a>
             </li>
+            {PHARMACY.whatsappContacts.map((contact, index) => (
+              <li key={contact.number} className="flex items-center gap-2">
+                <MessageCircle className="h-4 w-4 text-green-600" aria-hidden />
+                <a href={contact.url} target="_blank" rel="noreferrer" className="inline-flex flex-wrap gap-2">
+                  <span>واتساب — {index === 0 ? 'الرقم الأول' : 'الرقم الثاني'}</span><span dir="ltr">{contact.display}</span>
+                </a>
+              </li>
+            ))}
             <li className="flex items-start gap-2">
               <MapPin className="mt-0.5 h-4 w-4 text-primary" aria-hidden />
               <a href={PHARMACY.mapsUrl} target="_blank" rel="noreferrer">

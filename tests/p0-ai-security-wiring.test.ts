@@ -23,13 +23,34 @@ describe('P0 AI security wiring', () => {
     expect(history).toContain(".eq('actor_user_id', actor.userId)")
   })
 
-  it('checks clinical evidence before tools and model generation', () => {
-    const gate = kernel.indexOf("policyKey: 'clinical_evidence_required'")
-    expect(gate).toBeGreaterThanOrEqual(0)
-    expect(kernel).toContain("grounding.confidence !== 'verified'")
-    expect(kernel).toContain('warning.source.trim().length > 0')
-    expect(gate).toBeLessThan(kernel.indexOf('await runToolWithPolicy'))
-    expect(gate).toBeLessThan(kernel.indexOf('await runVolition'))
-    expect(gate).toBeLessThan(kernel.indexOf('await generateText'))
+  it('holds unbound clinical intent and medical profiles before any tool or model execution', () => {
+    expect(kernel).toContain("agentSkill(agent.key)?.id === 'verified-medication-reference'")
+    const clinicalHold = kernel.indexOf('if (intent.clinicalRisk || medicalProfile)')
+    const toolStart = kernel.indexOf('prepareRequestedKernelTools(actor, caps, agent, req.toolInputs, getTool)')
+    expect(clinicalHold).toBeGreaterThanOrEqual(0)
+    expect(toolStart).toBeGreaterThan(clinicalHold)
+    const body = kernel.slice(clinicalHold, toolStart)
+    expect(body).toContain("auditDenial(actor, agent.key, 'clinical_evidence_required')")
+    expect(body).toContain('throw new Error(')
+    expect(kernel).not.toMatch(/(?:groundClinically|loadClientRecord|recallMemory|rememberForClient|runToolWithPolicy|runVolition|generateText)\s*\(/)
+  })
+
+  it('holds every supplied patient identifier before loading an agent or provider', () => {
+    const hold = kernel.indexOf('if (req.clientId !== undefined && req.clientId !== null)')
+    const load = kernel.indexOf('await loadAgent(req.agentKey)', hold)
+    expect(hold).toBeGreaterThanOrEqual(0)
+    expect(load).toBeGreaterThan(hold)
+    const body = kernel.slice(hold, load)
+    expect(body).toContain("auditDenial(actor, null, 'patient_external_generation_blocked')")
+    expect(body).toContain('throw new Error(')
+    expect(body).not.toContain('req.input')
+    expect(body).not.toContain('await generateText')
+  })
+
+  it('does not use legacy estimated billing, raw run storage or credential activation', () => {
+    expect(kernel).toContain("auditDenial(actor, agent.key, 'provider_admission_required')")
+    expect(kernel).toContain('throw new ProviderAdmissionRequired()')
+    expect(kernel).not.toMatch(/checkBudgets|settleBudgets|estimatedCostPerMTokenCents|LOVABLE_API_KEY|from\('air_runs'\)/)
+    expect(kernel).not.toContain('denied_reason: msg')
   })
 })

@@ -17,7 +17,7 @@ import {
 
 const A = '11111111-1111-4111-8111-111111111111'
 const B = '22222222-2222-4222-8222-222222222222'
-const otc = (product_id: string, quantity: number) => ({ product_id, quantity, product: { name_ar: 'صنف', requires_prescription: false } })
+const otc = (product_id: string, quantity: number) => ({ product_id, quantity, product: { id: product_id, name_ar: 'صنف', requires_prescription: false, status: 'approved', is_public: true } })
 const quotePayload = (extra: Record<string, unknown> = {}) => ({
   type: 'merchandise_quote', subtotal: '1500.0000', currency: 'YER', stock_reserved: false,
   items: [{ product_id: A, quantity: 2, unit: 'علبة', available: true, unit_price: '750.0000', on_hand: 41 }],

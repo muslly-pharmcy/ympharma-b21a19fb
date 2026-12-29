@@ -21,12 +21,14 @@ describe('inquiry-only checkout', () => {
     expect(source).not.toMatch(/sbdma_official_price|placeOrder|openWhatsAppOrder|paymentMethodCode|customerName/)
   })
   it('rejects whole carts with missing or restricted products and does not truncate the list', () => {
-    const allowed = { product: { name_ar: 'صنف أ', requires_prescription: false } }
+    const A = '11111111-1111-4111-8111-111111111111'
+    const B = '22222222-2222-4222-8222-222222222222'
+    const allowed = { product_id: A, product: { id: A, name_ar: 'صنف أ', requires_prescription: false, status: 'approved', is_public: true } }
     expect(buildCheckoutInquiryNames([allowed, allowed], 1)).toEqual(['صنف أ'])
     expect(buildCheckoutInquiryNames([allowed, { product: null }], 20)).toBeNull()
     expect(buildCheckoutInquiryNames([allowed, { product: { name_ar: 'صنف ب', requires_prescription: true } }], 20)).toBeNull()
     expect(buildCheckoutInquiryNames([allowed, { product: { name_ar: 'صنف ب' } }], 20)).toBeNull()
-    expect(buildCheckoutInquiryNames([allowed, { product: { name_ar: 'صنف ب', requires_prescription: false } }], 1)).toBeNull()
+    expect(buildCheckoutInquiryNames([allowed, { product_id: B, product: { id: B, name_ar: 'صنف ب', requires_prescription: false, status: 'approved', is_public: true } }], 1)).toBeNull()
     expect(buildCheckoutInquiryNames([], 20)).toBeNull()
   })
   it('shows inquiry instead of numerical prices on the account cart', () => {

@@ -2,6 +2,8 @@
 // existing `storefront-checkout` backend function decides price, stock and
 // organization. Nothing here carries a price to the screen.
 
+import { publicCartProductEligible } from '../cart-review-policy'
+
 export const HOLD_FUNCTION = 'storefront-checkout'
 export const HOLD_MAX_QUANTITY = 99
 
@@ -14,7 +16,7 @@ export type HoldItem = { product_id: string; quantity: number }
 type HoldCartRow = {
   product_id?: string | null
   quantity?: number | null
-  product?: { name_ar?: string | null; requires_prescription?: boolean | null } | null
+  product?: { id?: string | null; status?: string | null; is_public?: boolean | null; name_ar?: string | null; requires_prescription?: boolean | null } | null
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -30,7 +32,7 @@ export function buildHoldItems(rows: readonly HoldCartRow[]): HoldItem[] | null 
     const id = row.product_id
     const quantity = row.quantity
     if (typeof id !== 'string' || !UUID.test(id) || seen.has(id)) return null
-    if (row.product?.requires_prescription !== false) return null
+    if (!publicCartProductEligible(id, row.product)) return null
     if (typeof quantity !== 'number' || !Number.isInteger(quantity) || quantity < 1 || quantity > HOLD_MAX_QUANTITY) return null
     seen.add(id)
     items.push({ product_id: id, quantity })
@@ -79,7 +81,9 @@ export function parseHoldQuote(payload: unknown, items: readonly HoldItem[]): Ho
 }
 
 export function quoteCanBeHeld(quote: HoldQuote): boolean {
-  return quote.lines.every((line) => line.available !== false)
+  // Unknown is not a confirmed quantity. Reserve only a nonempty quote
+  // with an explicit affirmative availability response for every line.
+  return quote.lines.length > 0 && quote.lines.every((line) => line.available === true)
 }
 
 export function buildReserveBody(items: readonly HoldItem[], quote: HoldQuote, requestId: string) {

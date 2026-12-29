@@ -1,6 +1,6 @@
 // Public assets only. Never cache account HTML, API responses or patient data.
-// Bump this version when changing the offline page or caching policy.
-const OFFLINE_CACHE = 'muslly-offline-v4-ybhrmcdlgyccywpmiucz'
+// Bump the offline cache when changing the offline page.
+const OFFLINE_CACHE = 'muslly-offline-v5-ybhrmcdlgyccywpmiucz'
 const ASSET_CACHE = 'muslly-assets-v4-ybhrmcdlgyccywpmiucz'
 const OFFLINE_URL = '/offline.html'
 

@@ -1,5 +1,10 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+const deniedFetch = vi.hoisted(() => {
+  const deny = vi.fn(async () => { throw Error('SYNTHETIC_NETWORK_DENIED') })
+  vi.stubGlobal('fetch', deny)
+  return deny
+})
 const mocks = vi.hoisted(() => ({
   actor: { userId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', organizationId: 'org-a' },
   canWrite: true,
@@ -48,6 +53,7 @@ vi.mock('@/integrations/supabase/client.server', () => ({
     get storage() { mocks.storageAccess(); return { from: mocks.storageFrom } },
   },
 }))
+vi.mock('@/lib/backend/admin.server', () => ({ supabaseAdmin: { get storage() { mocks.storageAccess(); return { from: mocks.storageFrom } } } }))
 vi.mock('@/lib/ai/vision.server', () => ({ callVision: mocks.callVision }))
 
 // TanStack exposes these provider handlers only through its compiler query.
@@ -82,6 +88,7 @@ function imageForm() {
 
 beforeEach(() => {
   vi.resetAllMocks()
+  vi.stubGlobal('fetch', deniedFetch)
   isAdmin = true
   mocks.canWrite = true
   products = [{ id: '11111111-1111-4111-8111-111111111111', name_ar: 'منتج اصطناعي' }]
@@ -112,6 +119,9 @@ beforeEach(() => {
   mocks.storageFrom.mockReturnValue({ createSignedUrl: mocks.signRead })
   mocks.callVision.mockResolvedValue({ data: null, rawText: 'synthetic no extraction' })
 })
+
+afterEach(() => expect(deniedFetch).not.toHaveBeenCalled())
+afterAll(() => vi.unstubAllGlobals())
 
 function expectNoStorageOrAi() {
   expect(mocks.storageAccess).not.toHaveBeenCalled()
@@ -197,12 +207,11 @@ describe('existing media link compatibility', () => {
 })
 
 describe('private OCR object caller scope', () => {
-  it('allows the caller own canonical prescription image to reach signing and OCR', async () => {
+  it('checks caller own canonical prescription path then returns held without storage or external OCR', async () => {
     const path = `${mocks.actor.userId}/prescription.png`
-    await expect(invoke(analyzePrescriptionImage, { storagePath: path })).resolves.toMatchObject({ ok: false })
-    expect(mocks.storageFrom).toHaveBeenCalledWith('prescriptions')
-    expect(mocks.signRead).toHaveBeenCalledWith(path, 5 * 60)
-    expect(mocks.callVision).toHaveBeenCalledTimes(1)
+    await expect(invoke(analyzePrescriptionImage, { storagePath: path })).resolves.toMatchObject({ ok: false, code: 'provider_admission_required', error: expect.any(String) })
+    expectNoStorageOrAi()
+    expect(mocks.signRead).not.toHaveBeenCalled()
   })
 
   it.each([

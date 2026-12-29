@@ -26,3 +26,19 @@ it('rejects wrong scope or actual usage on settlement',async()=>{
   await expect(createBudgetReservationClient(vi.fn().mockResolvedValue(ok(bad))).finish(hold,{known:true,tokens:30,costCents:2})).rejects.toThrow()
  }
 })
+
+it('rejects getter-backed requests and zero identities before RPC',async()=>{
+ let reads=0
+ const bad={...hold,get tokens(){reads++;return 100}}
+ const rpc=vi.fn()
+ const c=createBudgetReservationClient(rpc)
+ for(const h of [bad,{...hold,id:'00000000-0000-0000-0000-000000000000'}]) await expect(c.reserve(h)).rejects.toThrow('not confirmed')
+ expect(reads).toBe(0);expect(rpc).not.toHaveBeenCalled()
+})
+it('rejects malformed injected finish usage without accessing getters or mutating DB',async()=>{
+ let reads=0
+ const rpc=vi.fn(),c=createBudgetReservationClient(rpc)
+ const usage={known:true as const,get tokens(){reads++;return 30},costCents:2}
+ await expect(c.finish(hold,usage)).rejects.toThrow()
+ expect(reads).toBe(0);expect(rpc).not.toHaveBeenCalled()
+})

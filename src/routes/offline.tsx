@@ -1,6 +1,8 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { WifiOff, Home, RefreshCw } from 'lucide-react'
 import almoslyLogo from '@/assets/almosly-logo-optimized.webp'
+import { useOnlineStatus } from '@/shared/hooks/useOnlineStatus'
+import { PHARMACY_LANDLINE } from '@/shared/pharmacy-contact'
 
 export const Route = createFileRoute('/offline')({
   head: () => ({
@@ -13,6 +15,8 @@ export const Route = createFileRoute('/offline')({
 })
 
 function OfflinePage() {
+  const { online, mounted } = useOnlineStatus()
+  const connected = mounted && online
   return (
     <div
       dir="rtl"
@@ -28,19 +32,20 @@ function OfflinePage() {
             alt="صيدلية المصلي"
             className="h-24 w-24 object-contain md:h-28 md:w-28"
           />
-          <div className="inline-flex items-center gap-2 rounded-full bg-amber-100 px-4 py-1.5 text-sm font-medium text-amber-800">
-            <WifiOff className="h-4 w-4" />
-            لا يوجد اتصال بالإنترنت
+          <div role="status" className="inline-flex items-center gap-2 rounded-full bg-amber-100 px-4 py-1.5 text-sm font-medium text-amber-800">
+            <WifiOff className="h-4 w-4" aria-hidden="true" />
+            {!mounted ? 'جارٍ التحقق من الاتصال' : connected ? 'المتصفح يشير إلى توفر اتصال' : 'لا يوجد اتصال بالإنترنت'}
           </div>
         </div>
 
         <div className="space-y-2">
           <h1 className="text-2xl font-bold text-gray-900 md:text-3xl">
-            أنت الآن دون اتصال
+            {!mounted ? 'تعذّر فتح الموقع' : connected ? 'جرّب العودة إلى الموقع' : 'أنت الآن دون اتصال'}
           </h1>
           <p className="text-sm text-gray-600 md:text-base">
-            تصفح المتجر والاستفسار عبر واتساب والطلبات تحتاج اتصالًا بالإنترنت.
-            أعد المحاولة عند عودة الاتصال.
+            {connected
+              ? 'أعد المحاولة للتحقق من إمكانية فتح الموقع. توفر اتصال المتصفح لا يضمن أن الخدمة متاحة.'
+              : 'تصفح المتجر والاستفسار عبر واتساب والطلبات تحتاج اتصالًا بالإنترنت. أعد المحاولة عند عودة الاتصال.'}
           </p>
         </div>
 
@@ -53,16 +58,24 @@ function OfflinePage() {
           />
         </div>
 
-        <button
-          type="button"
-          onClick={() => {
-            if (typeof window !== 'undefined') window.location.reload()
-          }}
+        <Link
+          to="/"
           className="inline-flex items-center gap-2 rounded-xl bg-primary px-6 py-2.5 text-sm font-semibold text-white shadow-md shadow-primary/20 transition hover:bg-primary/90"
         >
-          <RefreshCw className="h-4 w-4" />
+          <RefreshCw className="h-4 w-4" aria-hidden="true" />
           إعادة المحاولة
-        </button>
+        </Link>
+
+        <p className="text-sm text-gray-700">
+          إذا توفر اتصال هاتفي، يمكنك الاستفسار من الصيدلية عبر{' '}
+          <a
+            href={PHARMACY_LANDLINE.telUri}
+            className="inline-flex min-h-11 items-center gap-1 rounded-lg px-2 font-semibold text-primary underline focus-visible:outline-2 focus-visible:outline-primary"
+          >
+            الهاتف الأرضي <bdi dir="ltr">{PHARMACY_LANDLINE.display}</bdi>
+          </a>
+          {' '}دون إرسال بيانات أو طلب تلقائيًا.
+        </p>
 
         <p className="text-xs text-gray-500">
           لا تتيح هذه الصفحة الوصول إلى الحساب أو الطلبات دون اتصال. المخطط الجديد مؤقت داخل الصفحة ولا يحفظ أسماء الأدوية أو تعليماتها على الجهاز. قد تبقى بيانات المخطط القديم في المتصفح حتى تحذفها من صفحة المخطط أو إعدادات المتصفح؛ لا تستخدم أجهزة مشتركة للمعلومات الصحية.

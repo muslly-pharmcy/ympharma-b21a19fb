@@ -7,6 +7,7 @@ import { useServerFn } from '@tanstack/react-start'
 import { ShoppingCart, Trash2, Plus, Minus, Lock } from 'lucide-react'
 import { listCart, removeFromCart, setCartQuantity } from '@/lib/cart.functions'
 import { CartSafetyPanel } from '@/components/store/CartSafetyPanel'
+import { publicCartProductEligible, cartHydrationReady } from '@/lib/cart-review-policy'
 import { buildCheckoutInquiryNames } from '@/lib/checkout-policy'
 import { MAX_INQUIRY_NAMES } from '@/lib/guest-inquiry'
 import { buildHoldItems } from '@/lib/store/pharmacy-hold'
@@ -55,6 +56,9 @@ function AccountCart({ userId }: { userId: string }) {
     data: items = [],
     isLoading,
     isError,
+    isSuccess,
+    isFetching,
+    fetchStatus,
     refetch,
     isRefetching,
   } = useQuery({
@@ -62,7 +66,7 @@ function AccountCart({ userId }: { userId: string }) {
     queryFn: () => listCart(),
     // Keep data in memory long enough to survive brief offline periods.
     gcTime: 30 * 60_000,
-    staleTime: 60_000,
+    staleTime: 0,
   })
   const qc = useQueryClient()
   const removeFn = useServerFn(removeFromCart)
@@ -86,12 +90,13 @@ function AccountCart({ userId }: { userId: string }) {
   const setQty = useMutation({
     mutationFn: (v: { itemId: string; quantity: number }) =>
       setQtyFn({ data: v }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['cart'] }),
+    onSettled: () => qc.invalidateQueries({ queryKey: ['cart'] }),
   })
 
-  const hasRestricted = items.some((it) => it.product?.requires_prescription)
-  const canInquire = buildCheckoutInquiryNames(items, MAX_INQUIRY_NAMES) !== null
-  const canHold = buildHoldItems(items) !== null
+  const ready = !remove.isPending && !setQty.isPending && cartHydrationReady({ isSuccess, isFetching, isError, fetchStatus })
+  const hasRestricted = items.some((it) => !publicCartProductEligible(it.product_id, it.product))
+  const canInquire = ready && buildCheckoutInquiryNames(items, MAX_INQUIRY_NAMES) !== null
+  const canHold = ready && buildHoldItems(items) !== null
 
   return (
     <div
@@ -103,7 +108,7 @@ function AccountCart({ userId }: { userId: string }) {
         <h1 className="min-w-0 truncate text-xl font-bold text-gray-900 sm:text-2xl">
           سلة التسوق
         </h1>
-        <span className="text-sm text-gray-500">({items.length} صنف)</span>
+        {ready && <span className="text-sm text-gray-500">({items.length} صنف)</span>}
         <Link
           to="/orders"
           className="mr-auto text-sm text-primary hover:underline"
@@ -118,7 +123,11 @@ function AccountCart({ userId }: { userId: string }) {
           isRetrying={isRefetching}
           description="تعذّر تحميل سلة التسوق. تحقّق من الاتصال ثم أعد المحاولة."
         />
-      ) : isLoading ? (
+      ) : fetchStatus === 'paused' && items.length === 0 ? (
+        <p role="status" aria-label="حالة تحميل السلة" className="rounded-xl border border-border bg-card p-4 text-sm text-muted-foreground">
+          ننتظر استعادة الاتصال لتحميل السلة.
+        </p>
+      ) : isLoading || (items.length === 0 && !ready) ? (
         <ListSkeleton rows={3} />
       ) : items.length === 0 ? (
         <EmptyState
@@ -144,7 +153,7 @@ function AccountCart({ userId }: { userId: string }) {
           </div>
           <ul className="space-y-3">
             {items.map((it) => {
-              const restricted = it.product?.requires_prescription
+              const restricted = !publicCartProductEligible(it.product_id, it.product)
               return (
                 <li
                   key={it.id}
@@ -154,18 +163,18 @@ function AccountCart({ userId }: { userId: string }) {
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
                       <p className="min-w-0 truncate text-sm font-semibold text-gray-900 sm:text-base">
-                        {it.product?.name_ar ?? '—'}
+                        {ready && !restricted ? it.product?.name_ar : 'صنف يحتاج مراجعة'}
                       </p>
                       {restricted && (
                         <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] text-amber-700">
-                          <Lock className="h-3 w-3" /> وصفة
+                          <Lock className="h-3 w-3" /> يحتاج مراجعة
                         </span>
                       )}
                     </div>
                     <p className="mt-0.5 truncate text-xs text-gray-500">
-                      {[it.product?.brand, it.product?.strength]
+                      {ready && !restricted ? ([it.product?.brand, it.product?.strength]
                         .filter(Boolean)
-                        .join(' · ') || '—'}
+                        .join(' · ') || '—') : '—'}
                     </p>
                     <p className="mt-1 text-xs text-gray-600">
                       السعر والتوفر بالاستفسار
@@ -187,7 +196,7 @@ function AccountCart({ userId }: { userId: string }) {
                     <div className="flex items-center gap-1 rounded-xl border border-gray-200 p-0.5">
                       <button
                         aria-label="تقليل"
-                        disabled={setQty.isPending || it.quantity <= 1}
+                        disabled={!ready || restricted || setQty.isPending || it.quantity <= 1}
                         onClick={() =>
                           setQty.mutate({
                             itemId: it.id,
@@ -203,7 +212,7 @@ function AccountCart({ userId }: { userId: string }) {
                       </span>
                       <button
                         aria-label="زيادة"
-                        disabled={setQty.isPending || it.quantity >= 99}
+                        disabled={!ready || restricted || setQty.isPending || it.quantity >= 99}
                         onClick={() =>
                           setQty.mutate({
                             itemId: it.id,
@@ -223,7 +232,7 @@ function AccountCart({ userId }: { userId: string }) {
 
           {hasRestricted && (
             <p className="mt-4 rounded-xl bg-amber-50 p-3 text-sm text-amber-800">
-              لديك أصناف تتطلب وصفة طبية. راجع الصيدلي بخصوصها، وأزلها للمتابعة من السلة.
+              لديك أصناف تحتاج مراجعة الصيدلي لتأكيد متطلبات الطلب. أزلها للمتابعة. لا ترسل وصفات أو بيانات صحية عبر رابط الاستفسار.
             </p>
           )}
 
