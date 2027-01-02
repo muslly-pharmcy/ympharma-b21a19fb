@@ -62,7 +62,7 @@ export function GlassHero({ search }: { search: ReactNode }) {
                   to="/ai-chat"
                   className="musally-action"
                 >
-                  دليل الأدوية
+                  البحث عن دواء
                 </Link>
               </motion.div>
             </div>

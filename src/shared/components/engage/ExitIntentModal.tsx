@@ -8,7 +8,7 @@ const KEY = 'engage:exit-intent'
 /**
  * Glass modal shown once per session when the pointer leaves through the top
  * of the viewport (desktop) or on a fast upward flick (touch), offering the
- * clinical tools hub and the AI pharmacist instead of a silent bounce.
+ * clinical tools hub and the medicine search instead of a silent bounce.
  */
 export function ExitIntentModal() {
   const [open, setOpen] = useState(false)
@@ -106,8 +106,7 @@ export function ExitIntentModal() {
             </span>
             <h2 className="text-lg font-black text-gray-900">قبل أن تغادر…</h2>
             <p className="mx-auto mt-2 max-w-sm text-sm leading-7 text-gray-600">
-              جرّب أدواتنا الطبية المجانية: حاسبة جرعات الأطفال، فاحص التداخلات الدوائية، ومرشد
-              الأعراض — أو اسأل الصيدلي الذكي مباشرة.
+              اطّلع على الأدوات الطبية الاستشارية أو ابحث عن بطاقة الدواء، ثم تواصل مع الصيدلية للتأكد من المعلومات.
             </p>
             <div className="mt-5 flex flex-wrap justify-center gap-2">
               <Link
@@ -123,7 +122,7 @@ export function ExitIntentModal() {
                 className="press-scale inline-flex items-center gap-1.5 rounded-xl border border-primary/25 bg-white/70 px-4 py-2.5 text-xs font-bold text-primary"
               >
                 <MessageCircle className="h-3.5 w-3.5" aria-hidden />
-                اسأل الصيدلي الذكي
+                البحث عن دواء
               </Link>
             </div>
           </motion.div>

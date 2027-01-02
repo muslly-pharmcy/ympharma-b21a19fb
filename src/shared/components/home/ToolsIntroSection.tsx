@@ -13,8 +13,8 @@ const tools = [
   {
     to: '/ai-chat',
     icon: MessageCircle,
-    title: 'استشارة ذكية 24/7',
-    desc: 'اسأل مساعدنا الذكي عن أي سؤال صحي أو دوائي.',
+    title: 'البحث عن دواء',
+    desc: 'ابحث عن بطاقة الصنف أو تواصل مع الصيدلية مباشرة.',
     color: 'from-emerald-500 to-teal-500',
   },
   {

@@ -72,10 +72,10 @@ function AboutPage() {
         <div className="p-6 rounded-2xl bg-gold/5 border border-gold/10">
           <h3 className="font-bold text-gray-900 mb-3 flex items-center gap-2"><Sparkles className="w-5 h-5 text-gold" />رعاية ذكية</h3>
           <p className="text-gray-700 leading-relaxed mb-4">
-            استخدم المساعد للحصول على معلومات دوائية عامة، أو تصفّح الدليل الطبي للعثور على مقدم رعاية مناسب.
+            ابحث عن بطاقة الدواء، أو تواصل مع الصيدلية للاستفسار عن المعلومات الدوائية.
           </p>
           <div className="flex flex-wrap gap-3">
-            <Link to="/ai-chat" className="px-4 py-2 rounded-xl bg-primary text-white text-sm">المحادثة الذكية</Link>
+            <Link to="/ai-chat" className="px-4 py-2 rounded-xl bg-primary text-white text-sm">البحث عن دواء</Link>
             <Link to="/contact" className="px-4 py-2 rounded-xl border border-primary/30 text-primary text-sm">تواصل معنا</Link>
           </div>
         </div>

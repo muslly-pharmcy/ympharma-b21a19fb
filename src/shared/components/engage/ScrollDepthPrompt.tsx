@@ -58,7 +58,7 @@ export function ScrollDepthPrompt({
           </button>
           <p className="mb-1 pl-6 text-sm font-bold text-gray-900">{title}</p>
           <p className="mb-3 text-xs text-gray-600">
-            جرّب أدواتنا الطبية التفاعلية أو تصفّح البدائل المتوفرة بنفس المادة الفعالة.
+            اطّلع على الأدوات الطبية الاستشارية أو ابحث عن بطاقة الصنف. الصيدلي يؤكد البدائل والتوفر.
           </p>
           <div className="flex flex-wrap gap-2">
             <Link
@@ -77,7 +77,7 @@ export function ScrollDepthPrompt({
                 className="press-scale inline-flex items-center gap-1.5 rounded-xl border border-primary/25 bg-white/70 px-3 py-2 text-xs font-semibold text-primary"
               >
                 <Sparkles className="h-3.5 w-3.5" aria-hidden />
-                بدائل متوفرة
+                نتائج بحث مشابهة
               </Link>
             ) : (
               <Link
@@ -86,7 +86,7 @@ export function ScrollDepthPrompt({
                 className="press-scale inline-flex items-center gap-1.5 rounded-xl border border-primary/25 bg-white/70 px-3 py-2 text-xs font-semibold text-primary"
               >
                 <Sparkles className="h-3.5 w-3.5" aria-hidden />
-                استشارة ذكية
+                البحث عن دواء
               </Link>
             )}
           </div>

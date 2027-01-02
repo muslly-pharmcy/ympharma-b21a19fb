@@ -9,7 +9,7 @@ import { isCurrentUserAdmin } from '@/lib/admin-orders.functions'
 import { WEBSITE_BRAND } from '@/shared/branding'
 import { SectionsMenu } from '@/shared/components/SectionsMenu'
 import {
-  Sun, Moon, Bell, MessageSquare, LogOut,
+  Sun, Moon, Bell, LogOut,
   Stethoscope, Search, ShoppingCart, Store, ClipboardList, Gauge,
 } from 'lucide-react'
 import { useState } from 'react'
@@ -73,7 +73,7 @@ export default function Navbar() {
         <div className={`hidden items-center gap-1 lg:gap-2 ${isAuthenticated ? 'xl:flex' : 'md:flex'}`}>
           <Link to="/" className="musally-nav-link">الرئيسية</Link>
           <Link to="/women-care" className="musally-nav-link">العناية الشخصية</Link>
-          <Link to="/ai-chat" className="musally-nav-link">دليل الأدوية</Link>
+          <Link to="/ai-chat" className="musally-nav-link">البحث عن دواء</Link>
           {isAuthenticated && (
           <Link
             to="/medical-directory"
@@ -115,9 +115,8 @@ export default function Navbar() {
 
           {isAuthenticated && (
             <>
-              <Link to="/ai-chat" className="p-2.5 rounded-xl hover:bg-gray-100 transition-colors relative" title="المحادثة الذكية">
-                <MessageSquare className="w-5 h-5 text-primary" />
-                <span className="absolute -top-1 -right-1 w-4 h-4 bg-gold text-white text-[10px] rounded-full flex items-center justify-center font-bold">AI</span>
+              <Link to="/ai-chat" className="p-2.5 rounded-xl hover:bg-gray-100 transition-colors relative" title="البحث عن دواء" aria-label="البحث عن دواء">
+                <Search className="w-5 h-5 text-primary" aria-hidden="true" />
               </Link>
               {isAdmin && (
                 <div className="hidden items-center gap-1 sm:flex">

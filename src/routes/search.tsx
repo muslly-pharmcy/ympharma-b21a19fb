@@ -35,7 +35,7 @@ export const Route = createFileRoute('/search')({
 
 const SERVICES: Array<{ label: string; desc: string; to: string; keywords: string[] }> = [
   { label: 'استفسار عن تسليم الوصفة', desc: 'اسأل الصيدلي عن قناة التسليم المعتمدة دون مشاركة بيانات صحية هنا', to: '/contact', keywords: ['وصفة', 'مسح', 'صور', 'prescription'] },
-  { label: 'استشارة صيدلانية', desc: 'ابحث عن دليل الصنف أو تواصل مع الصيدلية', to: '/ai-chat', keywords: ['استشارة', 'سؤال', 'صيدلي', 'chat'] },
+  { label: 'البحث عن دواء', desc: 'ابحث عن بطاقة الصنف أو تواصل مع الصيدلية', to: '/ai-chat', keywords: ['استشارة', 'سؤال', 'صيدلي', 'chat'] },
   { label: 'طلب توصيل دواء', desc: 'نموذج طلب دواء إلى منزلك', to: '/request', keywords: ['توصيل', 'طلب', 'دواء', 'delivery'] },
   { label: 'من نحن', desc: 'تعرف على صيدلية المصلي', to: '/about', keywords: ['عن', 'نحن', 'صيدلية', 'about'] },
   { label: 'تواصل معنا', desc: 'الهاتف والعنوان وساعات العمل', to: '/contact', keywords: ['تواصل', 'هاتف', 'عنوان', 'contact'] },

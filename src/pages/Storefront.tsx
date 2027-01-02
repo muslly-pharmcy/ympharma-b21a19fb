@@ -98,7 +98,7 @@ export default function Storefront() {
             </a>
             <Link to="/ai-chat" className="musally-category press-scale">
               <span className="musally-tile-icon" aria-hidden="true"><MessageCircle className="h-5 w-5" /></span>
-              <span>المساعد الصيدلاني</span>
+              <span>البحث عن دواء</span>
             </Link>
           </nav>
         </div>

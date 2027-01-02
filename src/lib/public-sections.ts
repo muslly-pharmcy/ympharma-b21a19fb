@@ -1,5 +1,5 @@
 import {
-  Baby, BookOpen, Bot, CalendarClock, ClipboardList, FilePlus2, Home, Info, MessageCircle,
+  Baby, BookOpen, CalendarClock, ClipboardList, FilePlus2, Home, Info, MessageCircle,
   Phone, Pill, Scale, Search, ShieldCheck, Sparkles, Stethoscope, Store, Truck, Wrench,
   type LucideIcon,
 } from 'lucide-react'
@@ -78,7 +78,7 @@ export const PUBLIC_SECTION_GROUPS: readonly PublicSectionGroup[] = [
     en: 'Services and tools',
     items: [
       route('/request', 'طلب دواء أو استشارة', 'Request or advice', FilePlus2),
-      route('/ai-chat', 'المساعد الذكي', 'Smart assistant', Bot),
+      route('/ai-chat', 'البحث عن دواء', 'Medicine search', Search),
       route('/guides', 'الأدلة الدوائية', 'Medicine guides', BookOpen),
       route('/tools', 'الأدوات الطبية', 'Health tools', Wrench),
       route('/tools/pediatric-dose', 'جرعات الأطفال', 'Children’s doses', Baby),

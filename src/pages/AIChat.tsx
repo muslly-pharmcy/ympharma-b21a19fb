@@ -10,10 +10,10 @@ export default function AIChat() {
     <main dir="rtl" className="mx-auto max-w-2xl space-y-5 px-4 py-8">
       <header className="space-y-2">
         <h1 className="flex items-center gap-2 text-2xl font-bold text-foreground">
-          <BookOpen className="h-6 w-6 text-primary" aria-hidden="true" /> دليل أدوية المصلي
+          <BookOpen className="h-6 w-6 text-primary" aria-hidden="true" /> البحث عن دواء في المصلي
         </h1>
         <p className="text-sm leading-7 text-muted-foreground">
-          ابحث باسم الدواء، ثم افتح بطاقته. يظهر الدليل فقط إذا تطابقت النشرة مع الصنف وراجعها صيدلي.
+          ابحث بالاسم التجاري أو العلمي وافتح بطاقة الصنف. النشرة تظهر فقط بعد مطابقة الصنف ومراجعتها صيدلانيًا. هذه الصفحة للبحث وليست محادثة آلية.
         </p>
       </header>
       <form
@@ -44,6 +44,7 @@ export default function AIChat() {
           <Search className="h-4 w-4" aria-hidden="true" /> ابحث عن الصنف
         </button>
       </form>
+      <a href="https://guide.muslly.com/" target="_blank" rel="noopener noreferrer" className="block min-h-11 font-semibold text-primary underline">دليل الدواء اليمني</a>
       <Link to="/contact" className="inline-flex min-h-11 items-center gap-2 font-semibold text-primary underline">
         <MessageCircle className="h-4 w-4" aria-hidden="true" /> اسأل الصيدلي عن الجرعة أو التداخلات
       </Link>
