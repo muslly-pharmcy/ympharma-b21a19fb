@@ -17,7 +17,7 @@ export const Route = createFileRoute('/')({
       {
         name: 'description',
         content:
-          'تصفّح المنتجات المتاحة، وارفع وصفتك للمراجعة، مع تأكيد السعر وموعد التوصيل من صيدلية المصلي.',
+          'تصفّح المنتجات، واسأل الصيدلي عن طريقة مراجعة الوصفة وتأكيد السعر وموعد التوصيل من صيدلية المصلي',
       },
       { property: 'og:title', content: 'صيدلية المصلي — دواؤك يصلك بثقة' },
       {
@@ -72,5 +72,9 @@ export const Route = createFileRoute('/')({
       },
     ],
   }),
-  component: Storefront,
+  component: StorefrontRoute,
 })
+
+function StorefrontRoute() {
+  return <Storefront initial={Route.useLoaderData()} />
+}

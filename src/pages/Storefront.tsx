@@ -15,7 +15,7 @@ import { Skeleton } from '@/components/skeletons/Skeleton'
 import { PHARMACY } from '@/shared/branding'
 import { GlassHero } from '@/shared/components/home/GlassHero'
 import CategoriesGrid from '@/shared/components/home/CategoriesGrid'
-import { Route } from '@/routes/index'
+import type { CatalogCategory, ListProductsResult } from '@/domain/catalog/schemas'
 
 // The prescription privacy handoff is requested explicitly by the visitor.
 // Keep its form, server-action stubs and animation code out of the initial storefront bundle.
@@ -30,8 +30,7 @@ const gridVariants = {
   show: { opacity: 1, transition: { staggerChildren: 0.08, delayChildren: 0.05 } },
 }
 
-export default function Storefront() {
-  const initial = Route.useLoaderData()
+export default function Storefront({ initial }: { initial: { products: ListProductsResult; categories: CatalogCategory[] | undefined } }) {
   const [rawSearch, setRawSearch] = useState('')
   const [rxOpen, setRxOpen] = useState(false)
   const [categoryId, setCategoryId] = useState<string | undefined>(undefined)
