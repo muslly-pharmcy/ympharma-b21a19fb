@@ -3,7 +3,7 @@
 // instead of the model's own recollection. The engine is advisory: it never
 // blocks a write, but its output is injected into the prompt and echoed to the
 // caller so every clinical statement carries verifiable evidence.
-import type { ClinicalCheckInput, ClinicalWarning } from '@/domain/clinical/types'
+import type { ClinicalCategory, ClinicalCheckInput, ClinicalWarning } from '@/domain/clinical/types'
 import type { ClientRecord } from './ego-memory.server'
 
 export interface ClinicalGrounding {
@@ -34,8 +34,13 @@ export function extractDrugMentions(input: string, record: ClientRecord | null):
   return Array.from(new Set(fromHistory)).slice(0, 12)
 }
 
-function renderGroundingBlock(providerId: string, warnings: ClinicalWarning[]): string {
+function renderGroundingBlock(providerId: string, warnings: ClinicalWarning[], complete: boolean, notEvaluated: ClinicalCategory[]): string {
   const lines = [`### clinical-rag (provider: ${providerId})`]
+  if (!complete) {
+    lines.push('- incomplete clinical check; do NOT treat this as verified evidence or recommend treatment.')
+    lines.push('- not evaluated: ' + (notEvaluated.length ? notEvaluated.join(', ') : 'availability unknown'))
+    lines.push('- refer to a qualified pharmacist for review; absence of warnings is not evidence of safety.')
+  }
   if (warnings.length === 0) {
     lines.push('- no warnings returned by the clinical knowledge provider for the drugs supplied.')
     lines.push('- do NOT state that the combination is safe; state only that no warning was returned.')
@@ -85,13 +90,14 @@ export async function groundClinically(args: {
     const { runClinicalCheck } = await import('@/lib/clinical/engine.server')
     const res = await runClinicalCheck(input)
     const highest = SEVERITY_ORDER.find((s) => res.warnings.some((w) => w.severity === s)) ?? null
+    const complete = res.status === 'complete' && res.providerId !== 'null' && res.notEvaluated?.length === 0
     return {
       ran: true,
       providerId: res.providerId,
       warnings: res.warnings,
       highestSeverity: highest,
-      confidence: res.providerId === 'null' ? 'partial' : 'verified',
-      block: renderGroundingBlock(res.providerId, res.warnings),
+      confidence: complete ? 'verified' : 'partial',
+      block: renderGroundingBlock(res.providerId, res.warnings, complete, res.notEvaluated ?? []),
     }
   } catch (err) {
     console.warn('[clinical-rag] engine failed:', (err as Error).message)
