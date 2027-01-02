@@ -34,7 +34,7 @@ jobs:
           test "$(docker network inspect --format '{{.Internal}}' "$net")" = true
           docker run -d --rm --network "$net" --network-alias omega-db --name "$db" -e POSTGRES_PASSWORD=synthetic-fixture-only postgres:17.6 >/dev/null
           for i in $(seq 1 40); do
-            docker exec "$db" pg_isready -U postgres -d postgres && break
+            docker exec "$db" pg_isready -h 127.0.0.1 -U postgres -d postgres && break
             sleep 1
           done
           docker exec -i "$db" psql -U postgres -d postgres -v ON_ERROR_STOP=1 < scripts/qa/native-search-fixture.sql
@@ -42,6 +42,6 @@ jobs:
             -e PGRST_DB_URI=postgres://qa_authenticator:synthetic-fixture-only@omega-db:5432/postgres \
             -e PGRST_DB_SCHEMAS=public -e PGRST_DB_ANON_ROLE=qa_anon \
             postgrest/postgrest:v12.2.12 >/dev/null
-          docker run --rm --network "$net" --cap-drop ALL --security-opt no-new-privileges \
+          docker run --rm --network "$net" --cap-drop ALL --security-opt no-new-privileges --user "$(id -u):$(id -g)" -e HOME=/tmp \
             --mount "type=bind,source=$work,target=/work,readonly" -w /work node:22-bookworm-slim \
             node --experimental-strip-types native-search.mjs
