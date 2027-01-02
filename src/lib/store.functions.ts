@@ -4,6 +4,7 @@
 import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware'
+import { holdStoreAvailability } from './store-availability'
 
 export interface StoreProductRow {
   id: string | null
@@ -19,6 +20,7 @@ export interface StoreProductRow {
   dosage_form: string | null
   price: number | null
   stock_balance: number | null
+  availability_status?: 'requires_confirmation'
   image_url: string | null
   requires_prescription: boolean | null
 }
@@ -44,7 +46,7 @@ export const searchStoreProducts = createServerFn({ method: 'GET' })
     let q = supabase
       .from('store_products')
       .select(
-        'id, store_code, barcode, name, name_ar, name_en, brand, supplier_name_text, pack_unit, strength, dosage_form, price, stock_balance, image_url, requires_prescription',
+        'id, store_code, barcode, name, name_ar, name_en, brand, supplier_name_text, pack_unit, strength, dosage_form, price, image_url, requires_prescription',
         { count: 'exact' },
       )
 
@@ -60,14 +62,15 @@ export const searchStoreProducts = createServerFn({ method: 'GET' })
       case 'name_desc': q = q.order('name_ar', { ascending: false }); break
       case 'price_asc': q = q.order('price', { ascending: true, nullsFirst: false }); break
       case 'price_desc': q = q.order('price', { ascending: false, nullsFirst: false }); break
-      case 'stock_desc': q = q.order('stock_balance', { ascending: false, nullsFirst: false }); break
+      // Legacy sort cannot rank an unverified channel balance.
+      case 'stock_desc': q = q.order('name_ar', { ascending: true }); break
       default: q = q.order('name_ar', { ascending: true })
     }
 
-    q = q.range(from, to)
+    q = q.order('id', { ascending: true }).range(from, to)
     const { data: rows, count, error } = await q
     if (error) throw new Error(error.message)
-    const items = (rows ?? []) as unknown as StoreProductRow[]
+    const items = ((rows ?? []) as unknown as StoreProductRow[]).map(holdStoreAvailability)
     const total = count ?? 0
     return {
       items,
@@ -86,12 +89,12 @@ export const getStoreProductByCode = createServerFn({ method: 'GET' })
     const { data: row, error } = await context.supabase
       .from('store_products')
       .select(
-        'id, store_code, barcode, name, name_ar, name_en, brand, supplier_name_text, pack_unit, strength, dosage_form, price, stock_balance, image_url, requires_prescription',
+        'id, store_code, barcode, name, name_ar, name_en, brand, supplier_name_text, pack_unit, strength, dosage_form, price, image_url, requires_prescription',
       )
       .eq('store_code', data.code)
       .maybeSingle()
     if (error && error.code !== 'PGRST116') throw new Error(error.message)
-    return (row ?? null) as unknown as StoreProductRow | null
+    return row ? holdStoreAvailability(row as unknown as StoreProductRow) : null
   })
 
 export const getUniqueSuppliers = createServerFn({ method: 'GET' })

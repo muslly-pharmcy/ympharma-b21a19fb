@@ -1,10 +1,9 @@
 import { createFileRoute, Link, notFound, useRouter } from '@tanstack/react-router'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import { useServerFn } from '@tanstack/react-start'
-import { ArrowRight, Package, Lock, ShoppingCart, CircleCheck, CircleX } from 'lucide-react'
+import { ArrowRight, Package, Lock, AlertCircle } from 'lucide-react'
 import { getStoreProductByCode } from '@/lib/store.functions'
-import { addToCart } from '@/lib/cart.functions'
-import { toast } from 'sonner'
+import { STORE_AVAILABILITY_LABEL } from '@/lib/store-availability'
 
 export const Route = createFileRoute('/_authenticated/store/$code')({
   head: ({ params }) => ({
@@ -19,9 +18,7 @@ export const Route = createFileRoute('/_authenticated/store/$code')({
 function StoreProductPage() {
   const { code } = Route.useParams()
   const router = useRouter()
-  const qc = useQueryClient()
   const fetchOne = useServerFn(getStoreProductByCode)
-  const addFn = useServerFn(addToCart)
 
   const { data: item, isLoading, error } = useQuery({
     queryKey: ['store', 'product', code],
@@ -32,14 +29,6 @@ function StoreProductPage() {
     placeholderData: (prev) => prev,
   })
 
-  const add = useMutation({
-    mutationFn: (productId: string) => addFn({ data: { productId, quantity: 1 } }),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['cart'] })
-      toast.success('تمت الإضافة إلى السلة')
-    },
-    onError: (err) => toast.error((err as Error).message),
-  })
 
   if (isLoading) {
     return <div dir="rtl" className="p-8 pt-24 text-center text-muted-foreground">جاري التحميل…</div>
@@ -47,7 +36,6 @@ function StoreProductPage() {
   if (error) throw error
   if (!item) throw notFound()
 
-  const inStock = Number(item.stock_balance ?? 0) > 0
   const price = item.price != null ? Number(item.price).toLocaleString('ar-EG') : '—'
 
   return (
@@ -86,9 +74,8 @@ function StoreProductPage() {
 
           <div className="text-3xl font-bold text-primary">{price} ر.ي</div>
 
-          <div className={`inline-flex items-center gap-1.5 text-sm ${inStock ? 'text-emerald-600' : 'text-rose-600'}`}>
-            {inStock ? <CircleCheck className="w-4 h-4" /> : <CircleX className="w-4 h-4" />}
-            {inStock ? 'متوفر' : 'غير متوفر'}
+          <div className="inline-flex items-center gap-1.5 text-sm text-amber-700">
+            <AlertCircle className="w-4 h-4" aria-hidden="true" /> {STORE_AVAILABILITY_LABEL}
           </div>
 
           <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm pt-2">
@@ -103,14 +90,9 @@ function StoreProductPage() {
 
           {item.id && (
             <div className="pt-4 flex gap-2">
-              <button
-                disabled={!inStock || item.requires_prescription || add.isPending}
-                onClick={() => item.id && add.mutate(item.id)}
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-primary text-white text-sm font-semibold disabled:opacity-40 hover:opacity-90"
-              >
-                <ShoppingCart className="w-4 h-4" />
-                {add.isPending ? 'جارٍ الإضافة…' : 'أضف إلى السلة'}
-              </button>
+              <Link to="/contact" className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-primary text-white text-sm font-semibold">
+                استفسر عن التوفر من الصيدلي
+              </Link>
               <Link to="/cart" className="px-5 py-2.5 rounded-xl border text-sm hover:bg-primary/5">
                 عرض السلة
               </Link>

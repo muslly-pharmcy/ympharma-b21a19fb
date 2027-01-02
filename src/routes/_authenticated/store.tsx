@@ -2,14 +2,15 @@ import { createFileRoute, Link } from '@tanstack/react-router'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { useServerFn } from '@tanstack/react-start'
 import { useDeferredValue, useState } from 'react'
-import { Search, Package, CircleCheck, CircleX, Lock } from 'lucide-react'
+import { Search, Package, AlertCircle, Lock } from 'lucide-react'
 import { searchStoreProducts, getUniqueSuppliers } from '@/lib/store.functions'
+import { STORE_AVAILABILITY_LABEL } from '@/lib/store-availability'
 
 export const Route = createFileRoute('/_authenticated/store')({
   head: () => ({
     meta: [
       { title: 'المتجر — صيدلية المصلي' },
-      { name: 'description', content: 'تصفح كامل المخزون بالأسعار والموردين مع فلترة سريعة.' },
+      { name: 'description', content: 'تصفح بيانات الأصناف والموردين؛ التوفر يحتاج تأكيد الصيدلية.' },
       { name: 'robots', content: 'noindex' },
     ],
   }),
@@ -19,7 +20,7 @@ export const Route = createFileRoute('/_authenticated/store')({
 function StorePage() {
   const [rawQuery, setRawQuery] = useState('')
   const [supplier, setSupplier] = useState('')
-  const [sort, setSort] = useState<'name_asc' | 'price_asc' | 'price_desc' | 'stock_desc'>('name_asc')
+  const [sort, setSort] = useState<'name_asc' | 'price_asc' | 'price_desc'>('name_asc')
   const query = useDeferredValue(rawQuery)
 
   const searchFn = useServerFn(searchStoreProducts)
@@ -90,7 +91,6 @@ function StorePage() {
           <option value="name_asc">الاسم أ–ي</option>
           <option value="price_asc">السعر ↑</option>
           <option value="price_desc">السعر ↓</option>
-          <option value="stock_desc">الرصيد ↓</option>
         </select>
       </div>
 
@@ -122,7 +122,6 @@ function StorePage() {
 }
 
 function ProductCard({ item }: { item: import('@/lib/store.functions').StoreProductRow }) {
-  const inStock = Number(item.stock_balance ?? 0) > 0
   const price = item.price != null ? Number(item.price).toLocaleString('ar-EG') : null
   const detailCode = item.store_code
   return (
@@ -156,9 +155,8 @@ function ProductCard({ item }: { item: import('@/lib/store.functions').StoreProd
           <span className="text-sm font-bold text-primary">
             {price ? `${price} ر.ي` : '—'}
           </span>
-          <span className={`inline-flex items-center gap-1 text-[11px] ${inStock ? 'text-emerald-600' : 'text-rose-600'}`}>
-            {inStock ? <CircleCheck className="w-3.5 h-3.5" /> : <CircleX className="w-3.5 h-3.5" />}
-            {inStock ? 'متوفر' : 'غير متوفر'}
+          <span className="inline-flex items-center gap-1 text-[11px] text-amber-700">
+            <AlertCircle className="w-3.5 h-3.5" aria-hidden="true" /> {STORE_AVAILABILITY_LABEL}
           </span>
         </div>
         {detailCode && (

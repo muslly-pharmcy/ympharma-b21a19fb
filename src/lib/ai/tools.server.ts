@@ -8,6 +8,7 @@ import { publicCatalogSearchTerms } from '@/lib/public-catalog-search'
 import { ilikeContains, sanitizeFilterTerm } from '@/lib/security/postgrest-filter'
 import { decimalPublicProductLookup } from './public-product-decimal'
 import type { Actor } from '../session.server'
+import { holdStoreAvailability, STORE_AVAILABILITY_LABEL } from '../store-availability'
 
 export interface ToolContext {
   actor: Actor
@@ -37,7 +38,7 @@ const TOOLS: Record<string, ToolDefinition> = {
   search_products: {
     key: 'search_products',
     description:
-      'Search store_products (catalog + stock) by name, store_code, barcode, or supplier. Set publicOnly=true to look up approved public card names only (no tenant stock or clinical claims). Input: { query?: string, code?: string, supplier?: string, limit?: number, publicOnly?: boolean }',
+      'Search store_products (catalog only; availability requires pharmacy confirmation) by name, store_code, barcode, or supplier. Set publicOnly=true to look up approved public card names only (no tenant stock or clinical claims). Input: { query?: string, code?: string, supplier?: string, limit?: number, publicOnly?: boolean }',
     execute: async ({ actor }, input) => {
       const q = String(input.query ?? '').trim()
       const code = String(input.code ?? '').trim()
@@ -75,7 +76,7 @@ const TOOLS: Record<string, ToolDefinition> = {
       let qb = sb
         .from('store_products')
         .select(
-          'id, name, name_ar, name_en, brand, store_code, barcode, price, stock_balance, supplier_name_text, pack_unit, image_url, requires_prescription',
+          'id, name, name_ar, name_en, brand, store_code, barcode, price, supplier_name_text, pack_unit, image_url, requires_prescription',
         )
         .eq('organization_id', actor.organizationId)
         .limit(limit)
@@ -89,14 +90,14 @@ const TOOLS: Record<string, ToolDefinition> = {
       }
       const { data, error } = await qb
       if (error) return { ok: false, error: error.message }
-      return { ok: true, data }
+      return { ok: true, data: (data ?? []).map(holdStoreAvailability) }
     },
   },
   store_query: {
     key: 'store_query',
     description:
-      'Return a compact structured summary of one catalog product (name, price, total on-hand stock, supplier, category, generic name, description, requires_prescription). Input: { productId: string }',
-    execute: async ({ actor }, input) => {
+      'Return a compact structured summary of one catalog product (name, price, availability confirmation required, supplier, category, generic name, description, requires_prescription). Input: { productId: string }',
+    execute: async (_context, input) => {
       const pid = String(input.productId ?? '').trim()
       if (!pid) return { ok: false, error: 'productId is required' }
       const sb = await admin()
@@ -109,15 +110,6 @@ const TOOLS: Record<string, ToolDefinition> = {
         .maybeSingle()
       if (error) return { ok: false, error: error.message }
       if (!p) return { ok: false, error: 'product_not_found' }
-      const { data: batches } = await sb
-        .from('inv_stock_batches')
-        .select('qty_on_hand')
-        .eq('organization_id', actor.organizationId)
-        .eq('product_id', pid)
-      const stock_total = ((batches ?? []) as Array<{ qty_on_hand: number }>).reduce(
-        (s, r) => s + Number(r.qty_on_hand ?? 0),
-        0,
-      )
       return {
         ok: true,
         data: {
@@ -133,7 +125,9 @@ const TOOLS: Record<string, ToolDefinition> = {
           description: p.description_ar,
           price_yer: p.sbdma_official_price,
           requires_prescription: p.requires_prescription,
-          stock_total,
+          stock_total: null,
+          availability_status: 'requires_confirmation',
+          availability_note: STORE_AVAILABILITY_LABEL,
         },
       }
     },
