@@ -4,10 +4,10 @@ import { ScanLine, MessageCircle, Search, ShoppingBag, Pill, HeartPulse } from '
 // Customer-facing "How to use the site" section — surfaces the main tools.
 const tools = [
   {
-    to: '/vision-lab',
+    to: '/contact',
     icon: ScanLine,
-    title: 'مسح الوصفة الطبية',
-    desc: 'صوّر وصفتك ونستخرج الأدوية والتعليمات تلقائياً.',
+    title: 'مراجعة الوصفة الطبية',
+    desc: 'اسأل الصيدلي عن طريقة تسليم الوصفة بأمان؛ لا ترفع صورًا أو بيانات طبية من المتجر.',
     color: 'from-blue-500 to-cyan-500',
   },
   {

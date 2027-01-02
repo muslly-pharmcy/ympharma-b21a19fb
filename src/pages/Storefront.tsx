@@ -17,7 +17,7 @@ import { GlassHero } from '@/shared/components/home/GlassHero'
 import CategoriesGrid from '@/shared/components/home/CategoriesGrid'
 import { Route } from '@/routes/index'
 
-// The prescription upload flow is requested explicitly by the visitor.
+// The prescription privacy handoff is requested explicitly by the visitor.
 // Keep its form, server-action stubs and animation code out of the initial storefront bundle.
 const PrescriptionUploadModal = lazy(() =>
   import('@/components/store/PrescriptionUploadModal').then((module) => ({
@@ -75,7 +75,7 @@ export default function Storefront() {
   return (
     <div dir="rtl" className="musally-home min-h-screen pb-24 md:pb-0">
       {rxOpen && (
-        <Suspense fallback={<div role="status" className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 text-white">جارٍ فتح نموذج الوصفة…</div>}>
+        <Suspense fallback={<div role="status" className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 text-white">جارٍ فتح تعليمات مراجعة الوصفة…</div>}>
           <PrescriptionUploadModal open onClose={() => setRxOpen(false)} />
         </Suspense>
       )}
