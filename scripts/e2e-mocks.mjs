@@ -15,6 +15,17 @@ const server = setupServer(
     if (params.table === 'catalog_products' && requestedId === 'eq.eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee') {
       return HttpResponse.json({message:'synthetic catalogue outage'}, {status:503})
     }
+    // Synthetic HTTP contract only, not a PostgREST database-semantic test.
+    const expression = new URL(request.url).searchParams.get('or') ?? ''
+    if (params.table === 'catalog_products' && expression.includes('FixtureStrength')) {
+      const checks = ['50', '500', '3.5']
+      const value = checks.find(v => expression.includes('strength.ilike.' + v + 'mg,'))
+      if (!value || !expression.includes('and(or(') || !expression.includes('name_en.ilike.%FixtureStrength%')) {
+        return HttpResponse.json({message:'synthetic strength contract mismatch'}, {status:400})
+      }
+      const fixture={...product,id:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', name_ar:'صنف اختبار التركيز '+value, name_en:'FixtureStrength', strength:value+'mg'}
+      return HttpResponse.json([fixture],{headers:{'content-range':'0-0/1'}})
+    }
     const rows = params.table === 'catalog_products' ? [product] : []
     const url = new URL(request.url)
     if (params.table === 'catalog_products' && url.searchParams.has('id') && url.searchParams.get('id') !== `eq.${id}`) {
