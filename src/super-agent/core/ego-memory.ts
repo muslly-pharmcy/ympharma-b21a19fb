@@ -14,92 +14,22 @@ export type Experience = {
 
 export class EgoMemory {
   private constitution: Constitution = SUN_GUARDIAN_CONSTITUTION;
-  private experiences: Experience[] = [];
-  private personalityTraits: Map<string, number> = new Map();
+  // The singleton has no authenticated actor/tenant/review scope. It must
+  // not read old experiences, store raw user text or accumulate cross-actor
+  // feedback. Preserve the constitutional safeguards and operational flow.
+  constructor(_supabaseClient?: SupabaseClient<Database>) {}
 
-  constructor(private readonly supabaseClient?: SupabaseClient<Database>) {
-    this.loadFromSupabase();
-  }
-
-  private async loadFromSupabase() {
-    if (this.supabaseClient) {
-      try {
-        const { data } = await this.supabaseClient
-          .from('agent_memory')
-          .select('*')
-          .eq('agent_id', 'sun-guardian')
-          .order('created_at', { ascending: false })
-          .limit(100);
-        if (data) {
-          this.experiences = data.map((row) => ({
-            id: row.id,
-            situation: row.situation,
-            decision: row.decision,
-            outcome:
-              row.outcome === 'success' || row.outcome === 'failure' || row.outcome === 'partial'
-                ? row.outcome
-                : 'partial',
-            learnedLesson: row.learned_lesson,
-            timestamp: new Date(row.created_at),
-          }));
-        }
-      } catch (e) {
-        // Silent fail in development
-      }
-    }
-  }
-
-  async reflectOnExperience(interaction: {
+  async reflectOnExperience(_interaction: {
     intent: string;
     response: string;
     userFeedback?: 'positive' | 'negative' | 'neutral';
     correlationId?: string;
-  }) {
-    const lesson: Experience = {
-      id: crypto.randomUUID(),
-      situation: interaction.intent,
-      decision: interaction.response.slice(0, 200),
-      outcome: interaction.userFeedback === 'positive' ? 'success' : 'partial',
-      learnedLesson: interaction.userFeedback === 'positive'
-        ? 'هذا النهج ناجح مع هذا النوع من الطلبات.'
-        : 'يجب تعديل النهج في المرات القادمة.',
-      timestamp: new Date(),
-      correlationId: interaction.correlationId,
-    };
-
-    this.experiences = [lesson, ...this.experiences].slice(0, 1000);
-
-    if (interaction.userFeedback === 'positive') {
-      this.personalityTraits.set('user_satisfaction', (this.personalityTraits.get('user_satisfaction') || 0) + 1);
-    } else if (interaction.userFeedback === 'negative') {
-      this.personalityTraits.set('user_satisfaction', (this.personalityTraits.get('user_satisfaction') || 0) - 1);
-    }
-
-    if (this.supabaseClient) {
-      try {
-        await this.supabaseClient.from('agent_memory').insert({
-          agent_id: 'sun-guardian',
-          situation: lesson.situation,
-          decision: lesson.decision,
-          outcome: lesson.outcome,
-          learned_lesson: lesson.learnedLesson,
-          created_at: lesson.timestamp.toISOString(),
-        });
-      } catch (e) {
-        // Ignore storage errors
-      }
-    }
+  }): Promise<{ stored: false; reason: 'reviewed_scope_required' }> {
+    return { stored: false, reason: 'reviewed_scope_required' };
   }
 
   getPersonalityModifier(): string {
-    const satisfaction = this.personalityTraits.get('user_satisfaction') || 0;
-    if (satisfaction > 10) {
-      return 'أنت الآن أكثر ثقة في قراراتك، وتحظى برضا عالٍ من المستخدمين. استمر في تقديم الحلول الاستباقية.';
-    } else if (satisfaction > 0) {
-      return 'لديك سمعة جيدة. استمر في التحقق الدقيق قبل الإجراءات الحساسة.';
-    } else {
-      return 'لا تزال في مرحلة بناء الثقة. تحقق من كل خطوة بدقة واطلب التأكيد البشري في الأمور الحرجة.';
-    }
+    return 'تحقق من كل خطوة بدقة واطلب التأكيد البشري في الأمور الحرجة.';
   }
 
   assertConstitution(intent: string): { allowed: boolean; reason?: string } {
@@ -139,12 +69,7 @@ export class EgoMemory {
     return { allowed: true };
   }
 
-  getRelevantExperiences(intent: string, limit = 3): Experience[] {
-    const keywords = intent.toLowerCase().split(' ');
-    return this.experiences
-      .filter(exp =>
-        keywords.some(k => exp.situation.toLowerCase().includes(k))
-      )
-      .slice(0, limit);
+  getRelevantExperiences(_intent: string, _limit = 3): Experience[] {
+    return [];
   }
 }
