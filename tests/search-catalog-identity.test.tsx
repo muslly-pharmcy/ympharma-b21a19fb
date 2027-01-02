@@ -1,5 +1,5 @@
 import {afterEach,beforeEach,describe,it,expect,vi} from 'vitest'
-import {render,screen,cleanup,within,fireEvent} from '@testing-library/react'
+import {render,screen,cleanup,within,fireEvent,waitFor} from '@testing-library/react'
 import {createRootRoute,createRoute,createMemoryHistory,createRouter,RouterProvider,Outlet} from '@tanstack/react-router'
 import {QueryClient,QueryClientProvider,onlineManager} from '@tanstack/react-query'
 import {Route} from '@/routes/search'
@@ -13,9 +13,10 @@ const search=Route.update({id:'/search',path:'/search',getParentRoute:()=>root} 
 const paths=['/product/$productId','/contact','/request','/about','/ai-chat']
 const routes=paths.map(path=>createRoute({getParentRoute:()=>root,path,component:()=>null}))
 const clients:QueryClient[]=[]
-function mount(path='/search?q=synthetic'){
+function mount(path='/search?q=synthetic',cached?:ReturnType<typeof response>,fresh=false){
  const router=createRouter({routeTree:root.addChildren([search,...routes]),history:createMemoryHistory({initialEntries:[path]})})
  const client=new QueryClient({defaultOptions:{queries:{retry:false,refetchOnWindowFocus:false}}});clients.push(client)
+ if(cached)client.setQueryData(['search-products','offline',1],cached,{updatedAt:Date.now()-(fresh?0:60000)})
  render(<QueryClientProvider client={client}><RouterProvider router={router}/></QueryClientProvider>)
 }
 const originalOnline=onlineManager.isOnline()
@@ -56,6 +57,60 @@ describe('public search card exact recorded product identity, no inferred equiva
   mount();await screen.findByText('English QA')
   const card=screen.getByRole('article');expect(within(card).getAllByText('غير مسجل').length).toBe(2)
   expect(within(card).queryByText('[object Object]')).toBeNull()
+ })
+ it('never reports confirmed no-match for an uncached paused query; resumes when online',async()=>{
+  onlineManager.setOnline(false);mount('/search?q=offline')
+  await screen.findByText('البحث في الموقع')
+  expect(screen.queryByText(/لم نجد اسمًا مطابقًا/)).toBeNull()
+  expect(screen.getByText(/الاتصال غير متاح/)).toBeTruthy()
+  expect(fx.products).not.toHaveBeenCalled()
+  onlineManager.setOnline(true)
+  await screen.findByText(/لم نجد اسمًا مطابقًا/)
+  expect(fx.products).toHaveBeenCalledTimes(1)
+ })
+ it('does not present a stale empty cache as a fresh result when refresh is paused',async()=>{
+  onlineManager.setOnline(false);mount('/search?q=offline',response([]))
+  await screen.findByText('البحث في الموقع')
+  expect(screen.queryByText(/لم نجد اسمًا مطابقًا/)).toBeNull()
+  expect(screen.getByText(/الاتصال غير متاح/)).toBeTruthy()
+  expect(fx.products).not.toHaveBeenCalled()
+ })
+ it('labels recorded cached item results when connection is paused',async()=>{
+  onlineManager.setOnline(false);mount('/search?q=offline',response([product('cached',{strength:'5 mg'})]))
+  await screen.findByText('صنف اصطناعي')
+  expect(screen.getByText(/نتائج محفوظة سابقًا/)).toBeTruthy()
+  expect(fx.products).not.toHaveBeenCalled()
+ })
+ it('fresh cache while offline is also identified as cached, not a verified live result',async()=>{
+  onlineManager.setOnline(false);mount('/search?q=offline',response([product('cached',{strength:'5 mg'})]),true)
+  await screen.findByText('صنف اصطناعي')
+  expect(screen.getByText(/نتائج محفوظة سابقًا/)).toBeTruthy()
+  expect(fx.products).not.toHaveBeenCalled()
+ })
+ it('stale empty cache remains pending during delayed reconnect',async()=>{
+  let resolve!: (value: ReturnType<typeof response>)=>void
+  fx.products.mockImplementationOnce(()=>new Promise(r=>{resolve=r}))
+  onlineManager.setOnline(false);mount('/search?q=offline',response([]))
+  await screen.findByText(/الاتصال غير متاح/)
+  onlineManager.setOnline(true)
+  await waitFor(()=>expect(fx.products).toHaveBeenCalledTimes(1))
+  expect(screen.queryByText(/لم نجد اسمًا مطابقًا/)).toBeNull()
+  expect(screen.getByText(/جاري البحث/)).toBeTruthy()
+  resolve(response([]))
+  await screen.findByText(/لم نجد اسمًا مطابقًا/)
+ })
+ it('fresh positive cache refetches on reconnect and remains visibly cached until completion',async()=>{
+  let resolve!: (value: ReturnType<typeof response>)=>void
+  fx.products.mockImplementationOnce(()=>new Promise(r=>{resolve=r}))
+  onlineManager.setOnline(false);mount('/search?q=offline',response([product('cached',{strength:'5 mg'})]),true)
+  await screen.findByText(/نتائج محفوظة سابقًا/)
+  onlineManager.setOnline(true)
+  await waitFor(()=>expect(fx.products).toHaveBeenCalledTimes(1))
+  expect(screen.getByText(/نتائج محفوظة سابقًا/)).toBeTruthy()
+  expect(screen.getByText('5 mg')).toBeTruthy()
+  resolve(response([product('updated',{strength:'10 mg'})]))
+  await screen.findByText('10 mg')
+  expect(screen.queryByText(/نتائج محفوظة سابقًا/)).toBeNull()
  })
  it('confirmed no matches stays distinct from failed search, with no product identity panel',async()=>{
   mount();await screen.findByText(/لم نجد اسمًا مطابقًا/);expect(screen.getByText(/قد لا يكون التركيز أو الشكل مسجلًا/)).toBeTruthy();expect(screen.queryByRole('article')).toBeNull()

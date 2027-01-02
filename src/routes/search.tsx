@@ -1,5 +1,6 @@
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, onlineManager } from '@tanstack/react-query'
+import { useSyncExternalStore } from 'react'
 import { Search, Package, Pill } from 'lucide-react'
 import { PHARMACY } from '@/shared/branding'
 import { ProductImage } from '@/components/store/ProductImage'
@@ -9,6 +10,9 @@ import { listProducts } from '@/lib/catalog.functions'
 import { PRODUCT_IMAGE_REFRESH_MS } from '@/lib/public-query-cache'
 
 const PAGE_SIZE = 24
+const subscribeOnline = (onChange: () => void) => onlineManager.subscribe(onChange)
+const getOnline = () => onlineManager.isOnline()
+const getServerOnline = () => true
 
 // Display only recorded public catalogue fields. Blank or malformed data is
 // unknown, not an inferred strength, salt, dosage form, or equivalence.
@@ -50,9 +54,10 @@ const SERVICES: Array<{ label: string; desc: string; to: string; keywords: strin
 function SearchPage() {
   const { q: initial, page = 1 } = Route.useSearch()
   const navigate = useNavigate()
+  const online = useSyncExternalStore(subscribeOnline, getOnline, getServerOnline)
   const query = (initial ?? '').trim()
 
-  const { data, isFetching, isError, refetch } = useQuery({
+  const { data, isFetching, isError, isPaused, refetch } = useQuery({
     queryKey: ['search-products', query, page],
     queryFn: () =>
       listProducts({
@@ -60,9 +65,11 @@ function SearchPage() {
       }),
     enabled: query.length >= 2,
     staleTime: 30_000,
+    refetchOnReconnect: 'always',
     refetchInterval: PRODUCT_IMAGE_REFRESH_MS,
   })
 
+  const disconnected = isPaused || !online
   const products = data?.items ?? []
   const total = data?.total ?? 0
   const pages = Math.min(10_000, Math.max(1, Math.ceil(total / PAGE_SIZE)))
@@ -138,11 +145,15 @@ function SearchPage() {
       <section className="mt-10">
         <h2 className="mb-3 flex items-center gap-2 text-lg font-bold text-gray-900">
           <Pill className="h-5 w-5 text-primary" />
-          الأدوية والمنتجات {!isError && data && !data.unavailable && `(${total})`}
+          الأدوية والمنتجات {!isError && data && !data.unavailable && (!(disconnected || isFetching) || products.length > 0) && `(${total})`}
         </h2>
         {query.length < 2 ? (
           <p className="text-sm text-gray-500">اكتب اسم دواء لعرض النتائج.</p>
-        ) : isFetching && !data ? (
+        ) : disconnected && (!data || products.length === 0) ? (
+          <p role="status" className="rounded-2xl bg-white/70 p-6 text-center text-sm text-gray-500">
+            الاتصال غير متاح الآن. لم نتمكن من تأكيد نتيجة البحث.
+          </p>
+        ) : isFetching && (!data || products.length === 0) ? (
           <p className="text-sm text-gray-500">جاري البحث...</p>
         ) : isError || data?.unavailable ? (
           <div role="status" className="rounded-2xl bg-white/70 p-6 text-center text-sm">
@@ -165,6 +176,11 @@ function SearchPage() {
           </div>
         ) : (
           <>
+            {(disconnected || isFetching) && (
+              <p role="status" className="mb-3 text-sm text-muted-foreground">
+                نتائج محفوظة سابقًا؛ {disconnected ? 'لم نستطع تحديثها.' : 'جاري تحديثها.'} تحقّق من التوفر مع الصيدلي.
+              </p>
+            )}
             <p className="mb-3 text-sm text-muted-foreground">
               النتائج للبحث وليست بدائل علاجية. بيانات الكتالوج قد تكون ناقصة؛ تحقّق من العبوة مع الصيدلي.
             </p>
