@@ -5,18 +5,20 @@ import { nullProvider } from '@/lib/clinical/null-provider'
 import type { DrugKnowledgeProvider, ClinicalWarning } from '@/domain/clinical/types'
 
 describe('Clinical framework', () => {
-  it('null provider returns zero warnings — never invents rules', async () => {
+  it('null provider explicitly reports checks unavailable — never invents rules', async () => {
     const r = await runClinicalCheck({
       patient: { patientId: 'p1', knownAllergies: [{ substance: 'penicillin' }], activeConditions: [] },
       drugs: [{ itemId: 'i1', productId: null, code: null, name: 'Amoxicillin' }],
     }, 'null')
     expect(r.providerId).toBe('null')
-    expect(r.warnings).toEqual([])
+    expect(r.status).toBe('incomplete')
+    expect(r.notEvaluated).toHaveLength(7)
+    expect(r.warnings.map(w => w.code)).toEqual(['clinical-check-incomplete'])
   })
 
   it('registry returns null provider for unknown id', () => {
     // Explicitly requested but unknown provider must NOT fall back to another
-    // clinical data source — it degrades to the null provider (zero warnings).
+    // clinical data source — it degrades to the null provider (checks unavailable).
     expect(getProvider('does-not-exist').id).toBe('null')
     expect(getProvider('null').id).toBe(nullProvider.id)
     // Unset provider keeps the curated local knowledge base as the default.

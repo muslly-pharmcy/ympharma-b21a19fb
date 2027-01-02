@@ -2,6 +2,12 @@ import { useMutation } from '@tanstack/react-query'
 import { AlertTriangle, Info, ShieldAlert, Sparkles } from 'lucide-react'
 import { runClinicalCheckForPrescription } from '@/lib/clinical.functions'
 
+const CATEGORY_LABEL: Record<string, string> = {
+  allergy: 'الحساسية', interaction: 'التداخلات', dose: 'الجرعة',
+  contraindication: 'موانع الاستعمال', pregnancy: 'الحمل والرضاعة',
+  renal: 'وظائف الكلى', hepatic: 'وظائف الكبد',
+}
+
 const SEVERITY_STYLE: Record<string, string> = {
   critical: 'bg-red-50 text-red-800 border-red-200',
   high: 'bg-orange-50 text-orange-800 border-orange-200',
@@ -47,10 +53,20 @@ export function ClinicalWarningsPanel({ prescriptionId }: { prescriptionId: stri
             {new Date(runM.data.ranAt).toLocaleString('ar-SA')}
           </div>
 
+          {runM.data.status !== 'complete' && (
+            <div role="status" className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
+              <p>لم تُستكمل بعض الفحوص. لا تعتبر غياب التحذيرات دليلًا على السلامة.</p>
+              {!!runM.data.notEvaluated?.length && (
+                <p>الفحوص غير المتاحة: {runM.data.notEvaluated.map(c => CATEGORY_LABEL[c] ?? c).join('، ')}</p>
+              )}
+            </div>
+          )}
           {runM.data.warnings.length === 0 ? (
-            <p className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-700">
-              لا توجد تنبيهات من المزوّد الحالي.
-            </p>
+            runM.data.status === 'complete' && (
+              <p className="rounded-lg bg-slate-50 p-3 text-sm text-slate-700">
+                لم يُرجع المزوّد الحالي تحذيرات؛ هذا ليس تأكيدًا للأمان.
+              </p>
+            )
           ) : (
             <ul className="space-y-2">
               {runM.data.warnings.map((w, i) => (

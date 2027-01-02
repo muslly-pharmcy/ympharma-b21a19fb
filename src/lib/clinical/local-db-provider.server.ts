@@ -10,7 +10,7 @@ import type {
   DrugKnowledgeProvider,
 } from '@/domain/clinical/types'
 
-const empty = { async check() { return [] as ClinicalWarning[] } }
+const unavailable = { async check(): Promise<never> { throw new Error('CLINICAL_NOT_EVALUATED') } }
 
 /** drug_interactions.severity -> ClinicalSeverity */
 const SEVERITY_MAP: Record<string, ClinicalSeverity> = {
@@ -187,9 +187,9 @@ export const localDbProvider: DrugKnowledgeProvider = {
   displayName: 'قاعدة المعرفة الدوائية المحلية',
   allergy: { check: allergyCheck },
   interaction: { check: interactionCheck },
-  dose: empty,
-  contraindication: empty,
-  pregnancy: empty,
-  renal: empty,
-  hepatic: empty,
+  dose: unavailable,
+  contraindication: unavailable,
+  pregnancy: unavailable,
+  renal: unavailable,
+  hepatic: unavailable,
 }
