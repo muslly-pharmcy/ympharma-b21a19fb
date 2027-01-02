@@ -50,6 +50,9 @@ describe('Public catalogue search exact strength',()=>{
   expect(state.filters).toContainEqual(['is_public',true])
   expect(state.filters).toContainEqual(['status','approved'])
  })
+ it('ambiguous comma punctuation is not interpreted as a medicinal strength',async()=>{
+  await search('synthetic 3,500 mg');expect(state.conditions[0]??'').not.toContain('strength.ilike.')
+ })
  it('multiple strength components are not converted into a simple dose match',async()=>{
   await search('synthetic 500mg/5ml')
   expect(state.conditions[0]??'').not.toContain('strength.ilike.')

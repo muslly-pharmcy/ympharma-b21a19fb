@@ -6,7 +6,7 @@ import {
   type CatalogProduct,
   type ListProductsResult,
 } from '@/domain/catalog/schemas'
-import { publicCatalogSearchTerms } from './public-catalog-search'
+import { publicCatalogSearchPlan } from './public-catalog-search'
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware'
 import { signCatalogMedia, type CatalogMediaReference } from './catalog-media-policy'
 
@@ -67,10 +67,9 @@ export const listProducts = createServerFn({ method: 'GET' })
 
     if (data.categoryId) q = q.eq('category_id', data.categoryId)
     if (data.search) {
-      const terms = publicCatalogSearchTerms(data.search)
-      if (!terms.length) return { items: [], total: 0, page: data.page, pageSize: data.pageSize }
-      const fields = ['name_ar', 'name_en', 'generic_name', 'brand', 'barcode']
-      q = q.or(terms.flatMap((term) => fields.map((field) => `${field}.ilike.%${term}%`)).join(','))
+      const plan = publicCatalogSearchPlan(data.search)
+      if (plan.kind === 'empty') return { items: [], total: 0, page: data.page, pageSize: data.pageSize }
+      q = plan.kind === 'barcode' ? q.eq('barcode', plan.value) : q.or(plan.expression)
     }
 
     const { data: rows, error, count } = await q
