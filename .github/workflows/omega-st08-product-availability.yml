@@ -58,4 +58,4 @@ jobs:
             -e E2E_MOCK_SERVER=1 -e E2E_BASE_URL=http://localhost:8080 -e PLAYWRIGHT_BROWSERS_PATH=/ms-playwright \
             --mount "type=bind,src=$GITHUB_WORKSPACE,dst=/work" \
             --mount "type=bind,src=$BUN_BINARY,dst=/usr/local/bin/bun,readonly" \
-            -w /work "$QA_IMAGE" bash -euc 'bun run build; node ./node_modules/@playwright/test/cli.js test e2e/clinical-safety.e2e.ts --fail-on-flaky-tests'
+            -w /work "$QA_IMAGE" bash -euc 'bun run build; node ./node_modules/@playwright/test/cli.js test e2e/clinical-safety.e2e.ts e2e/product-read-availability.e2e.ts --fail-on-flaky-tests'

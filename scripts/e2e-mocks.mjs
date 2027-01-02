@@ -10,6 +10,11 @@ const inquiryProduct = { ...product, id: inquiryId, name_ar: 'صنف استفس�
 const server = setupServer(
   http.get('https://ybhrmcdlgyccywpmiucz.supabase.co/rest/v1/:table', ({ params, request }) => {
     if (process.env.E2E_DATA_UNAVAILABLE === 'true') return HttpResponse.json({message:'synthetic outage'}, {status:503})
+    const requestedId = new URL(request.url).searchParams.get('id')
+    // Deterministic synthetic outage, only for the isolated ST08 preview.
+    if (params.table === 'catalog_products' && requestedId === 'eq.eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee') {
+      return HttpResponse.json({message:'synthetic catalogue outage'}, {status:503})
+    }
     const rows = params.table === 'catalog_products' ? [product] : []
     const url = new URL(request.url)
     if (params.table === 'catalog_products' && url.searchParams.has('id') && url.searchParams.get('id') !== `eq.${id}`) {
