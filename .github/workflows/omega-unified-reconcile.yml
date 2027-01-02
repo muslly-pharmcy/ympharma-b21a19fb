@@ -30,6 +30,8 @@ jobs:
         run: bunx tsc --noEmit --noUnusedLocals --noUnusedParameters
       - name: Focused independent fixtures without external network
         run: bash scripts/run-offline-ci.sh bunx vitest run --config vitest.omega-integration.config.mts
+      - name: Node-only source contract tests
+        run: bash scripts/run-offline-ci.sh bunx vitest run --config vitest.omega-integration-node.config.mts
       - name: Render synthetic email templates offline
         run: bash scripts/run-offline-ci.sh bun run scripts/omega-sw02-email-render.ts
       - name: Pull official matching Playwright runner
