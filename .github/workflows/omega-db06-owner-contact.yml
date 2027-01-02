@@ -1,0 +1,61 @@
+name: OMEGA DB06 owner confirmed contact QA only
+on:
+  push:
+    branches: [qa/omega-db06-owner-contact-20270102]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.3
+      - name: Install locked dependencies
+        run: bun install --frozen-lockfile
+      - name: Quarantine checkout-only environment files without reading them
+        run: |
+          set -euo pipefail
+          mkdir -m 700 "$RUNNER_TEMP/omega-env-quarantine"
+          for f in .env .env.local .env.production .env.production.local .env.test .env.test.local; do
+            if [[ -e "$f" || -L "$f" ]]; then mv -- "$f" "$RUNNER_TEMP/omega-env-quarantine/"; fi
+          done
+      - name: Focused clinical and catalogue availability checks (network denied by fixtures)
+        run: bunx vitest run --config vitest.omega-db06.config.mts
+      - name: Typecheck
+        run: bunx tsc --noEmit
+      - name: Pull official matching Playwright runner
+        id: sandbox
+        run: |
+          set -euo pipefail
+          version=$(node -p 'require("./node_modules/@playwright/test/package.json").version')
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          image="mcr.microsoft.com/playwright:v${version}-noble"
+          docker pull "$image"
+          image_id=$(docker image inspect --format '{{.Id}}' "$image")
+          [[ "$image_id" =~ ^sha256:[a-f0-9]{64}$ ]]
+          printf 'image_id=%s\n' "$image_id" >> "$GITHUB_OUTPUT"
+          printf 'bun_binary=%s\n' "$(readlink -f "$(command -v bun)")" >> "$GITHUB_OUTPUT"
+      - name: Build and actual browser proof in offline Docker network
+        env:
+          QA_IMAGE: ${{ steps.sandbox.outputs.image_id }}
+          BUN_BINARY: ${{ steps.sandbox.outputs.bun_binary }}
+        run: |
+          set -euo pipefail
+          if [[ -e .env || -e .env.local || -e .env.production || -e .env.production.local ]]; then
+            echo "HOLD: unexpected environment file; no build against credentials"; exit 1
+          fi
+          # Disposable hosted runner; no outgoing network, host socket, or elevated container privileges.
+          docker run --rm --init --network none --cap-drop ALL --security-opt no-new-privileges \
+            --shm-size=1g --user "$(id -u):$(id -g)" -e HOME=/tmp -e CI=true \
+            -e E2E_MOCK_SERVER=1 -e E2E_BASE_URL=http://localhost:8080 -e PLAYWRIGHT_BROWSERS_PATH=/ms-playwright \
+            --mount "type=bind,src=$GITHUB_WORKSPACE,dst=/work" \
+            --mount "type=bind,src=$BUN_BINARY,dst=/usr/local/bin/bun,readonly" \
+            -w /work "$QA_IMAGE" bash -euc 'bun run build; node ./node_modules/@playwright/test/cli.js test e2e/clinical-safety.e2e.ts e2e/product-read-availability.e2e.ts e2e/medicine-lookup-navigation.e2e.ts e2e/prescription-handoff.e2e.ts e2e/strength-search.e2e.ts e2e/canonical-product-route.e2e.ts e2e/storefront-data-boundary.e2e.ts e2e/owner-contact-hours.e2e.ts --fail-on-flaky-tests'

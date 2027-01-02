@@ -1,4 +1,5 @@
 import { PHARMACY_LOCATION, PHARMACY_MAPS } from '@/shared/pharmacy-location'
+import { PHARMACY_FACILITY_HOURS_AR, PHARMACY_HOURS_LABEL_AR, PHARMACY_OPENING_HOURS_SCHEMA, PHARMACY_LANDLINE, PHARMACY_LANDLINE_SCHEMA } from '@/shared/pharmacy-contact'
 import { PHARMACY_WHATSAPP_NUMBERS } from '@/lib/whatsapp/order-message'
 import almoslyLogo from '@/assets/almosly-logo-optimized.webp'
 import amce10WebLogo from '@/assets/musally-brand-2026.webp'
@@ -24,6 +25,8 @@ export const PHARMACY = {
     'صيدلية المصلي — رعاية دوائية موثوقة في عدن مع مساعد ذكاء صناعي، صرف الوصفات، وتوصيل الأدوية.',
   logo: almoslyLogo,
   phone: '+967 782 878 280',
+  landline: PHARMACY_LANDLINE,
+  landlineSchema: PHARMACY_LANDLINE_SCHEMA,
   whatsapp: '+967782878280',
   whatsappUrl: 'https://wa.me/967782878280',
   whatsappContacts: PHARMACY_WHATSAPP_NUMBERS.map((number) => ({
@@ -35,10 +38,9 @@ export const PHARMACY = {
   addressEn: PHARMACY_LOCATION.addressEn,
   mapsUrl: PHARMACY_MAPS.place,
   directionsUrl: PHARMACY_MAPS.directions,
-  hoursAr: [
-    { day: 'السبت – الخميس', time: '8:00 صباحاً – 11:00 مساءً' },
-    { day: 'الجمعة', time: '4:00 عصراً – 11:00 مساءً' },
-  ],
+  hoursAr: PHARMACY_FACILITY_HOURS_AR,
+  hoursLabelAr: PHARMACY_HOURS_LABEL_AR,
+  openingHoursSpecification: PHARMACY_OPENING_HOURS_SCHEMA,
   // Regulatory identity. Values stay null until the owner supplies the
   // verified data — the UI hides each row rather than showing invented data.
   license: {

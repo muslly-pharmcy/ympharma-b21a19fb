@@ -41,7 +41,11 @@ export function Footer() {
         <div>
           <h2 className="font-semibold musally-display mb-3">تواصل معنا</h2>
           <ul className="space-y-2 text-sm musally-copy">
-            <li className="flex items-center gap-2"><Phone className="w-4 h-4 text-primary" /><a href={`tel:${PHARMACY.phone}`} dir="ltr">{PHARMACY.phone}</a></li>
+            <li className="flex items-center gap-2"><Phone className="w-4 h-4 text-primary" /><a href={`tel:${PHARMACY.phone.replace(/\s/g, '')}`} dir="ltr">{PHARMACY.phone}</a></li>
+            <li className="flex items-center gap-2">
+              <Phone className="w-4 h-4 shrink-0 text-primary" />
+              <a href={PHARMACY.landline.telUri} className="inline-flex flex-wrap gap-2"><span>الهاتف الأرضي</span><span dir="ltr">{PHARMACY.landline.display}</span></a>
+            </li>
             {PHARMACY.whatsappContacts.map((contact, index) => (
               <li key={contact.number} className="flex items-center gap-2">
                 <MessageCircle className="w-4 h-4 shrink-0 text-green-600" />

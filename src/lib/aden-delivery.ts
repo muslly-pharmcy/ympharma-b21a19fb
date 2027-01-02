@@ -1,5 +1,8 @@
-// Copy from the existing public delivery page; not a live inventory or courier feed.
-export const ADEN_DELIVERY = { shopCloses: '23:00', serviceCutoff: '2:00 فجراً' } as const
+import { PHARMACY_HOURS_LABEL_AR } from '../shared/pharmacy-contact'
+
+// The physical pharmacy is open daily. Delivery hours and cutoff are not
+// verified by that fact; the team confirms availability for each request.
+export const ADEN_DELIVERY = { facilityHoursLabelAr: PHARMACY_HOURS_LABEL_AR, serviceCutoff: null, requestConfirmationRequired: true } as const
 export const ADEN_DELIVERY_DISTRICTS = [
   { name: 'كريتر', note: 'تُؤكَّد التغطية مع الفريق' },
   { name: 'المعلا', note: 'توصيل يومي' },

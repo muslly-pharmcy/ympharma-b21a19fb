@@ -6,9 +6,9 @@ export const Route = createFileRoute('/about')({
   head: () => ({
     meta: [
       { title: `من نحن — ${PHARMACY.nameAr}` },
-      { name: 'description', content: `تعرّف على ${PHARMACY.nameAr}: قصتنا، خدماتنا الدوائية، وساعات العمل في عدن.` },
+      { name: 'description', content: `تعرّف على ${PHARMACY.nameAr}: قصتنا وخدماتنا في عدن. ساعات عمل الصيدلية: ${PHARMACY.hoursLabelAr}.` },
       { property: 'og:title', content: `من نحن — ${PHARMACY.nameAr}` },
-      { property: 'og:description', content: PHARMACY.description },
+      { property: 'og:description', content: `${PHARMACY.description} ساعات عمل الصيدلية: ${PHARMACY.hoursLabelAr}.` },
       { property: 'og:type', content: 'website' },
       { property: 'og:url', content: 'https://muslly.com/about' },
     ],
