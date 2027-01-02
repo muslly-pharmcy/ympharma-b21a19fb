@@ -25,7 +25,20 @@ async function gotoReady(page: Page, path: string) {
 test('strength search sends separate name plus exact strength and preserves decimal',async({page})=>{
  for(const [query,expected] of [['FixtureStrength 50 mg','50'],['FixtureStrength 500mg','500'],['FixtureStrength ٣٫٥ ملغ','3.5']]){
   await gotoReady(page,'/search?q='+encodeURIComponent(query))
-  await expect(page.getByText('صنف اختبار التركيز '+expected,{exact:true})).toBeVisible()
+  const card=page.locator('article').filter({has:page.getByText('صنف اختبار التركيز '+expected,{exact:true})})
+  await expect(card).toHaveCount(1)
+  await expect(card).toBeVisible()
+  await expect(card.getByText(expected+'mg',{exact:true})).toBeVisible()
+  await expect(card.getByText(expected+'mg',{exact:true})).toHaveAttribute('dir','auto')
+  await expect(card.getByText('التركيز:',{exact:true})).toBeVisible()
+  await expect(card.getByText('الشكل الدوائي:',{exact:true})).toBeVisible()
+  const fits=await card.evaluate(el=>{
+    const r=el.getBoundingClientRect()
+    return r.left>=-1 && r.right<=window.innerWidth+1 && el.scrollWidth<=el.clientWidth+1 &&
+      [...el.querySelectorAll('dd')].every(dd=>dd.scrollWidth<=dd.clientWidth+1)
+  })
+  expect(fits).toBe(true)
+  await expect(page.getByText(/النتائج للبحث وليست بدائل علاجية/)).toBeVisible()
   for(const other of ['50','500','3.5'].filter(x=>x!==expected)){
     await expect(page.getByText('صنف اختبار التركيز '+other,{exact:true})).toHaveCount(0)
   }
