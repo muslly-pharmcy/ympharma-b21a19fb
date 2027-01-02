@@ -31,18 +31,31 @@ jobs:
         run: bunx vitest run --config vitest.omega-p0.config.mts
       - name: Typecheck
         run: bunx tsc --noEmit
-      - name: Build isolated app without live environment
+      - name: Pull official matching Playwright runner
+        id: sandbox
+        run: |
+          set -euo pipefail
+          version=$(node -p 'require("./node_modules/@playwright/test/package.json").version')
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          image="mcr.microsoft.com/playwright:v${version}-noble"
+          docker pull "$image"
+          image_id=$(docker image inspect --format '{{.Id}}' "$image")
+          [[ "$image_id" =~ ^sha256:[a-f0-9]{64}$ ]]
+          printf 'image_id=%s\n' "$image_id" >> "$GITHUB_OUTPUT"
+          printf 'bun_binary=%s\n' "$(readlink -f "$(command -v bun)")" >> "$GITHUB_OUTPUT"
+      - name: Build and actual browser proof in offline Docker network
+        env:
+          QA_IMAGE: ${{ steps.sandbox.outputs.image_id }}
+          BUN_BINARY: ${{ steps.sandbox.outputs.bun_binary }}
         run: |
           set -euo pipefail
           if [[ -e .env || -e .env.local || -e .env.production || -e .env.production.local ]]; then
             echo "HOLD: unexpected environment file; no build against credentials"; exit 1
           fi
-          # Isolated runner network: no production or external destinations during build.
-          unshare -Urn bash -c 'ip link set lo up; exec bun run build'
-      - name: Install Chromium for loopback-only browser verification
-        run: bunx playwright install --with-deps chromium
-      - name: Clinical routes against isolated mock server
-        env:
-          E2E_MOCK_SERVER: '1'
-          E2E_BASE_URL: 'http://localhost:8080'
-        run: unshare -Urn bash -c 'ip link set lo up; exec bunx playwright test e2e/clinical-safety.e2e.ts --fail-on-flaky-tests'
+          # Disposable hosted runner; no outgoing network, host socket, or elevated container privileges.
+          docker run --rm --init --network none --cap-drop ALL --security-opt no-new-privileges \
+            --shm-size=1g --user "$(id -u):$(id -g)" -e HOME=/tmp -e CI=true \
+            -e E2E_MOCK_SERVER=1 -e E2E_BASE_URL=http://localhost:8080 -e PLAYWRIGHT_BROWSERS_PATH=/ms-playwright \
+            --mount "type=bind,src=$GITHUB_WORKSPACE,dst=/work" \
+            --mount "type=bind,src=$BUN_BINARY,dst=/usr/local/bin/bun,readonly" \
+            -w /work "$QA_IMAGE" bash -euc 'bun run build; node ./node_modules/@playwright/test/cli.js test e2e/clinical-safety.e2e.ts --fail-on-flaky-tests'
