@@ -10,6 +10,12 @@ import { PRODUCT_IMAGE_REFRESH_MS } from '@/lib/public-query-cache'
 
 const PAGE_SIZE = 24
 
+// Display only recorded public catalogue fields. Blank or malformed data is
+// unknown, not an inferred strength, salt, dosage form, or equivalence.
+function recordedText(value: unknown): string | null {
+  return typeof value === 'string' && value.trim() ? value.trim() : null
+}
+
 const searchSchema = z.object({
   q: z.string().max(200).optional().catch(undefined),
   page: z.coerce.number().int().min(1).max(10_000).optional().catch(undefined),
@@ -151,37 +157,71 @@ function SearchPage() {
           </p>
         ) : products.length === 0 ? (
           <div className="rounded-2xl bg-white/70 p-6 text-center text-sm text-gray-500">
-            لم نجد اسمًا مطابقًا في الكتالوج. جرّب الاسم التجاري أو العلمي، أو
+            <p>لم نجد اسمًا مطابقًا في الكتالوج. قد لا يكون التركيز أو الشكل مسجلًا. جرّب اسم الصنف فقط،
+              وتحقّق من التركيز المطلوب والتوفر مع الصيدلي.</p>
             <a href={PHARMACY.whatsappUrl} target="_blank" rel="noopener noreferrer" className="mx-1 text-primary underline">
               اسأل الصيدلية مباشرة على واتساب
             </a>.
           </div>
         ) : (
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {products.map((p) => (
-              <article key={p.id} className="space-y-2 rounded-2xl border border-primary/10 bg-white p-3 hover:border-primary/30 dark:bg-slate-900">
-                <Link
-                  to="/product/$productId"
-                  params={{ productId: p.id }}
-                  className="flex gap-3"
-                >
-                  <ProductImage
-                    product={p}
-                    alt={p.name_ar ?? 'منتج'}
-                    rounded="rounded-xl"
-                    className="h-20 w-20 shrink-0"
-                    approvedOnly
-                  />
-                  <div className="min-w-0">
-                    <p className="font-semibold text-foreground">{p.name_ar}</p>
-                    {p.name_en && <p className="text-xs text-muted-foreground">{p.name_en}</p>}
-                    {p.brand && <p className="mt-1 text-xs text-primary">{p.brand}</p>}
-                  </div>
-                </Link>
-                <ProductGuideLink productId={p.id} name={p.name_ar ?? p.name_en ?? 'الصنف'} />
-              </article>
-            ))}
-          </div>
+          <>
+            <p className="mb-3 text-sm text-muted-foreground">
+              النتائج للبحث وليست بدائل علاجية. بيانات الكتالوج قد تكون ناقصة؛ تحقّق من العبوة مع الصيدلي.
+            </p>
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {products.map((p) => {
+                const arabic = recordedText(p.name_ar)
+                const english = recordedText(p.name_en)
+                const name = arabic ?? english ?? 'صنف'
+                const brand = recordedText(p.brand)
+                const strength = recordedText(p.strength)
+                const form = recordedText(p.dosage_form)
+                const generic = recordedText(p.generic_name)
+                const manufacturer = recordedText(p.manufacturer)
+                return (
+                  <article key={p.id} className="space-y-2 rounded-2xl border border-primary/10 bg-white p-3 hover:border-primary/30 dark:bg-slate-900">
+                    <Link
+                      to="/product/$productId"
+                      params={{ productId: p.id }}
+                      className="flex gap-3"
+                    >
+                      <ProductImage
+                        product={p}
+                        alt={name}
+                        rounded="rounded-xl"
+                        className="h-20 w-20 shrink-0"
+                        approvedOnly
+                      />
+                      <div className="min-w-0">
+                        <p dir="auto" className="break-words font-semibold text-foreground">{name}</p>
+                        {arabic && english && english !== arabic && <p dir="auto" className="break-words text-xs text-muted-foreground">{english}</p>}
+                        {brand && <p dir="auto" className="mt-1 break-words text-xs text-primary">{brand}</p>}
+                        <dl className="mt-2 space-y-1 text-xs text-muted-foreground">
+                          <div className="flex flex-wrap gap-x-1">
+                            <dt className="font-semibold">التركيز:</dt>
+                            <dd dir="auto" className="min-w-0 break-words">{strength ?? 'غير مسجل'}</dd>
+                          </div>
+                          <div className="flex flex-wrap gap-x-1">
+                            <dt className="font-semibold">الشكل الدوائي:</dt>
+                            <dd dir="auto" className="min-w-0 break-words">{form ?? 'غير مسجل'}</dd>
+                          </div>
+                          {generic && <div className="flex flex-wrap gap-x-1">
+                            <dt className="font-semibold">الاسم العلمي:</dt>
+                            <dd dir="auto" className="min-w-0 break-words">{generic}</dd>
+                          </div>}
+                          {manufacturer && <div className="flex flex-wrap gap-x-1">
+                            <dt className="font-semibold">المصنّع:</dt>
+                            <dd dir="auto" className="min-w-0 break-words">{manufacturer}</dd>
+                          </div>}
+                        </dl>
+                      </div>
+                    </Link>
+                    <ProductGuideLink productId={p.id} name={name} />
+                  </article>
+                )
+              })}
+            </div>
+          </>
         )}
         {query.length >= 2 && !isError && !data?.unavailable && pages > 1 && page <= pages && (
           <nav aria-label="صفحات نتائج البحث" className="mt-6 flex items-center gap-4">
