@@ -8,7 +8,8 @@ describe('read-only guide review isolation',()=>{
   expect(source).toContain('.middleware([requireSupabaseAuth])')
   expect(source).toContain("requirePermission(actor, 'catalog.read')")
   expect(source).toContain("['owner','admin','manager']")
-  expect(source.match(/\.eq\('organization_id',\s*organizationId\)/g)).toHaveLength(2)
+  expect(source.match(/\.eq\('organization_id',\s*organizationId\)/g)).toHaveLength(3)
+  expect(source.match(/\.eq\('batch_id',batch.id\)/g)).toHaveLength(2)
   expect(source).not.toMatch(/supabaseAdmin|\.insert\(|\.update\(|\.delete\(/)
  })
  it('limits and orders each result with exact count, read only',()=>{

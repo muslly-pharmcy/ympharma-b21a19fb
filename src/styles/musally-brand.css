@@ -24,6 +24,10 @@
   --musally-hero: rgb(18 47 53 / 83%);
 }
 .musally-home { color: var(--musally-ink); }
+/* The legacy hero CTA and active categories pair bg-primary with an unmapped
+   foreground utility. Keep their text legible in both storefront themes,
+   without changing shared tokens or the signature hero's mint action. */
+.musally-home :where(.bg-primary.text-primary-foreground) { color: #fff; }
 .musally-chrome {
   background: var(--musally-chrome);
   border-color: var(--musally-border);
@@ -161,6 +165,8 @@ a.musally-category {
 .musally-search-icon { color: var(--musally-accent); }
 
 .musally-symbol-panel {
+  /* Keep narrow mobile art from clipping the approved matching caption. */
+  min-block-size: 11.5rem;
   isolation: isolate;
   position: relative;
   display: grid;

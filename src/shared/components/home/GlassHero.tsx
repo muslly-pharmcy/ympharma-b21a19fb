@@ -29,10 +29,10 @@ export function GlassHero({ search }: { search: ReactNode }) {
               </div>
               <p className="musally-kicker text-sm font-bold">صيدلية المصلي · عدن</p>
             </div>
-            <h1 id="storefront-hero-title" className="musally-display musally-signature-title mt-4 font-bold leading-[1.1]">
+            <h1 id="storefront-hero-title" className="musally-display musally-signature-title mt-4 font-bold leading-[1.45]">
               صحتك تبدأ من المصلي
             </h1>
-            <p className="musally-copy mt-3 max-w-xl text-base leading-relaxed">
+            <p className="musally-copy mt-4 max-w-xl text-base leading-relaxed">
               تصفّح الأصناف واستفسر عن السعر والتوفر قبل الطلب.
             </p>
             {search}
@@ -76,7 +76,7 @@ export function GlassHero({ search }: { search: ReactNode }) {
             fetchPriority="high"
             className="musally-symbol-mark"
           />
-          <figcaption className="musally-signature-title musally-symbol-caption font-bold leading-[1.1]">
+          <figcaption className="musally-signature-title musally-symbol-caption font-bold leading-[1.45]">
             صيدلية{' '}<span className="musally-symbol-caption-accent">المصلي</span>
           </figcaption>
         </figure>

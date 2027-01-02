@@ -24,7 +24,7 @@ async function gotoReady(page: Page, path: string) {
 
 test('public prescription entry offers a private handoff without accepting a file or identity',async({page})=>{
   await gotoReady(page,'/')
-  await page.getByRole('button',{name:'مراجعة الوصفة الطبية',exact:true}).click()
+  await page.getByRole('button',{name:'مراجعة الوصفة مع الصيدلي',exact:true}).click()
   const dialog=page.getByRole('dialog',{name:'مراجعة الوصفة الطبية'})
   await expect(dialog).toBeVisible()
   await expect(dialog.locator('input,textarea,form,img')).toHaveCount(0)

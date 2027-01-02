@@ -69,9 +69,9 @@ describe('guest path surfaces', () => {
     const card = shop.slice(shop.indexOf('function ProductCard('), shop.indexOf('function Pagination('))
     const inquiry = read('src/components/store/ProductInquiryLink.tsx')
     const label = 'اسأل عن السعر والتوفر عبر واتساب'
-    // One shared clear button: the wording and accessible name each appear once.
+    // One shared component: primary wording and accessible name each appear once.
     expect(inquiry.split(label).length - 1).toBe(1)
-    expect(inquiry).toContain("aria-label={'اسأل عن السعر والتوفر: ' + productName + ' عبر واتساب'}")
+    expect(inquiry).toContain("aria-label={'اسأل عن السعر والتوفر: ' + productName + ' عبر واتساب، ' + GUEST_INQUIRY_CONTACTS.primary.labelAr}")
     expect(card.match(/<ProductInquiryLink\b/g)?.length).toBe(1)
     expect(card).not.toMatch(/اسألي|اسأل عن السعر\n|اسأل عن التوفر\n/)
     expect(card.match(/<a\b/g) ?? []).toHaveLength(0)

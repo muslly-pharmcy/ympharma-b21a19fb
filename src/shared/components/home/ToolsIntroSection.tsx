@@ -6,8 +6,8 @@ const tools = [
   {
     to: '/contact',
     icon: ScanLine,
-    title: 'مراجعة الوصفة الطبية',
-    desc: 'اسأل الصيدلي عن طريقة تسليم الوصفة بأمان؛ لا ترفع صورًا أو بيانات طبية من المتجر.',
+    title: 'مراجعة الوصفة مع الصيدلي',
+    desc: 'اسأل الصيدلي عن طريقة المراجعة بأمان. رفع الصور والقراءة الآلية غير متاحين حاليًا؛ لا ترفع بيانات طبية من المتجر.',
     color: 'from-blue-500 to-cyan-500',
   },
   {
@@ -35,7 +35,7 @@ const tools = [
     to: '/request',
     icon: Pill,
     title: 'اطلب دواءً / استشارة',
-    desc: 'أرسل طلبك وسنتواصل خلال دقائق.',
+    desc: 'أرسل استفسارك؛ يراجع فريق الصيدلية الطلب قبل تأكيد التوفر وموعد الرد.',
     color: 'from-pink-500 to-rose-500',
   },
   {
@@ -61,7 +61,7 @@ export function ToolsIntroSection() {
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {tools.map((t) => (
           <Link
-            key={t.to}
+            key={t.title}
             to={t.to}
             className="group relative overflow-hidden rounded-2xl border border-gray-200 bg-white p-5 shadow-sm transition hover:-translate-y-1 hover:border-primary/40 hover:shadow-lg"
           >

@@ -106,7 +106,7 @@ export function ExitIntentModal() {
             </span>
             <h2 className="text-lg font-black text-gray-900">قبل أن تغادر…</h2>
             <p className="mx-auto mt-2 max-w-sm text-sm leading-7 text-gray-600">
-              اطّلع على الأدوات الطبية الاستشارية أو ابحث عن بطاقة الدواء، ثم تواصل مع الصيدلية للتأكد من المعلومات.
+              اطّلع على الأدوات الطبية التوعوية أو ابحث عن بطاقة الدواء، ثم تواصل مع الصيدلية للتأكد من المعلومات؛ لا تغني هذه الأدوات عن المختص.
             </p>
             <div className="mt-5 flex flex-wrap justify-center gap-2">
               <Link

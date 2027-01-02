@@ -2,7 +2,7 @@ import { PHARMACY } from '@/shared/branding'
 
 /**
  * Single source of truth for every structured WhatsApp payload the storefront
- * sends: normal cart orders, emergency fast-pass, special-order requests and
+ * prepares: normal cart orders, urgent availability inquiries, special-order requests and
  * pharmacological-alternative requests.
  */
 
@@ -24,9 +24,14 @@ export interface WhatsAppOrderPayload {
   address?: string | undefined
 }
 
-const HEAD: Record<WhatsAppOrderPayload['kind'], string> = {
+export const URGENT_MEDICINE_INQUIRY_DRAFT = 'مرحبًا، أود الاستفسار عن توفر دواء بشكل عاجل.'
+
+export function buildUrgentMedicineInquiryUrl(): string {
+  return `${PHARMACY.whatsappUrl}?text=${encodeURIComponent(URGENT_MEDICINE_INQUIRY_DRAFT)}`
+}
+
+const HEAD: Record<Exclude<WhatsAppOrderPayload['kind'], 'emergency'>, string> = {
   order: '🛒 *طلب جديد من المتجر*',
-  emergency: '🚨 *طلب طوارئ — أولوية قصوى*',
   special_order: '📦 *طلب توفير خاص*',
   alternative: '🔄 *طلب بديل فارماكولوجي*',
   stock_alert: '🔔 *تنبيه عند توفر المنتج*',
@@ -39,6 +44,9 @@ export function formatMoney(value?: number | null): string {
 
 /** Build the human-readable Arabic message body. */
 export function buildWhatsAppMessage(payload: WhatsAppOrderPayload): string {
+  // Legacy callers must not reintroduce an emergency service promise or attach clinical data.
+  if (payload.kind === 'emergency') return URGENT_MEDICINE_INQUIRY_DRAFT
+
   const lines: string[] = [HEAD[payload.kind], `الصيدلية: ${PHARMACY.nameAr}`]
 
   if (payload.customerName) lines.push(`الاسم: ${payload.customerName}`)
@@ -66,10 +74,6 @@ export function buildWhatsAppMessage(payload: WhatsAppOrderPayload): string {
     )
   }
   if (payload.notes) lines.push('', `ملاحظات: ${payload.notes}`)
-
-  if (payload.kind === 'emergency') {
-    lines.push('', '⏱️ الرجاء المعالجة كأولوية قصوى — الحالة عاجلة.')
-  }
 
   lines.push('', 'حالة الطلب ستصلكم: قيد المراجعة ⏳ ← قيد التجهيز 💊 ← تم الإرسال 🚚')
   return lines.join('\n')
