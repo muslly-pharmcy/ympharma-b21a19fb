@@ -164,10 +164,13 @@ export const getProduct = createServerFn({ method: 'GET' })
       .eq('status', 'approved')
       .maybeSingle()
 
-    if (error || !product) return null
+    // Distinguish a confirmed missing product from a transient read failure.
+    if (error) throw new Error('تعذّر تحميل بيانات الصنف مؤقتًا')
+    if (!product) return null
 
-    const { data: barcodes } = await supabase.from('catalog_barcodes')
+    const { data: barcodes, error: barcodeError } = await supabase.from('catalog_barcodes')
       .select('id, product_id, barcode, symbology, is_primary').eq('product_id', data.id)
+    if (barcodeError) throw new Error('تعذّر تحميل بيانات الصنف مؤقتًا')
     return { product: product as unknown as CatalogProduct, barcodes: barcodes ?? [] }
   })
 

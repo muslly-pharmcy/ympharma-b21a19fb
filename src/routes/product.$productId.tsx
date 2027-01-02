@@ -1,4 +1,4 @@
-import { createFileRoute, Link, useNavigate, notFound } from '@tanstack/react-router'
+import { createFileRoute, Link, useNavigate, useRouter, notFound } from '@tanstack/react-router'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
@@ -87,9 +87,7 @@ export const Route = createFileRoute('/product/$productId')({
   },
 
   component: ProductDetailPage,
-  errorComponent: ({ error }) => (
-    <div className="p-8 text-center text-red-600">تعذر تحميل المنتج: {(error instanceof Error ? error.message : 'حدث خطأ غير متوقع')}</div>
-  ),
+  errorComponent: ({ reset }) => <ProductRouteLoadError reset={reset} />,
   notFoundComponent: () => (
     <div className="p-8 text-center">
       المنتج غير موجود.{' '}
@@ -100,6 +98,26 @@ export const Route = createFileRoute('/product/$productId')({
   ),
 })
 
+function ProductLoadError({ retry }: { retry: () => void }) {
+  return (
+    <div className="mx-auto max-w-lg space-y-4 p-8 pt-24 text-center" dir="rtl" role="alert">
+      <h1 className="text-lg font-semibold">تعذّر تحميل بيانات الصنف مؤقتًا</h1>
+      <p>تحقق من الاتصال وأعد المحاولة. لا يعني ذلك أن الصنف غير موجود.</p>
+      <button type="button" onClick={retry} className="rounded-lg bg-primary px-4 py-3 text-primary-foreground">
+        إعادة المحاولة
+      </button>
+      <Link to="/shop" search={{ page: 1 }} className="block text-primary underline">
+        العودة للمتجر
+      </Link>
+    </div>
+  )
+}
+
+function ProductRouteLoadError({ reset }: { reset: () => void }) {
+  const router = useRouter()
+  return <ProductLoadError retry={() => { reset(); void router.invalidate() }} />
+}
+
 function ProductDetailPage() {
   const initial = Route.useLoaderData()
   const { productId } = Route.useParams()
@@ -107,7 +125,7 @@ function ProductDetailPage() {
   const qc = useQueryClient()
   const { isAuthenticated, isLoading: authLoading } = useAuth()
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ['storefront', 'product', productId],
     queryFn: () => getProduct({ data: { id: productId } }),
     initialData: initial.detail,
@@ -129,6 +147,7 @@ function ProductDetailPage() {
     onError: (e: Error) => toast.error(e.message),
   })
 
+  if (isError) return <ProductLoadError retry={() => { void refetch() }} />
   if (isLoading) return <div className="p-8 pt-24 text-center">جاري التحميل…</div>
   if (!data) {
     return (
