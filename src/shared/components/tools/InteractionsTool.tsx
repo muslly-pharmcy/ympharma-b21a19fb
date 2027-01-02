@@ -40,7 +40,10 @@ export function InteractionsTool() {
     mutation.reset()
   }
 
-  const warnings = mutation.data?.warnings ?? []
+  // Display distinct clinical statements, not just pairs. Identical statements
+  // may repeat across sources; different severity or text must survive reordering.
+  const warningKey = (w: IngredientWarning) => JSON.stringify([w.code, w.severity, w.message])
+  const warnings = Array.from(new Map((mutation.data?.warnings ?? []).map((w) => [warningKey(w), w])).values())
   const ran = mutation.isSuccess
 
   return (
@@ -138,7 +141,7 @@ export function InteractionsTool() {
             warnings.map((w) => {
               const ui = SEVERITY_UI[w.severity]
               return (
-                <div key={w.code} className="glass-card p-5">
+                <div key={warningKey(w)} className="glass-card p-5">
                   <span
                     className={`mb-2 inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-bold ${ui.className}`}
                   >

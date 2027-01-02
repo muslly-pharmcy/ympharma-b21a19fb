@@ -41,8 +41,9 @@ vi.mock('@/lib/backend/admin.server', () => { throw new Error('Unexpected admin 
 vi.mock('@/integrations/supabase/client.server', () => { throw new Error('Unexpected admin import in public UI synthetic test') })
 vi.mock('@/lib/tools.functions', () => ({checkIngredientInteractions: vi.fn()}))
 vi.mock('@/lib/store-requests.functions', () => ({logWidgetEvent: vi.fn()}))
+const interactionResult = vi.hoisted(() => ({ warnings: [] as Array<{ code: string; severity: string; message: string }> }))
 vi.mock('@tanstack/react-query', () => ({
-  useMutation: () => ({ data: { warnings: [] }, isSuccess: true, isPending: false, reset() {}, mutate() {} }),
+  useMutation: () => ({ data: { warnings: interactionResult.warnings }, isSuccess: true, isPending: false, reset() {}, mutate() {} }),
 }))
 import { PediatricDose } from '@/shared/components/tools/PediatricDose'
 import { InteractionsTool } from '@/shared/components/tools/InteractionsTool'
@@ -52,7 +53,7 @@ import { BmiTool } from '@/shared/components/tools/BmiTool'
 import { ToolsHub } from '@/shared/components/tools/ToolsHub'
 
 const renderRoute = (Component: React.ComponentType) => render(<Component />)
-afterEach(() => { cleanup(); localStorage.clear() })
+afterEach(() => { cleanup(); localStorage.clear(); interactionResult.warnings = [] })
 describe('public clinical tool boundaries', () => {
   it('does not expose child dosing without verified formulation', async () => {
     renderRoute(PediatricDose)
@@ -65,6 +66,19 @@ describe('public clinical tool boundaries', () => {
     await screen.findByRole('heading', { level: 1 })
     expect(await screen.findByText(/النتيجة غير حاسمة/)).toBeTruthy()
     expect(screen.queryByText('لا توجد تداخلات موثّقة لدينا')).toBeNull()
+  })
+  it('preserves distinct warnings for the same pair across reordering without duplicate presentation', async () => {
+    const critical={code:'synthetic-pair',severity:'critical',message:'synthetic critical warning'}
+    const low={code:'synthetic-pair',severity:'low',message:'synthetic low warning'}
+    interactionResult.warnings=[critical,low,critical]
+    const view=renderRoute(InteractionsTool)
+    expect(await screen.findByText(critical.message)).toBeTruthy()
+    expect(screen.getByText(low.message)).toBeTruthy()
+    expect(screen.getAllByText(critical.message)).toHaveLength(1)
+    interactionResult.warnings=[low,critical,low]
+    view.rerender(<InteractionsTool />)
+    expect(screen.getByText(critical.message)).toBeTruthy()
+    expect(screen.getAllByText(low.message)).toHaveLength(1)
   })
   it('shows urgent warning during initial symptom screen and avoids self-treatment promises', async () => {
     renderRoute(SymptomWizard)
