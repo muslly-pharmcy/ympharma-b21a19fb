@@ -70,7 +70,6 @@ import { Route as EmailUnsubscribeRouteImport } from './routes/email/unsubscribe
 import { Route as GuidesIndexRouteImport } from './routes/guides.index'
 import { Route as GuidesGuideIdRouteImport } from './routes/guides.$guideId'
 import { Route as PlanetPlanetIdRouteImport } from './routes/planet.$planetId'
-import { Route as ProductHandleRouteImport } from './routes/product.$handle'
 import { Route as ProductProductIdRouteImport } from './routes/product.$productId'
 import { Route as ToolsIndexRouteImport } from './routes/tools.index'
 import { Route as ToolsBmiRouteImport } from './routes/tools.bmi'
@@ -461,11 +460,6 @@ const GuidesGuideIdRoute = GuidesGuideIdRouteImport.update({
 const PlanetPlanetIdRoute = PlanetPlanetIdRouteImport.update({
   id: '/planet/$planetId',
   path: '/planet/$planetId',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ProductHandleRoute = ProductHandleRouteImport.update({
-  id: '/product/$handle',
-  path: '/product/$handle',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ProductProductIdRoute = ProductProductIdRouteImport.update({
@@ -914,7 +908,6 @@ export interface FileRoutesByFullPath {
   '/email/unsubscribe': typeof EmailUnsubscribeRoute
   '/guides/$guideId': typeof GuidesGuideIdRoute
   '/planet/$planetId': typeof PlanetPlanetIdRoute
-  '/product/$handle': typeof ProductHandleRoute
   '/product/$productId': typeof ProductProductIdRoute
   '/tools/bmi': typeof ToolsBmiRoute
   '/tools/interactions': typeof ToolsInteractionsRoute
@@ -1043,7 +1036,6 @@ export interface FileRoutesByTo {
   '/email/unsubscribe': typeof EmailUnsubscribeRoute
   '/guides/$guideId': typeof GuidesGuideIdRoute
   '/planet/$planetId': typeof PlanetPlanetIdRoute
-  '/product/$handle': typeof ProductHandleRoute
   '/product/$productId': typeof ProductProductIdRoute
   '/tools/bmi': typeof ToolsBmiRoute
   '/tools/interactions': typeof ToolsInteractionsRoute
@@ -1176,7 +1168,6 @@ export interface FileRoutesById {
   '/email/unsubscribe': typeof EmailUnsubscribeRoute
   '/guides/$guideId': typeof GuidesGuideIdRoute
   '/planet/$planetId': typeof PlanetPlanetIdRoute
-  '/product/$handle': typeof ProductHandleRoute
   '/product/$productId': typeof ProductProductIdRoute
   '/tools/bmi': typeof ToolsBmiRoute
   '/tools/interactions': typeof ToolsInteractionsRoute
@@ -1309,7 +1300,6 @@ export interface FileRouteTypes {
     | '/email/unsubscribe'
     | '/guides/$guideId'
     | '/planet/$planetId'
-    | '/product/$handle'
     | '/product/$productId'
     | '/tools/bmi'
     | '/tools/interactions'
@@ -1438,7 +1428,6 @@ export interface FileRouteTypes {
     | '/email/unsubscribe'
     | '/guides/$guideId'
     | '/planet/$planetId'
-    | '/product/$handle'
     | '/product/$productId'
     | '/tools/bmi'
     | '/tools/interactions'
@@ -1570,7 +1559,6 @@ export interface FileRouteTypes {
     | '/email/unsubscribe'
     | '/guides/$guideId'
     | '/planet/$planetId'
-    | '/product/$handle'
     | '/product/$productId'
     | '/tools/bmi'
     | '/tools/interactions'
@@ -1670,7 +1658,6 @@ export interface RootRouteChildren {
   EmailUnsubscribeRoute: typeof EmailUnsubscribeRoute
   GuidesGuideIdRoute: typeof GuidesGuideIdRoute
   PlanetPlanetIdRoute: typeof PlanetPlanetIdRoute
-  ProductHandleRoute: typeof ProductHandleRoute
   ProductProductIdRoute: typeof ProductProductIdRoute
   GuidesIndexRoute: typeof GuidesIndexRoute
   DotlovableOauthConsentRoute: typeof DotlovableOauthConsentRoute
@@ -2127,13 +2114,6 @@ declare module '@tanstack/react-router' {
       path: '/planet/$planetId'
       fullPath: '/planet/$planetId'
       preLoaderRoute: typeof PlanetPlanetIdRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/product/$handle': {
-      id: '/product/$handle'
-      path: '/product/$handle'
-      fullPath: '/product/$handle'
-      preLoaderRoute: typeof ProductHandleRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/product/$productId': {
@@ -2936,7 +2916,6 @@ const rootRouteChildren: RootRouteChildren = {
   EmailUnsubscribeRoute: EmailUnsubscribeRoute,
   GuidesGuideIdRoute: GuidesGuideIdRoute,
   PlanetPlanetIdRoute: PlanetPlanetIdRoute,
-  ProductHandleRoute: ProductHandleRoute,
   ProductProductIdRoute: ProductProductIdRoute,
   GuidesIndexRoute: GuidesIndexRoute,
   DotlovableOauthConsentRoute: DotlovableOauthConsentRoute,
