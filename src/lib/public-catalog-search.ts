@@ -46,7 +46,9 @@ export function publicCatalogSearchPlan(input: string): SearchPlan {
   // form interpreted as a strength. Dosing fractions and combinations stay
   // ordinary literal searches; never infer a comparable medicine.
   const match = /^(?:([^/+]*?)\s+)?(\d+(?:\.\d+)?)\s*(mg|mcg|μg|g|ml|iu|ملغ|مجم|ميكروغرام|غ|جم|مل|وحدة دولية)$/iu.exec(normalized)
-  if (match && !/[\/+,٪%]/.test(raw) && !(match[1] && /\d\s*(?:mg|mcg|μg|g|ml|iu|ملغ|مجم|ميكروغرام|غ|جم|مل)(?:\s|$)/iu.test(match[1]))) {
+  // A numeric or sign-separated prefix makes the search intent ambiguous.
+  // Keep it as literal text rather than selecting a single strength.
+  if (match && !/[\/+,٪%]/.test(raw) && !(match[1] && (/\p{N}/u.test(match[1]) || /[-−]\s*$/.test(match[1])))) {
     const [, name = '', value, unit] = match
     const aliases = Object.values(UNIT_ALIASES).find(group => group.includes(unit.toLowerCase()))
     // Each variant is exact spelling of the same stated value and unit.

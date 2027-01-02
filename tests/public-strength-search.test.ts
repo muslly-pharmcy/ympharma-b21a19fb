@@ -53,6 +53,11 @@ describe('Public catalogue search exact strength',()=>{
  it('ambiguous comma punctuation is not interpreted as a medicinal strength',async()=>{
   await search('synthetic 3,500 mg');expect(state.conditions[0]??'').not.toContain('strength.ilike.')
  })
+ it('prior Arabic IU, plain number, and separated sign make a strength ambiguous',async()=>{
+  for(const q of ['synthetic 50 وحدة دولية 500mg','synthetic 50 500mg','synthetic - 5mg','synthetic − 5mg']){
+   state.conditions=[];await search(q);expect(state.conditions[0]??'').not.toContain('strength.ilike.')
+  }
+ })
  it('multiple strength components are not converted into a simple dose match',async()=>{
   await search('synthetic 500mg/5ml')
   expect(state.conditions[0]??'').not.toContain('strength.ilike.')
