@@ -57,11 +57,18 @@ describe('Complete public sitemap',()=>{
   seed(501);fixture.failureAt=2;const r=await handler();expect(r.status).toBe(503);expect(r.headers.get('cache-control')).toBe('no-store');expect(await r.text()).not.toContain('/product/')
  })
  it('returns 503 on first-page source failure',async()=>{
-  seed(501);fixture.failureAt=1;const r=await handler();expect(r.status).toBe(503)
+  seed(501);fixture.failureAt=1;const r=await handler();expect(r.status).toBe(503);expect(r.headers.get('retry-after')).toBe('300')
  })
  it('holds instead of publishing an inconsistent count or repeated cursor',async()=>{
   seed(501);fixture.countDriftAt=2;expect((await handler()).status).toBe(503)
   fixture.calls=[];fixture.countDriftAt=0;fixture.repeatAt=2;expect((await handler()).status).toBe(503)
+ })
+ it('covers a catalogue the size recorded in the audit without truncation',async()=>{
+  seed(15234);const r=await handler();expect(r.status).toBe(200)
+  const xml=await r.text();expect(xml.match(/\/product\//g)).toHaveLength(15234);expect(fixture.calls).toHaveLength(31)
+ })
+ it('requires a sitemap index rather than emitting an oversized protocol document',async()=>{
+  seed(50001);const r=await handler();expect(r.status).toBe(503);expect(await r.text()).not.toContain('/product/')
  })
  it('genuine empty catalogue still produces the static sitemap',async()=>{
   seed(0);const r=await handler();expect(r.status).toBe(200);const xml=await r.text();expect(xml).toContain('https://muslly.com/shop');expect(xml).not.toContain('/product/')
