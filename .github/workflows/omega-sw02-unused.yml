@@ -1,0 +1,34 @@
+name: OMEGA SW02 unused reference QA only
+on:
+  push:
+    branches: [qa/omega-sw02-unused-20270102]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.3
+      - run: bun install --frozen-lockfile
+      - name: Quarantine checkout environment files
+        run: |
+          set -euo pipefail
+          mkdir -m 700 "$RUNNER_TEMP/omega-sw02-env"
+          for f in .env .env.local .env.production .env.production.local .env.test .env.test.local; do
+            if [[ -e "$f" || -L "$f" ]]; then mv -- "$f" "$RUNNER_TEMP/omega-sw02-env/"; fi
+          done
+      - name: Strict unused-reference compiler check
+        run: bunx tsc --noEmit --noUnusedLocals --noUnusedParameters
+      - name: Render six offline synthetic email fixtures
+        run: bun run scripts/omega-sw02-email-render.ts
+      - name: Focused regression checks
+        run: bunx vitest run --config vitest.omega-db06.config.mts

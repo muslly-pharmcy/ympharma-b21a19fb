@@ -1,4 +1,3 @@
-import * as React from 'react'
 import { Body, Button, Head, Heading, Html, Preview, Text } from '@react-email/components'
 import { BrandShell } from './_shell'
 import { button, h1, main, text } from './_styles'
