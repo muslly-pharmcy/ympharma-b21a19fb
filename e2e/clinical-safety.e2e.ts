@@ -1,5 +1,22 @@
 import { expect, test, type Page } from '@playwright/test'
 
+// A synthetic clinical suite may never be pointed at production. Prevent
+// browser egress as well as server-side egress in the preloaded MSW fixture.
+test.use({ serviceWorkers: 'block' })
+test.beforeEach(async ({ context, baseURL }) => {
+  const target = new URL(baseURL ?? 'http://invalid.invalid')
+  if (process.env.E2E_MOCK_SERVER !== '1' ||
+      !['http://localhost:8080', 'http://127.0.0.1:8080'].includes(target.origin)) {
+    throw new Error('Clinical E2E requires the isolated loopback mock server')
+  }
+  await context.route('**/*', async (route) => {
+    const request = new URL(route.request().url())
+    if (request.origin === target.origin) await route.continue()
+    else await route.abort('blockedbyclient')
+  })
+  await context.routeWebSocket('**/*', (socket) => socket.close({ code: 1008, reason: 'Synthetic test network denied' }))
+})
+
 async function gotoReady(page: Page, path: string) {
   await page.goto(path)
   await expect(page.locator('html')).toHaveAttribute('data-hydrated', 'true')
@@ -20,22 +37,23 @@ test('unavailable or unrecognized clinical knowledge never produces a clean inte
   await expect(page.getByText('لا توجد تداخلات موثّقة لدينا')).toHaveCount(0)
 })
 
-test('pediatric calculator requires valid age and weight before continuing', async ({ page }) => {
+test('pediatric dose route does not calculate doses without verified product evidence', async ({ page }) => {
   await gotoReady(page, '/tools/pediatric-dose')
-  const next = page.getByRole('button', { name: 'التالي', exact: true })
-  await next.click()
-  const weight = page.getByPlaceholder('مثال: 14.5')
-  const age = page.getByPlaceholder('مثال: 30')
-  await expect(weight).toBeVisible()
-  await weight.fill('10')
-  await expect(next).toBeDisabled()
-  await age.fill('1')
-  await expect(next).toBeDisabled()
-  await age.fill('12')
-  await weight.fill('0')
-  await expect(next).toBeDisabled()
-  await weight.fill('10')
-  await expect(next).toBeEnabled()
+  await expect(page.getByText('حساب الجرعة غير متاح حاليًا')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'التالي', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('link', { name: 'تواصل مع الصيدلية' })).toBeVisible()
+})
+
+test('medicine schedule uses only explicitly supplied prescription times without automatic intervals', async ({ page }) => {
+  await gotoReady(page, '/tools/schedule')
+  await page.getByLabel('اسم أو رمز الدواء').fill('synthetic reminder')
+  await expect(page.getByRole('button', { name: 'أضف الموعد المؤكد' })).toBeDisabled()
+  await page.getByLabel('الموعد المحدد في الوصفة').fill('09:25')
+  await page.getByRole('button', { name: 'أضف الموعد المؤكد' }).click()
+  await expect(page.getByText('09:25')).toBeVisible()
+  await expect(page.getByText('synthetic reminder', { exact: false })).toHaveCount(1)
+  await page.getByRole('button', { name: 'مسح كل المواعيد' }).click()
+  await expect(page.getByText('09:25')).toHaveCount(0)
 })
 
 test('a public product card opens only its own guide and does not invent clinical content', async ({ page }) => {
